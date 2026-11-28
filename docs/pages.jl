@@ -37,6 +37,7 @@
         "Server" => "api/server.md",
         "Request bodies" => "api/requests.md",
         "Queries, forms and cookies" => "api/urls.md",
+        "Routing" => "api/router.md",
         "Responses" => "api/responses.md",
         "WebSockets and pub/sub" => "api/websockets.md",
         "HTTPS" => "api/tls.md",

@@ -30,7 +30,9 @@ First version. Nothing has been released or registered yet.
 - Graceful shutdown with `close(server; grace)`; SIGTERM drains servers run with
   `serve` (`shutdown_grace`).
 - `Facil.sleep` and `Facil.Timer` / `every`, timed by a C timer thread.
-- Streaming responses with `stream` (chunked on HTTP/1.1, keep-alive kept).
+- Streaming responses with `stream` (chunked on HTTP/1.1, keep-alive kept:
+  the next request on the connection, pipelined or not, is served after the
+  last chunk, over plain HTTP and HTTPS).
 - Server-sent events with `sse`, `write_event`, `last_event_id`.
 - Streamed responses and event streams carry a `date` header, like the others.
 - Compression with `compress = true` or `CompressOptions`: zstd, brotli and gzip

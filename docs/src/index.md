@@ -75,8 +75,9 @@ Each guide covers one task with complete programs you can copy.
   ([Platform support](reference/platforms.md)).
 - **Not registered yet.** Installing is `Pkg.add` by URL and needs a C
   compiler for now.
-- **A server, not a framework.** There is no router, no middleware stack and
-  no HTTP client. Handlers are functions; the guides show how far that goes.
+- **A server, not a framework.** There is a small [router](guide/routing.md)
+  with middleware, but no templates, sessions or HTTP client. Handlers are
+  functions; the guides show how far that goes.
 - **Fast, with known exceptions.** Facil is at or above Node.js on 72 of the
   100 rows of its [benchmark scoreboard](reference/benchmarks.md) and within
   5% on 5 more; start-up time, memory and garbage-collection pauses are where

@@ -49,7 +49,8 @@ Julia threads at once, so shared state needs a lock or atomics.
 | `req.headers['content-type']` | `get(headers(req), header.CONTENT_TYPE, nothing)` or `get(headers(req), "content-type", nothing)` |
 | `req.headers` (lower-cased object) | `headers(req)`, a [`HeaderMap`](@ref); iterate it for `name => value` pairs |
 | `req.httpVersion` | `version(req)` |
-| `req.params.id` (Express) | no router built in; see the port below and [Routing](routing.md) |
+| `app.get('/users/:id', ...)`, `req.params.id` (Express) | [`route!`](@ref)`(app, "GET", "/users/:id", f)` on a [`Router`](@ref), [`route_param`](@ref)`(req, "id")` (see [Routing](routing.md)) |
+| `app.use(mw)`, `express.Router()` mounted with `app.use('/api', r)` | [`use!`](@ref)`(app, mw)`, [`mount!`](@ref)`(app, "/api", r)` |
 | `req.body` after `express.json()` | `JSON.parse(body(req))` with a JSON package |
 | `req.on('data', chunk => ...)`, `req.on('end', ...)` | by default nothing to do: `body(req)` is the whole body as a `String`. To read it as it arrives, see [Request bodies](bodies.md): `before_body = head -> Stream()` and `for chunk in body_chunks(req)` |
 | `req.socket.remoteAddress`, `req.socket.remotePort` | [`client_address`](@ref)`(req)`, a named tuple `(ip, port)` |

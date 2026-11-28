@@ -81,7 +81,8 @@ callable object.
 4. **The return value is written back**, and the connection waits for the
    client's next request.
 
-There is no middleware stack, router or context object in between. A handler
+There is no middleware stack or context object in between unless you add one
+(a [`Router`](@ref) is a handler too, see [Routing](../guide/routing.md)). A handler
 is a function from a request to a response, which makes it easy to test: call
 it. See [Testing](../guide/testing.md).
 

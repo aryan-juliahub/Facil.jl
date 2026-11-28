@@ -131,10 +131,13 @@ See [Static files](../guide/static.md).
 
 ## Not included
 
-- **No router**, no middleware framework, no templates, no sessions or cookie
-  signing, no multipart parser, no CORS helper. Handlers are plain
-  functions; the guides show how to write each of these in a few lines where
-  it is short ([Routing](../guide/routing.md), [Security](../guide/security.md)).
+- **A small router only.** [`Router`](@ref) has literal, `:name`, `*` and
+  `**` segments, middleware, mounting and a CORS helper, but no typed or
+  regex parameters and no route groups beyond mounting
+  ([Routing](../guide/routing.md)).
+- No templates, no sessions or cookie signing, no multipart parser. Handlers
+  are plain functions; the guides show how to write these in a few lines
+  where it is short ([Security](../guide/security.md)).
   Cookies and URL-encoded forms do have helpers ([Cookies](../guide/cookies.md),
   [Query strings and forms](../guide/urls-and-forms.md)).
 - **No HTTP client.** Use `Downloads` (bundled with Julia) or HTTP.jl as a

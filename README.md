@@ -82,7 +82,8 @@ faster, but a handler that blocks then stalls every connection. With one Julia
 thread, handlers always run inline. See
 [Handlers and concurrency](https://aryan-juliahub.github.io/Facil.jl/dev/guide/handlers/).
 
-There is no router; a handler branches on the method and the path:
+A handler can branch on the method and the path itself (or use the built-in
+`Router`, see [Routing](https://aryan-juliahub.github.io/Facil.jl/dev/guide/routing/)):
 
 ```julia
 using Facil
@@ -227,8 +228,8 @@ prototype Facil server and `autocannon -c 100 -w 4`: empty reply 236,422 against
 - HTTP/1.1 only. Linux and macOS only; on Windows use WSL2 (HttpTypes alone runs
   natively on Windows).
 - Not registered yet; installing is `Pkg.add` by URL and needs a C compiler.
-- No router, HTTP client, worker processes or Redis engine. HTTP.jl handlers need
-  porting to HttpTypes.
+- No HTTP client, worker processes or Redis engine; the router is small (no
+  typed or regex parameters). HTTP.jl handlers need porting to HttpTypes.
 - facil.io limits: about 8 KiB per header line and 128 headers (431 above them);
   a `Host` header is required (400 without it).
 - On Julia 1.10 and 1.11 the SIGTERM drain cannot finish handlers that wait on

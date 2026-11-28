@@ -94,7 +94,7 @@ These take the note id as an argument. The router extracts it from the path.
 
 ## 6. Routing
 
-Facil has no router. A handler looks at the method and the path and decides:
+A handler can look at the method and the path itself and decide:
 
 ```@eval
 Main.example("tutorial_notes.jl", "router")
@@ -107,8 +107,9 @@ Main.example("tutorial_notes.jl", "router")
 - A known path with the wrong method gets `405 Method Not Allowed` and an
   `allow` header, which is what HTTP asks for. An unknown path gets `404`.
 
-For larger applications, [Routing](../guide/routing.md) shows a small
-table-driven router you can copy.
+For larger applications, Facil's [`Router`](@ref) matches patterns such as
+`/notes/:id`, answers `404` and `405` for you and runs middleware; see
+[Routing](../guide/routing.md).
 
 ## 7. Serving
 

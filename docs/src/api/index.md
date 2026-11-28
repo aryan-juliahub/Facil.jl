@@ -14,6 +14,7 @@ The same text is in the REPL: type `?serve!`.
 | [Server](server.md) | [`serve`](@ref), [`serve!`](@ref), [`Server`](@ref) and stopping one |
 | [Request bodies](requests.md) | `before_body` results ([`Buffer`](@ref), [`Stream`](@ref), [`Spool`](@ref), [`Reject`](@ref)), reading a body, and the client: [`client_address`](@ref), [`client_certificate`](@ref), [`isconnected`](@ref), [`on_disconnect`](@ref) |
 | [Queries, forms and cookies](urls.md) | [`query_param`](@ref), [`query_params`](@ref), [`decoded_path`](@ref), [`parse_form`](@ref), [`cookies`](@ref), [`set_cookie!`](@ref) |
+| [Routing](router.md) | [`Router`](@ref), [`route!`](@ref), [`route_param`](@ref), [`use!`](@ref), [`mount!`](@ref), [`cors`](@ref), [`access_log`](@ref) |
 | [Responses](responses.md) | [`stream`](@ref), [`sse`](@ref), [`sendfile`](@ref), [`CompressOptions`](@ref) |
 | [WebSockets and pub/sub](websockets.md) | [`websocket`](@ref), [`send`](@ref), [`publish`](@ref), [`subscribe`](@ref) |
 | [HTTPS](tls.md) | [`TLSConfig`](@ref), [`reload!`](@ref), [`TLSError`](@ref) |

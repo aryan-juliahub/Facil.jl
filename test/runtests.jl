@@ -23,6 +23,7 @@ using Test
     include("names.jl")
     include("url.jl")
     include("cookies.jl")
+    include("router.jl")
     include("client.jl")
     include("docs_examples.jl")
 end

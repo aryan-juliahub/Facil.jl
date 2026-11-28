@@ -22,7 +22,8 @@ it against the HTTP.jl version you use; every Facil example is run.
   responses returned from that same function.
 - **Server only.** Facil has no HTTP client. Keep HTTP.jl or `Downloads` for
   outgoing requests.
-- **No router.** Branch on method and path (see [Routing](routing.md)).
+- **A smaller router.** [`Router`](@ref) does what `HTTP.Router` does, with
+  middleware and mounting (see [Routing](routing.md)).
   Query strings, form bodies and cookies have helpers: see
   [Query strings and forms](urls-and-forms.md) and [Cookies](cookies.md).
 
@@ -49,7 +50,9 @@ it against the HTTP.jl version you use; every Facil example is run.
 | `HTTP.Response(404, "not found")` | `Response(404, "not found")` or `Response(StatusCodes.NOT_FOUND, "not found")` |
 | `res.status`, `res.headers`, `res.body` | `status(res)`, `headers(res)`, `body(res)` |
 | `HTTP.setheader(res, "K" => "v")` | `insert!(headers(res), "k", "v")`; `append!` adds a second value |
-| `HTTP.Router`, `HTTP.register!` | not available; see [Routing](routing.md) |
+| `HTTP.Router()`, `HTTP.register!(r, "GET", "/a/{id}", f)` | [`Router`](@ref)`()`, [`route!`](@ref)`(r, "GET", "/a/:id", f)` (see [Routing](routing.md)) |
+| `HTTP.getparams(req)`, `HTTP.getparam(req, "id")` | [`route_params`](@ref)`(req)`, [`route_param`](@ref)`(req, "id")` (percent-decoded) |
+| `HTTP.Router(_404, _405, middleware)` | `Router(; not_found = f)`; [`use!`](@ref)`(r, middleware)` |
 | `HTTP.listen` stream handler, `HTTP.startwrite`, `write(http, x)` | return [`stream`](@ref)`(req) do io ... end` |
 | `HTTP.WebSockets.listen`, `HTTP.WebSockets.upgrade` | return [`websocket`](@ref)`(req; on_message = ...)` |
 | event streams written by hand in a stream handler | return [`sse`](@ref)`(req) do s ... end` |
@@ -191,7 +194,8 @@ connection stays open for the next request. See
 1. Replace `using HTTP` with `using Facil` in server code; keep HTTP.jl where
    you make outgoing requests, as `import HTTP` to avoid name clashes.
 2. Rewrite handler signatures and accessors with the table above.
-3. Replace `HTTP.Router` with branches or a small route table.
+3. Replace `HTTP.Router` with a Facil [`Router`](@ref): `{id}` becomes `:id`,
+   `HTTP.getparam` becomes [`route_param`](@ref).
 4. Move stream handlers to `stream`, WebSocket loops to callbacks.
 5. Review every global your handlers touch for thread safety.
 6. Run your tests against a server on port 0 (see
