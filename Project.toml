@@ -24,10 +24,12 @@ HttpTypes = {path = "lib/HttpTypes"}
 [compat]
 Dates = "1"
 HttpTypes = "0.1"
+JSON = "1"
 Libdl = "1"
 OpenSSL_jll = "3"
 PrecompileTools = "1"
 Preferences = "1"
+Random = "1"
 SHA = "0.7, 1"
 Scratch = "1"
 TOML = "1"
@@ -39,8 +41,10 @@ julia = "1.10"
 
 [extras]
 Downloads = "f43a241f-c20a-4ad4-852c-f6b1247861c6"
+JSON = "682c06a0-de6a-54ab-a142-c8b1cf79cde6"
+Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
 Sockets = "6462fe0b-24de-5631-8697-dd941f90decc"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
 [targets]
-test = ["Downloads", "Sockets", "Test"]
+test = ["Downloads", "JSON", "Random", "Sockets", "Test"]

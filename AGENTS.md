@@ -91,6 +91,7 @@ server = serve!(app, "127.0.0.1", 8080)
 | Large upload, fastest | `Stream(on_chunk)` | `on_chunk(bytes)` runs on the reactor; `bytes` is valid only during the call; must not block. |
 | Upload to disk | `Spool()` | `body_stream(req)` is an `IOStream` on an unlinked temp file. |
 | Refuse early | `Reject(status)` | 4xx or 5xx only; decided from the `RequestHead` (`head.content_length`, `-1` if chunked). |
+| JSON response | `json_response(x; status, headers)` | Writes named tuples, structs, `Dict`s, vectors, strings, numbers, `Bool`, `nothing` into the bytes that are sent; sets `content-type: application/json`. `NaN`/`Inf` throw; invalid UTF-8 becomes U+FFFD. `Facil.json_bytes(x)` gives the bytes alone. Reading JSON needs a package (JSON.jl). |
 | Body of unknown length | `stream(req) do io ... end` | Chunked on HTTP/1.1. `write`, `flush`; `isopen(io)` is false once the client left. |
 | Server-sent events | `sse(req) do s ... end` | `write_event(s; data, event, id, retry)`, `last_event_id(s)`. Always on its own task. |
 | WebSocket | `Facil.is_upgrade(req)` then `websocket(req; on_open, on_message, on_close)` | Callbacks run on the reactor and must not block; `spawn = true` moves them to tasks. `send(ws, msg)` from any thread. |
@@ -125,7 +126,10 @@ keyword throws an `ArgumentError` that names the closest valid one.
   `Facil.sleep`, `Facil.Timer` and `Facil.is_upgrade` are not exported; qualify them.
 - **Start Julia with threads.** Without `-t N`, task handlers silently become
   inline handlers (`verbose = true` prints a note).
-- **Set `content-type` for JSON yourself;** a `String` body defaults to `text/plain`.
+- **Send JSON with `json_response(x)`.** A JSON `String` you built another way
+  needs its `content-type` set by you; a `String` body defaults to `text/plain`.
+- **For fast JSON, build named tuples or structs, not `Dict{String,Any}`,** and
+  join strings with `*` and `string(n)`: `"user$i"` costs three times as much.
 - **A handler is not cancelled when its client disconnects.** In a task
   handler, check `isconnected(req)` or register `on_disconnect(f, req)`; an
   inline handler cannot tell. In `stream` and `sse`, check `isopen`.
@@ -160,6 +164,7 @@ keyword throws an `ArgumentError` that names the closest valid one.
 | `src/reactor.jl`, `server.jl`, `async.jl` | Reactor lifecycle; `serve!` and the request callback; the task-handler worker pool. |
 | `src/request.jl`, `response.jl` | Building a `Request` from C (header tables) and its connection: `client_address`, `client_certificate`, `isconnected`, `on_disconnect`. Pinned response bodies. |
 | `src/body.jl`, `streaming.jl`, `sse.jl`, `websockets.jl`, `pubsub.jl`, `tls.jl`, `static.jl`, `compress.jl`, `timers.jl`, `signals.jl` | The features named. |
+| `src/json.jl` | The JSON writer behind `json_response`, `Facil.json_bytes` and the `Facil.json_value` hook. Pure Julia. |
 | `src/url.jl`, `cookies.jl` | Query, path and form decoding (`query_param`, `decoded_path`, `parse_form`, `percent_decode`); cookie parsing and `set_cookie!`. Pure Julia. |
 | `src/precompile.jl` | PrecompileTools workload, including `serve!`'s keyword path. |
 | `deps/facil.io` | facil.io at commit `51287473`, unpacked by `deps/fetch_facil.sh`. Not in git (ignored). Never edited. |

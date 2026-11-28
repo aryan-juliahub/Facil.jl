@@ -50,6 +50,7 @@ export client_address, client_certificate, isconnected, on_disconnect
 export query_params, query_param, parse_query, parse_form, decoded_path, percent_encode, percent_decode
 export cookies, set_cookie!, delete_cookie!
 export Router, route!, use!, mount!, route_param, route_params, cors, access_log
+export json_response
 
 include("libfjl.jl")
 include("reactor.jl")
@@ -70,6 +71,7 @@ include("static.jl")
 include("url.jl")
 include("cookies.jl")
 include("router.jl")
+include("json.jl")
 
 function __init__()
     load_libfjl()

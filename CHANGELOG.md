@@ -77,6 +77,19 @@ First version. Nothing has been released or registered yet.
   middleware: `cors` and `access_log`. A literal route is found in about
   40 ns without allocating (50 routes).
 
+#### JSON
+
+- `json_response(x; status, headers)` writes `x` as JSON into the bytes that
+  are sent and sets `content-type: application/json`. It takes named tuples,
+  structs, dictionaries, vectors, tuples, strings, numbers, `Bool`, `nothing`,
+  dates and enums. `Facil.json_bytes(x)` returns the bytes alone, and a
+  method of `Facil.json_value` gives a type another form. Strings are escaped
+  and invalid UTF-8 becomes U+FFFD; floats are written so that they read back
+  as the same number; `NaN` and `Inf` throw an `ArgumentError`. Reading JSON
+  still takes a JSON package.
+- **Name to check:** `json_response` is now exported. A helper of the same
+  name defined after `using Facil` still works, but it replaces Facil's.
+
 #### Static files
 
 - `public_folder` and `sendfile`: ETag, `Last-Modified`, conditional and
@@ -252,7 +265,7 @@ First version. Nothing has been released or registered yet.
 ### Known problems
 
 - Approved exceptions to the "faster than Node" target: start-up, memory and
-  first request (10–13 and variants), JSON building (19, 19a), task handlers at
+  first request (10–13 and variants), task handlers at
   light load and uploads through a task (25, 31-p99, 31-cpu), macOS networking
   (7-c10, 26), GC tails (21a-p99, 21a-p999, 32). See `docs/src/reference/limits.md`.
 - Julia's garbage collector can free memory that is in use on Apple silicon

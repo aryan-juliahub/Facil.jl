@@ -67,7 +67,7 @@ strings; use `as_str(value)` when you need a `String`.
 | `res.end('hello')` | return `"hello"` or `Response(StatusCodes.OK, "hello")` |
 | `res.writeHead(404); res.end()` / `res.sendStatus(404)` | return `Response(StatusCodes.NOT_FOUND)` |
 | `res.statusCode = 201; res.setHeader('Location', u); res.end(body)` | `Response(StatusCodes.CREATED, body; headers = [header.LOCATION => u])` |
-| `res.status(400).json({error})` | `Response(StatusCodes.BAD_REQUEST, JSON.json(data); headers = [header.CONTENT_TYPE => "application/json"])` |
+| `res.status(400).json({error})` | `json_response(data; status = StatusCodes.BAD_REQUEST)` |
 | `res.end(buffer)` | a `Vector{UInt8}` body |
 | `res.write(chunk)` several times, then `res.end()` | return `stream(req) do io; write(io, chunk); ...; end` |
 | `res.flushHeaders()` / `res.flush()` | `flush(io)` inside a stream |

@@ -25,6 +25,8 @@ sample_text(req) = string(method(req), " ", path(uri(req)))
 
 @setup_workload begin
     @compile_workload begin
+        json_response((id = 1, name = "a", tags = ["b"], score = 1.5, ok = true, none = nothing))
+        json_response(Dict{String,Any}("a" => 1, "b" => Any["c", 2.5]); status = StatusCodes.CREATED)
         if !libfjl_missing()
             libfjl_handle[] == C_NULL && load_libfjl()
             init_server()
