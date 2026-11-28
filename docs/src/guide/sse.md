@@ -126,7 +126,9 @@ to do in between but wait.
   itself. A function that sleeps between events notices at its next write.
 - If `f` throws, the error is logged and the connection is closed.
 
-After an event stream the connection is not reused for HTTP requests.
+After an event stream the connection is not reused for HTTP requests. The
+stream has no length and no end marker, so closing the connection is the only
+way to end it, and it is the end `EventSource` expects.
 
 ## Limits
 

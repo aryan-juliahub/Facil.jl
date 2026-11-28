@@ -63,8 +63,12 @@ The keyword limits are per server; see [Configuration](configuration.md).
 - **Response bodies are sent without a copy.** Do not change a `Vector{UInt8}`
   after returning it from a handler or writing it to a stream.
 - **Each `write` to a streamed response is one chunk on the wire.**
-- A streamed response to an HTTP/1.0 client ends by closing the connection.
-  After an event stream ([`sse`](@ref)) the connection is closed.
+- **A streamed response keeps the connection** for the next request on
+  HTTP/1.1, pipelined ones included, unless the client or the handler sent
+  `connection: close` or the body function threw. To an HTTP/1.0 client it
+  ends by closing the connection.
+- After an event stream ([`sse`](@ref)) the connection is closed. An event
+  stream has no end marker, and `EventSource` reads a close as the end.
 
 ## Handlers, threads and the reactor
 

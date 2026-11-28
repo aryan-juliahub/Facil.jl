@@ -44,7 +44,9 @@ A `content-length` header is ignored: a stream never has one.
 ## What goes on the wire
 
 - An **HTTP/1.1** client gets `transfer-encoding: chunked`. After the last
-  chunk the connection is kept for the next request, like any other response.
+  chunk the connection is kept for the next request, like any other response;
+  requests the client pipelined behind the stream are answered in order. It
+  is closed instead when the request or your headers say `connection: close`.
 - An **HTTP/1.0** client cannot read chunks. It gets the bytes as they are and
   the end of the body is marked by closing the connection.
 - A **HEAD** request gets the head only; `f` is not called.
