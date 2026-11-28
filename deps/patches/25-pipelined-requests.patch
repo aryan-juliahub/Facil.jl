@@ -1,0 +1,57 @@
+diff --git a/lib/facil/fio.c b/lib/facil/fio.c
+--- a/lib/facil/fio.c
++++ b/lib/facil/fio.c
+@@ -1810,14 +1810,17 @@
+ ***************************************************************************** */
+ /* The peer's stream ended (`hard`: with an error). What it sent before that
+  * is read first; a read hook may hold input even when the socket is drained,
+- * so its next read reports the end. Otherwise the connection is closed: after
+- * its queued output is sent when it allows half-close, else at once. */
++ * and a protocol that allows half-close may hold requests it has read, so
++ * either is told and its next read reports the end. Otherwise the connection
++ * is closed: after its queued output is sent when it allows half-close, else
++ * at once. */
+ static inline void fio_peer_eof_in_poll(intptr_t uuid, int unread, int hard) {
+   const uint8_t closing = uuid_data(uuid).close;
+   const uint8_t plain = uuid_data(uuid).rw_hooks == &FIO_DEFAULT_RW_HOOKS;
+-  if (!closing && (unread || !plain)) {
++  const uint8_t half_close = uuid_data(uuid).half_close;
++  if (!closing && (unread || !plain || (!hard && half_close))) {
+     fio_defer_push_task(deferred_on_data, (void *)uuid, NULL);
+-  } else if (!hard && plain && uuid_data(uuid).half_close) {
++  } else if (!hard && plain && half_close) {
+     fio_close(uuid);
+   } else if (hard || plain || closing != 1) {
+     fio_force_close_in_poll(uuid);
+diff --git a/lib/facil/http/http1.c b/lib/facil/http/http1.c
+--- a/lib/facil/http/http1.c
++++ b/lib/facil/http/http1.c
+@@ -1231,6 +1231,7 @@
+   ssize_t i = 0;
+   size_t org_len = p->buf_len;
+   int pipeline_limit = 8;
++  int queued = 0;
+   if (!p->buf_len)
+     return;
+   do {
+@@ -1239,7 +1240,7 @@
+     p->buf_len -= i;
+     --pipeline_limit;
+   } while (i && p->buf_len && pipeline_limit && !p->stop && !p->close &&
+-           !p->body.direct && !fio_pending(uuid));
++           !p->body.direct && !(queued = fio_pending(uuid) != 0));
+ 
+   if (p->close) {
+     p->buf_len = 0;
+@@ -1287,8 +1288,9 @@
+     }
+   }
+ 
+-  if (p->buf_len && !p->stop && pipeline_limit && i && fio_pending(uuid)) {
+-    /* complete requests are waiting but the client is not reading replies */
++  /* Requests left behind a queued reply wait for `on_ready`, even when the
++   * queue has drained since the loop looked; nothing else would parse them. */
++  if (p->buf_len && !p->stop && pipeline_limit && i && queued) {
+     goto throttle;
+   }
+ 

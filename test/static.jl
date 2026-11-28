@@ -183,6 +183,8 @@ end
 @testset "static: cache-control, If-Modified-Since, directories, dotfiles" begin
     dir = mktempdir()
     write(joinpath(dir, "a.txt"), "AAA")
+    # a modification time a few seconds old, not the second of the request
+    run(`touch -t $(Libc.strftime("%Y%m%d%H%M.%S", floor(Int, time()) - 2)) $(joinpath(dir, "a.txt"))`)
     mkpath(joinpath(dir, "docs"))
     write(joinpath(dir, "docs", "index.html"), "<p>docs</p>")
     mkpath(joinpath(dir, "empty"))

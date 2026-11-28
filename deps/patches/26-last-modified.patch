@@ -1,0 +1,38 @@
+diff --git a/lib/facil/http/http.c b/lib/facil/http/http.c
+--- a/lib/facil/http/http.c
++++ b/lib/facil/http/http.c
+@@ -354,6 +354,16 @@
+   add_date(r);
+   return http1_send_body_nocopy(r, data, length, dealloc, gather);
+ }
++
++/* A file's modification time as an HTTP date; a time in the future is sent
++ * as now, since `last-modified` may not be later than `date`. */
++static size_t http_mtime2str(char *target, time_t mtime) {
++  struct tm tm;
++  const time_t now = time(NULL);
++  http_gmtime(mtime < now ? mtime : now, &tm);
++  return http_date2str(target, &tm);
++}
++
+ /**
+  * Sends the response headers and the specified file (the response's body).
+  *
+@@ -377,7 +387,7 @@
+         !fstat(fd, &st)) {
+       FIOBJ tmp = fiobj_str_buf(32);
+       fiobj_str_resize(tmp,
+-                       http_time2str(fiobj_obj2cstr(tmp).data, st.st_mtime));
++                       http_mtime2str(fiobj_obj2cstr(tmp).data, st.st_mtime));
+       http_set_header(r, HTTP_HEADER_LAST_MODIFIED, tmp);
+     }
+   }
+@@ -703,7 +713,7 @@
+   {
+     FIOBJ tmp = fiobj_str_buf(32);
+     fiobj_str_resize(
+-        tmp, http_time2str(fiobj_obj2cstr(tmp).data, file_data.st_mtime));
++        tmp, http_mtime2str(fiobj_obj2cstr(tmp).data, file_data.st_mtime));
+     http_set_header(h, HTTP_HEADER_LAST_MODIFIED, tmp);
+   }
+   /* set cache-control */
