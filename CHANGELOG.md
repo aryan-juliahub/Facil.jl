@@ -65,6 +65,18 @@ First version. Nothing has been released or registered yet.
   with one `100 Continue` interim response on HTTP/1.1; for HTTP/1.0 and
   upgrade requests only a reset counts. Inline handlers get no detection.
 
+#### Routing
+
+- `Router`, a handler that routes by method and path: `route!(r, method,
+  pattern, handler)` with literal, `:name`, `*` and tail `**` segments
+  (literal wins over parameter over wildcard, whatever the order of
+  registration), `route_param` and `route_params` (percent-decoded on read).
+  It answers `404`, `405` with `allow`, `HEAD` through `GET` and `OPTIONS`
+  with `204` by itself. Middleware (`handler -> handler`) with `use!`,
+  sub-routers and handlers under a prefix with `mount!`, and two built-in
+  middleware: `cors` and `access_log`. A literal route is found in about
+  40 ns without allocating (50 routes).
+
 #### Static files
 
 - `public_folder` and `sendfile`: ETag, `Last-Modified`, conditional and
