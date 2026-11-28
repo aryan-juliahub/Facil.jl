@@ -5,7 +5,8 @@ and the docs quote, the full run they come from, the rerun that checked every ch
 one-GC-thread variant. Verdicts are read against the approved exceptions in `rows.json` (EXCEPTION = under target
 on a row with an approved exception).
 
-**72 PASS, 9 FAIL, 19 EXCEPTION** (26 November 2026, code at `59c06d9`). The previous published numbers
+**74 PASS, 9 FAIL, 17 EXCEPTION** (26 November 2026, code at `59c06d9`; rows 19 and 19a remeasured on
+28 November after `json_response`, which moved both from EXCEPTION to PASS). The previous published numbers
 (25 November 2026) were 76 PASS, 5 FAIL, 19 EXCEPTION.
 
 Sources:
@@ -18,6 +19,11 @@ Sources:
 4. `20261127-064501`: the start-up rows 12, 12-sysimg and 12-json, both sides, 3 runs, after `serve!` moved its
    keyword handling into precompiled code (sysimage rebuilt). The same rows on `ea172cc` that morning, Facil side:
    868, 411, 571 ms (`20261127-064547`).
+5. `20261128-210027`: rows 19 and 19a, both sides, 3 runs, after the Facil side of those rows moved to
+   `json_response` on named tuples, with A1 and A2 as a regression check (not published: 1.44× and 1.51×).
+   See [Rows 19 and 19a](#rows-19-and-19a-28-november). A second run of the two rows on the committed code
+   (`20261128-213159`) gave 1.29× and 1.35×.
+6. `20261128-210506`: rows 19 and 19a with `JULIA_NUM_GC_THREADS=1`, both sides, 3 runs.
 
 Machine: Apple M5 Pro, 15 cores, macOS, on AC power, Spotlight indexing off, no sleep during the runs (checked
 with `pmset -g log`). Julia 1.13.0, Node v22.23.2. No Facil server crashed in any run.
@@ -102,8 +108,8 @@ with `pmset -g log`). Julia 1.13.0, Node v22.23.2. No Facil server crashed in an
 | 17b | Handler waits 1 ms (Facil.sleep), 1000 connections | rps (↑) | 164,400 (159,274–172,488) | 124,145 (123,037–129,893) | node:http | 1.32× | PASS |  | [1] |
 | 18a | Handler waits 10 ms (Facil.sleep), 100 connections | rps (↑) | 9,795 (9,756–9,800) | 7,624 (7,580–7,627) | node:http | 1.28× | PASS |  | [1] |
 | 18b | Handler waits 10 ms (Facil.sleep), 1000 connections | rps (↑) | 96,309 (96,261–96,391) | 81,000 (79,721–81,088) | node:http | 1.19× | PASS |  | [1] |
-| 19 | Build a 50 KB JSON response | rps (↑) | 2,333 (2,192–2,361) | 12,071 (11,185–12,155) | node:http | 0.19× | EXCEPTION |  | [1] |
-| 19a | Build a 1 KB JSON response | rps (↑) | 67,053 (66,208–67,298) | 127,284 (125,974–127,944) | node:http | 0.53× | EXCEPTION |  | [1] |
+| 19 | Build a 50 KB JSON response | rps (↑) | 15,702 (15,265–15,705) | 12,329 (12,246–12,337) | node:http | 1.27× | PASS |  | [5] |
+| 19a | Build a 1 KB JSON response | rps (↑) | 173,920 (172,708–175,685) | 130,092 (129,431–130,428) | node:http | 1.34× | PASS |  | [5] |
 | 20 | Task-based handler on 1 Julia thread | rps (↑) | 244,754 (243,000–245,741) | 181,827 (179,144–181,830) | node:http | 1.35× | PASS | facil:client | [1] |
 | 21a-p99 | 100 KB garbage per request at 10k req/s: p99 | p99_ms (↓) | 0.229 (0.229–0.23) | 0.145 (0.144–0.145) | node:http | 0.63× | EXCEPTION |  | [1] |
 | 21a-p999 | 100 KB garbage per request at 10k req/s: p99.9 | p999_ms (↓) | 2.94 (2.89–2.96) | 0.161 (0.16–0.161) | node:http | 0.055× | EXCEPTION |  | [1] |
@@ -168,12 +174,13 @@ Rows that flipped in the full run and flipped back in the rerun, so noise: A6 (0
 
 Julia 1.12 and 1.13 can crash in GC marking on Apple silicon with more than one GC thread
 (JuliaLang/julia#65301), so the deployment guide recommends `JULIA_NUM_GC_THREADS=1` there. The scoreboard keeps
-4 as its default. The GC-sensitive rows with one GC thread [3], against the published numbers with four:
+4 as its default. The GC-sensitive rows with one GC thread [3] (rows 19 and 19a: [6]), against the published
+numbers with four:
 
 | Row | Name | Metric | Facil, 4 GC threads | Ratio, 4 | Facil, 1 GC thread | Ratio, 1 | Node |
 |---|---|---|---|---|---|---|---|
-| 19 | Build a 50 KB JSON response | rps (↑) | 2,333 | 0.19× EXCEPTION | 2,305 (2,288–2,309) | 0.19× EXCEPTION | 12,024 |
-| 19a | Build a 1 KB JSON response | rps (↑) | 67,053 | 0.53× EXCEPTION | 67,137 (66,717–67,456) | 0.55× EXCEPTION | 121,102 |
+| 19 | Build a 50 KB JSON response | rps (↑) | 15,702 | 1.27× PASS | 15,445 (15,293–15,539) | 1.25× PASS | 12,312 |
+| 19a | Build a 1 KB JSON response | rps (↑) | 173,920 | 1.34× PASS | 176,945 (175,332–178,073) | 1.37× PASS | 128,761 |
 | 21a-p99 | 100 KB garbage per request at 10k req/s: p99 | p99_ms (↓) | 0.229 | 0.63× EXCEPTION | 2.15 (2.05–2.33) | 0.067× EXCEPTION | 0.144 |
 | 21a-p999 | 100 KB garbage per request at 10k req/s: p99.9 | p999_ms (↓) | 2.94 | 0.055× EXCEPTION | 7.18 (7.04–7.32) | 0.023× EXCEPTION | 0.163 |
 | 21b | 100 KB garbage per request, max rate | rps (↑) | 195,114 | 1.47× PASS | 184,515 (184,219–185,342) | 1.36× PASS | 136,051 |
@@ -185,6 +192,43 @@ Julia 1.12 and 1.13 can crash in GC marking on Apple silicon with more than one 
 
 Throughput barely moves (21b −5%). Tails under allocation are longer with one GC thread: 21a p99 0.23 → 2.15 ms
 and p99.9 2.9 → 7.2 ms, 21b p99 1.3 → 2.3 ms, 32 2.6 → 11.6 ms; 21c is unchanged. No verdict changes.
+
+## Rows 19 and 19a, 28 November
+
+Until 28 November both rows were approved exceptions (0.19× and 0.53×). The Facil handler built a
+`Dict{String,Any}` per record, with `"user$i"` strings, and serialised with JSON.jl. Timed alone (one thread,
+BenchmarkTools, median), a 50 KB response took 377 µs: 274 µs building the dictionaries (66 µs of it the 880
+interpolated strings, about 75 ns and five allocations each) and 101 µs in `JSON.json`.
+
+The handler now builds a named tuple per record, joins the strings with `"user" * string(i)` (Node's source is
+`'user' + i`) and calls `json_response`, which writes into the byte vector that is sent: 46 µs. Both sides still
+build all the records and serialise them on every request; nothing is cached or precomputed. The Node side is
+unchanged. The bodies parse to equal values with the keys in the same order; Facil's is longer (50,007 against
+49,567 bytes, 983 against 975) because it writes `3.0` where `JSON.stringify` writes `3`.
+
+Facil side of the two rows with other choices, 3 runs each, medians (min–max), same session; ratios against Node
+in [5]:
+
+| Data built per request | Strings | Serialiser | 19: 50 KB | Ratio | 19a: 1 KB | Ratio |
+|---|---|---|---|---|---|---|
+| `Dict{String,Any}` per record (before) | `"user$i"` | JSON.jl 1.13.4 | 2,319 (2,314–2,363) | 0.19× | 69,424 (69,178–71,309) | 0.53× |
+| `Dict{String,Any}` per record | `"user" * string(i)` | `json_response` | 3,357 (3,351–3,369) | 0.27× | 90,554 (89,275–90,663) | 0.70× |
+| named tuple per record | `"user" * string(i)` | JSON.jl 1.13.4 | 8,367 (8,343–8,399) | 0.68× | 145,676 (144,726–146,522) | 1.12× |
+| struct per record | `"user" * string(i)` | JSON3.jl | 9,484 (9,406–9,499) | 0.77× | 144,953 (144,362–145,869) | 1.11× |
+| named tuple per record | `"user$i"` | `json_response` | 8,578 (8,533–8,649) | 0.70× | 145,924 (144,693–149,957) | 1.12× |
+| named tuple per record (published) | `"user" * string(i)` | `json_response` | 15,702 (15,265–15,705) | 1.27× | 173,920 (172,708–175,685) | 1.34× |
+
+Row 19 needs all three changes to pass: typed records, the built-in writer, and strings joined rather than
+interpolated. Row 19a passes with typed records alone.
+
+Run [5] as printed by the driver:
+
+| row | name | metric | facil | node | ratio | target | verdict | opponent | node (validation) | flags |
+|---|---|---|---|---|---|---|---|---|---|---|
+| A1 | Tiny reply, 1 core | rps (↑) | 244,892 (243,007–248,077) | 170,401 (165,956–172,801) | 1.44× | ≥1.0 | PASS | node:http | 164,000 |  |
+| A2 | 150-byte JSON, 1 core | rps (↑) | 235,635 (234,735–235,651) | 155,766 (155,053–156,871) | 1.51× | ≥1.0 | PASS | node:http | 146,000 |  |
+| 19 | Build a 50 KB JSON response | rps (↑) | 15,702 (15,265–15,705) | 12,329 (12,246–12,337) | 1.27× | ≥1.0 | PASS | node:http | 12,266 |  |
+| 19a | Build a 1 KB JSON response | rps (↑) | 173,920 (172,708–175,685) | 130,092 (129,431–130,428) | 1.34× | ≥1.0 | PASS | node:http | 96,768 |  |
 
 ## Full run, 20261126-212620
 

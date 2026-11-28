@@ -10,9 +10,9 @@ row the fastest Node option for that job: `node:http` (with `cluster` for severa
 cores), `node:https`, uWebSockets.js or `ws` for WebSockets. The target for every
 row is at least 1.0× Node.
 
-![Dumbbell chart of requests per second for Facil.jl and Node.js on 23 scoreboard rows, log scale. Facil is ahead on 20 rows, from 1.01× to 1.77×, and behind on building a 1 KB JSON response (0.53×, approved exception) and 256 KB WebSocket echo with 10 connections (0.98×, approved exception) and 100 connections (0.997×).](../assets/bench-throughput-light.svg)
+![Dumbbell chart of requests per second for Facil.jl and Node.js on 23 scoreboard rows, log scale. Facil is ahead on 21 rows, from 1.01× to 1.77×, and behind on 256 KB WebSocket echo with 10 connections (0.98×, approved exception) and 100 connections (0.997×).](../assets/bench-throughput-light.svg)
 
-![Facil ÷ Node ratio for all 100 scoreboard rows, sorted, log scale: 72 rows at or above 1.0×, 9 failing rows (5 within 5% of Node, the worst 0.59×), and 19 approved exceptions, the lowest being start-up (0.038×) and first request (0.0068×).](../assets/bench-ratio-light.svg)
+![Facil ÷ Node ratio for all 100 scoreboard rows, sorted, log scale: 74 rows at or above 1.0×, 9 failing rows (5 within 5% of Node, the worst 0.59×), and 17 approved exceptions, the lowest being start-up (0.038×) and first request (0.0068×).](../assets/bench-ratio-light.svg)
 
 The charts are drawn by `python3 bench/scoreboard/chart.py` from
 `bench/scoreboard/chart_data.csv` (light and dark variants in
@@ -40,11 +40,13 @@ Each row comes from the full run of 26 November 2026 [1], except rows that a
 rerun re-measured on both sides [2]: every row whose verdict differed from the
 numbers published on 25 November, plus A17, 25, 32 and the start-up rows. Rows
 12, 12-sysimg and 12-json come from a run after the start-up fix of 27 November
-[4]. The Run column names the source. No Facil server crashed in any run.
+[4]. Rows 19 and 19a come from a run on 28 November [6], after the Facil side
+of those rows moved to [`json_response`](@ref) (see the notes below). The Run
+column names the source. No Facil server crashed in any run.
 
 ## Scoreboard
 
-72 rows pass, 9 fail and 19 are approved exceptions.
+74 rows pass, 9 fail and 17 are approved exceptions.
 
 | Row | Name | Metric | Facil | Node | Node opponent | Ratio | Verdict | Flags | Run |
 |---|---|---|---|---|---|---|---|---|---|
@@ -124,8 +126,8 @@ numbers published on 25 November, plus A17, 25, 32 and the start-up rows. Rows
 | 17b | Handler waits 1 ms (Facil.sleep), 1000 connections | rps (↑) | 164,400 (159,274–172,488) | 124,145 (123,037–129,893) | node:http | 1.32× | PASS |  | [1] |
 | 18a | Handler waits 10 ms (Facil.sleep), 100 connections | rps (↑) | 9,795 (9,756–9,800) | 7,624 (7,580–7,627) | node:http | 1.28× | PASS |  | [1] |
 | 18b | Handler waits 10 ms (Facil.sleep), 1000 connections | rps (↑) | 96,309 (96,261–96,391) | 81,000 (79,721–81,088) | node:http | 1.19× | PASS |  | [1] |
-| 19 | Build a 50 KB JSON response | rps (↑) | 2,333 (2,192–2,361) | 12,071 (11,185–12,155) | node:http | 0.19× | EXCEPTION |  | [1] |
-| 19a | Build a 1 KB JSON response | rps (↑) | 67,053 (66,208–67,298) | 127,284 (125,974–127,944) | node:http | 0.53× | EXCEPTION |  | [1] |
+| 19 | Build a 50 KB JSON response | rps (↑) | 15,702 (15,265–15,705) | 12,329 (12,246–12,337) | node:http | 1.27× | PASS |  | [6] |
+| 19a | Build a 1 KB JSON response | rps (↑) | 173,920 (172,708–175,685) | 130,092 (129,431–130,428) | node:http | 1.34× | PASS |  | [6] |
 | 20 | Task-based handler on 1 Julia thread | rps (↑) | 244,754 (243,000–245,741) | 181,827 (179,144–181,830) | node:http | 1.35× | PASS | facil:client | [1] |
 | 21a-p99 | 100 KB garbage per request at 10k req/s: p99 | p99_ms (↓) | 0.229 (0.229–0.23) | 0.145 (0.144–0.145) | node:http | 0.63× | EXCEPTION |  | [1] |
 | 21a-p999 | 100 KB garbage per request at 10k req/s: p99.9 | p999_ms (↓) | 2.94 (2.89–2.96) | 0.161 (0.16–0.161) | node:http | 0.055× | EXCEPTION |  | [1] |
@@ -180,7 +182,6 @@ the scoreboard reports them as EXCEPTION, not FAIL, when they are under target.
 |---|---|---|
 | 10, 10-sysimg, 11 | Memory, idle and with 10,000 connections | Julia runtime start-up and memory cost |
 | 12, 12-sysimg, 12-json, 13, 13-sysimg, 13-json | Start-up to first response, first request | Julia runtime start-up and first-request (compilation) cost |
-| 19, 19a | Build a 50 KB / 1 KB JSON response | Cost of Julia's JSON library serialising the body, not of the server |
 | 25 | 1 MB upload streamed through a task, per CPU-second | Task handlers pay two cross-thread hand-offs per chunk, and Julia's idle worker threads spin between them (`JULIA_THREAD_SLEEP_THRESHOLD=0` gives 0.71×); `Stream(on_chunk)` beats Node |
 | 31-p99, 31-cpu | Task handler at a light 10k req/s: p99, CPU | Two cross-thread hand-offs per request; `inline = true` beats Node |
 | 7-c10 | WebSocket echo 256 KB, 10 connections | macOS kernel networking limit (bound by `writev`); recheck on Linux |
@@ -197,6 +198,19 @@ The scoreboard starts every Facil server with `JULIA_NUM_GC_THREADS=4`
 - A14 (WebSocket broadcast, 1,000 subscribers): Facil reached the 1,000,000
   deliveries/s the row offers in both runs; uWebSockets.js ranged from 438k to
   1M, so the 1.30× mostly reflects Node's variance.
+- Rows 19 and 19a (build a JSON response per request) were 0.19× and 0.53×
+  until 28 November, and approved exceptions. Then the Facil side built a
+  `Dict{String,Any}` per record with `"user$i"` strings and serialised with
+  JSON.jl; of the 377 µs per 50 KB response, 274 µs was building the
+  dictionaries and 101 µs writing them. It now builds a named tuple per
+  record, joins the strings as Node's source does (`"user" * string(i)` for
+  `'user' + i`) and calls [`json_response`](@ref): 46 µs. Both sides still
+  build every record and serialise it on every request, and the bodies parse
+  to equal values (Facil's is 0.9% longer: it writes `3.0` where Node writes
+  `3`). With the old strings (`"user$i"`) and `json_response` the rows are
+  0.70× and 1.12×; with JSON.jl on the same named tuples 0.68× and 1.12×; with
+  JSON3.jl on structs 0.77× and 1.11×. A1 and A2, rerun alongside as a check,
+  were 1.44× and 1.51×.
 - Row 25 fell from 0.74× to 0.21× since 25 November: at the same request rate
   the Facil server uses about 4.6 cores where it used 1.6. The 25 November
   number came from code that set Julia's idle-thread spin to zero for
@@ -221,8 +235,8 @@ both sides, against the four-thread numbers above:
 
 | Row | What | Facil, 4 GC threads | Facil, 1 GC thread | Node | Ratio, 4 → 1 |
 |---|---|---|---|---|---|
-| 19 | Build a 50 KB JSON response (rps ↑) | 2,333 | 2,305 | 12,024 | 0.19× → 0.19× |
-| 19a | Build a 1 KB JSON response (rps ↑) | 67,053 | 67,137 | 121,102 | 0.53× → 0.55× |
+| 19 | Build a 50 KB JSON response (rps ↑) | 15,702 | 15,445 | 12,312 | 1.27× → 1.25× |
+| 19a | Build a 1 KB JSON response (rps ↑) | 173,920 | 176,945 | 128,761 | 1.34× → 1.37× |
 | 21a-p99 | 100 KB garbage per request at 10k req/s: p99 (ms ↓) | 0.229 | 2.15 | 0.144 | 0.63× → 0.067× |
 | 21a-p999 | Same: p99.9 (ms ↓) | 2.94 | 7.18 | 0.163 | 0.055× → 0.023× |
 | 21b | 100 KB garbage per request, max rate (rps ↑) | 195,114 | 184,515 | 136,051 | 1.47× → 1.36× |
@@ -234,7 +248,8 @@ both sides, against the four-thread numbers above:
 
 Throughput barely changes; tails under allocation grow, most on row 21a (p99
 0.23 → 2.15 ms) and on the longest pause (2.6 → 11.6 ms). No verdict changes.
-Node is the same in both columns; the Node numbers here are from run [3].
+Node is the same in both columns; the Node numbers here are from run [3]
+(rows 19 and 19a: run [7], 28 November).
 
 ## Against HTTP.jl
 
@@ -277,6 +292,8 @@ and what changed since 25 November.
 
 1. `bench/scoreboard/results/20261126-212620/table.md`: full run, all rows (runs per cell: 3; sides: both; machine: 15 cores; node v22.23.2; facil env: `JULIA_NUM_GC_THREADS=4`)
 2. `bench/scoreboard/results/20261126-234001/table.md`: rerun of A6, A7, A14, A15c, A17, A19d, 7-c100, 12, 12-sysimg, 12-json, 13-sysimg, 13-json, 21b, 21b-p99, 21c, 22, 23a, 23b, 25, 26, 29, 32 (same settings)
-3. `bench/scoreboard/results/20261127-000804/table.md`: rows 19, 19a, 21a–22, 25, 32 with `JULIA_NUM_GC_THREADS=1`
+3. `bench/scoreboard/results/20261127-000804/table.md`: rows 21a–22, 25, 32 with `JULIA_NUM_GC_THREADS=1` (and 19, 19a before `json_response`)
 4. `bench/scoreboard/results/20261127-064501/table.md`: rows 12, 12-sysimg, 12-json after the `serve!` start-up fix (same settings, sysimage rebuilt)
 5. Validation run, not in the repository: `v3_speed/results/table.txt` in the planning session's scratch directory (rows `tiny`, `json`, `json12h`, `large`, client `c100w4`; Facil column `facil-c`).
+6. `bench/scoreboard/results/20261128-210027/table.md`: rows 19, 19a, and A1, A2 as a check, after the Facil side moved to `json_response` (same settings as [1]); only 19 and 19a are published from it
+7. `bench/scoreboard/results/20261128-210506/table.md`: rows 19, 19a with `JULIA_NUM_GC_THREADS=1`

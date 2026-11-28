@@ -159,20 +159,19 @@ cell on a machine checked idle before each run, Facil servers with
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/src/assets/bench-throughput-dark.svg">
-  <img alt="Dumbbell chart of requests per second for Facil.jl and Node.js on 23 scoreboard rows. Facil is ahead on 20, from 1.01× to 1.77×; behind on building a 1 KB JSON response (0.53×, approved exception), 256 KB WebSocket echo with 10 connections (0.98×, approved exception) and with 100 connections (0.997×)." src="docs/src/assets/bench-throughput-light.svg" width="830">
+  <img alt="Dumbbell chart of requests per second for Facil.jl and Node.js on 23 scoreboard rows. Facil is ahead on 21, from 1.01× to 1.77×; behind on 256 KB WebSocket echo with 10 connections (0.98×, approved exception) and with 100 connections (0.997×)." src="docs/src/assets/bench-throughput-light.svg" width="830">
 </picture>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/src/assets/bench-ratio-dark.svg">
-  <img alt="Facil ÷ Node ratio for all 100 scoreboard rows, sorted, log scale: 72 rows at or above 1.0×, 9 failing rows (5 within 5% of Node, the worst 0.59×), and 19 approved exceptions, the lowest being start-up (0.038×) and first request (0.0068×)." src="docs/src/assets/bench-ratio-light.svg" width="830">
+  <img alt="Facil ÷ Node ratio for all 100 scoreboard rows, sorted, log scale: 74 rows at or above 1.0×, 9 failing rows (5 within 5% of Node, the worst 0.59×), and 17 approved exceptions, the lowest being start-up (0.038×) and first request (0.0068×)." src="docs/src/assets/bench-ratio-light.svg" width="830">
 </picture>
 
-**72 pass, 9 fail, 19 approved exceptions.** Five failing rows are within 5% of
+**74 pass, 9 fail, 17 approved exceptions.** Five failing rows are within 5% of
 Node (A7, A15c, A19d, 7-c100, 23a). Four are not: 7-c1000 (256 KB WebSocket
 echo, 1,000 connections, 0.93×) and three latency tails at a light, fixed load
 (21b-p99 0.71×, 21c 0.59×, 22 0.87×), where Julia's GC pauses show. The
-exceptions are Julia start-up, memory and first-request compile time, JSON
-building, GC tail latency, task hand-offs and two macOS WebSocket rows; see
+exceptions are Julia start-up, memory and first-request compile time, GC tail latency, task hand-offs and two macOS WebSocket rows; see
 Known limits below.
 
 | Row | Facil | Node | Ratio | Verdict |
@@ -187,11 +186,12 @@ Known limits below.
 | A27 HTTPS JSON, keep-alive | 156,651 | 128,953 | 1.21× | PASS |
 | A12b Upload 64 KB | 98,315 | 67,957 | 1.45× | PASS |
 | 27 Streamed gzip, 100 KB JSON | 11,257 | 6,348 | 1.77× | PASS |
+| 19a Build a 1 KB JSON response (`json_response`) | 173,920 | 130,092 | 1.34× | PASS |
+| 19 Build a 50 KB JSON response (`json_response`) | 15,702 | 12,329 | 1.27× | PASS |
 | 17a Handler waits 1 ms (`Facil.sleep`), 100 connections | 85,941 | 55,382 | 1.55× | PASS |
 | A29 WebSocket echo 64 B, 100 connections (msgs/s, vs uWebSockets.js) | 281,369 | 276,838 | 1.02× | PASS |
 | A19d 100 request headers | 31,167 | 31,900 | 0.98× | FAIL |
 | 21c p99.9 at 10k req/s, 10 KB garbage per request (ms, lower is better) | 0.274 | 0.161 | 0.59× | FAIL |
-| 19a Build a 1 KB JSON response | 67,053 | 127,284 | 0.53× | EXCEPTION |
 | 25 1 MB upload streamed through a task (requests per CPU-second) | 2,431 | 11,585 | 0.21× | EXCEPTION |
 | 12 Start-up to first response (ms, lower is better) | 701 | 26.9 | 0.038× | EXCEPTION |
 | 10 Memory, idle (MB, lower is better) | 387 | 51.0 | 0.13× | EXCEPTION |
@@ -200,7 +200,9 @@ Requests per second (median of 3 runs) unless noted. Numbers come from the full
 run of 26 November 2026, with a rerun (both sides, 3 runs) replacing every row
 whose verdict differed from the previous published numbers, plus A17, 25, 32
 and the start-up rows; the start-up rows come from a run on 27 November after
-a start-up fix. Row 25 fell from 0.74× to 0.21× since 25 November
+a start-up fix, and rows 19 and 19a from a run on 28 November, after
+`json_response` was added (they were 0.19× and 0.53× with a JSON package on
+`Dict`s). Row 25 fell from 0.74× to 0.21× since 25 November
 because the 25 November code set Julia's idle-thread spin to zero, which Facil
 no longer does: the worker threads now spin between chunks. Starting Julia with
 `JULIA_THREAD_SLEEP_THRESHOLD=0` gives 8,832 requests per CPU-second (0.71×).
@@ -245,8 +247,7 @@ prototype Facil server and `autocannon -c 100 -w 4`: empty reply 236,422 against
 - Ctrl-C stops `serve` cleanly only at the REPL; use SIGTERM for a running
   script.
 - Approved exceptions to the "faster than Node on every row" target (2026-11-25):
-  start-up, memory and first request (Julia runtime cost); JSON building (Julia's
-  JSON library); task handlers at light load and streamed uploads through a task
+  start-up, memory and first request (Julia runtime cost); task handlers at light load and streamed uploads through a task
   (use `inline = true` or `Stream(on_chunk)`, which beat Node); two WebSocket
   rows on macOS; GC tail latency.
 

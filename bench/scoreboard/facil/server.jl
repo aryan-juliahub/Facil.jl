@@ -32,8 +32,8 @@ function fnv4k()
     end
     h
 end
-gen_doc(n) = JSON.json(Dict("count" => n, "items" => [Dict("id" => i, "name" => "user$i", "email" => "user$i@example.com",
-    "active" => iseven(i), "score" => i * 1.5, "tags" => ["admin", "reviewer"]) for i in 1:n]))
+gen_doc(n) = json_response((count = n, items = [(id = i, name = "user" * string(i), email = "user" * string(i) * "@example.com",
+    active = iseven(i), score = i * 1.5, tags = ["admin", "reviewer"]) for i in 1:n]))
 checksum(b) = (isempty(b) ? 0 : Int(b[end])) + sum(Int(b[i]) for i in 1:1024:length(b); init = 0)
 const SINK = Ref{Any}()
 garbage(n) = (g = Vector{UInt8}(undef, n); g[1] = 1; g[end] = 2; SINK[] = g)
@@ -89,8 +89,8 @@ function handle(req)
     p == "/floatsum" ? text(string(sum(FLOATS))) :
     p == "/hash" ? text(string(fnv4k())) :
     p == "/parse" ? text(JSON.parse(String(body(req)))["name"]) :
-    p == "/gen1k" ? json(gen_doc(9)) :
-    p == "/gen50k" ? json(gen_doc(440)) :
+    p == "/gen1k" ? gen_doc(9) :
+    p == "/gen50k" ? gen_doc(440) :
     p == "/gc" ? (garbage(100_000); json(SMALL_JSON)) :
     p == "/gc10" ? (garbage(10_000); json(SMALL_JSON)) :
     p == "/wait1" ? (Facil.sleep(0.001); json(SMALL_JSON)) :

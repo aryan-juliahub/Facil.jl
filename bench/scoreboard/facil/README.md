@@ -23,7 +23,7 @@ launcher, not a child). `READY` on stdout is logged but not required. Keys come 
 | `ws_deflate=L` | permessage-deflate at level L on `/echo` |
 
 The environment needs `using Pkg; Pkg.instantiate()` once in this folder (it adds `JSON` for the
-two JSON-handler rows). The driver reports "Facil not built" until `src/Facil.jl` exists and
+JSON-parsing row; the two rows that build JSON use Facil's `json_response`). The driver reports "Facil not built" until `src/Facil.jl` exists and
 `using Facil, JSON` works in this environment.
 
 ## API the file assumes
@@ -55,7 +55,7 @@ clients are all `'x'`. `checksum(b)` = sum of `b[i]` for `i = 1, 1025, 2049, …
 | `GET /floatsum` | sum of 1e5 floats | A25a | |
 | `GET /hash` | FNV-1a over 4 KB | A25b | |
 | `POST /parse` | parse the 1 KB JSON, reply with its `name` (`benchmark-user`) | A24 | |
-| `GET /gen1k`, `/gen50k` | build and serialise 9 / 440 records | 19a, 19 | |
+| `GET /gen1k`, `/gen50k` | build 9 / 440 records (a named tuple each, as Node builds an object each) and serialise them with `json_response` | 19a, 19 | |
 | `GET /gc`, `/gc10` | allocate 100 KB / 10 KB garbage, reply JSON | 21a, 21b, 21c | |
 | `GET /wait1`, `/wait10` | `Facil.sleep(0.001/0.010)` in a task, reply JSON | 17a, 17b, 18a, 18b | task, -t4 |
 | `POST /upload` | buffered body, `"<len> <checksum>"`; 200 MB limit; chunked accepted | A12a–c, 9 (10 MB chunked), 24a/b (10/100 MB, no spooling) | |

@@ -69,9 +69,12 @@ Main.example("perf_precomputed.jl")
   socket is ready. Build a new `Vector{UInt8}` rather than reusing a buffer.
 - **Return `Vector{UInt8}` for data you already have as bytes**; converting to
   a `String` first copies it.
-- **JSON serialisation is often the real cost.** Building a 1 KB JSON response
-  runs at 69,271 req/s against 237,781 for a prebuilt 150-byte one
-  (rows 19a and A2); that time is spent in the JSON library, not in Facil.
+- **Building JSON is often the real cost.** A 50 KB JSON response built per
+  request runs at 15,702 req/s and a 1 KB one at 173,920, against 235,635 for
+  a prebuilt 150-byte one (rows 19, 19a and A2). Use
+  [`json_response`](@ref) on named tuples or structs; with a
+  `Dict{String,Any}` per record and a JSON package the same rows ran at 2,333
+  and 67,053. [JSON: making it fast](json.md#Making-it-fast) has the details.
   Cache serialised responses that do not change per request.
 - **Large static files** go out with [`sendfile`](@ref) or `public_folder`,
   straight from the kernel, without entering Julia. See [Static files](static.md).

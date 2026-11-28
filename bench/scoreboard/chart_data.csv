@@ -75,8 +75,8 @@ A30,"WebSocket echo 64 B, 100 connections, vs ws",msgs_per_s,higher,281369,28059
 17b,"Handler waits 1 ms (Facil.sleep), 1000 connections",rps,higher,164400,159274,172488,124145,123037,129893,node:http,1.324,PASS,,20261126-212620,
 18a,"Handler waits 10 ms (Facil.sleep), 100 connections",rps,higher,9795,9756,9800,7624,7580,7627,node:http,1.285,PASS,,20261126-212620,
 18b,"Handler waits 10 ms (Facil.sleep), 1000 connections",rps,higher,96309,96261,96391,81000,79721,81088,node:http,1.189,PASS,,20261126-212620,
-19,Build a 50 KB JSON response,rps,higher,2333,2192,2361,12071,11185,12155,node:http,0.1933,EXCEPTION,,20261126-212620,
-19a,Build a 1 KB JSON response,rps,higher,67053,66208,67298,127284,125974,127944,node:http,0.5268,EXCEPTION,,20261126-212620,Build a 1 KB JSON response
+19,Build a 50 KB JSON response,rps,higher,15702,15265,15705,12329,12246,12337,node:http,1.274,PASS,,20261128-210027,
+19a,Build a 1 KB JSON response,rps,higher,173920,172708,175685,130092,129431,130428,node:http,1.337,PASS,,20261128-210027,Build a 1 KB JSON response
 20,Task-based handler on 1 Julia thread,rps,higher,244754,243000,245741,181827,179144,181830,node:http,1.346,PASS,facil:client,20261126-212620,
 21a-p99,100 KB garbage per request at 10k req/s: p99,p99_ms,lower,0.229,0.229,0.23,0.145,0.144,0.145,node:http,0.6332,EXCEPTION,,20261126-212620,
 21a-p999,100 KB garbage per request at 10k req/s: p99.9,p999_ms,lower,2.94,2.89,2.96,0.161,0.16,0.161,node:http,0.05476,EXCEPTION,,20261126-212620,

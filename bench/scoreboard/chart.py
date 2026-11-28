@@ -21,13 +21,17 @@ CSV_PATH = os.path.join(HERE, "chart_data.csv")
 ASSETS = os.path.join(REPO, "docs", "src", "assets")
 
 # Later runs replace earlier ones row by row: the full run of 26 Nov 2026, then the
-# rerun of every row whose verdict changed against the previous published numbers.
+# rerun of every row whose verdict changed against the previous published numbers,
+# the start-up rows after the serve! fix, then rows 19 and 19a after json_response.
+# A (run, rows) pair takes only those rows.
 SOURCES = [
     "20261126-212620",
     "20261126-234001",
+    "20261127-064501",
+    ("20261128-210027", ("19", "19a")),
 ]
 
-DATE = "26 Nov 2026"
+DATE = "26-28 Nov 2026"
 
 # Rows drawn in the throughput chart, in this order, with their short labels.
 HEADLINE = [
@@ -74,7 +78,8 @@ def build_data():
     spec = {r["id"]: r for r in json.load(open(os.path.join(HERE, "rows.json")))["rows"]}
     labels = dict(HEADLINE)
     data = {}
-    for run in SOURCES:
+    for source in SOURCES:
+        run, only = (source, None) if isinstance(source, str) else source
         for line in open(os.path.join(HERE, "results", run, "table.md")):
             cells = [c.strip() for c in line.strip().strip("|").split("|")]
             if len(cells) < 11 or cells[0] in ("row", "---") or cells[0].startswith("-"):
@@ -83,6 +88,8 @@ def build_data():
             if facil is None or node is None:
                 continue
             rid = cells[0]
+            if only is not None and rid not in only:
+                continue
             s = spec[rid]
             higher = s["better"] == "higher"
             if facil[0] == node[0]:
