@@ -2,7 +2,7 @@
 <title id="t">Facil.jl vs Node.js throughput</title><desc id="d">Dumbbell chart: requests or messages per second for Facil.jl and the fastest Node.js option, per scoreboard row, log scale, with the Facil/Node ratio.</desc>
 <rect width="830" height="736" rx="8" fill="#0d1117"/>
 <text x="16" y="30" font-size="17" font-weight="600" fill="#efefef">Throughput, Facil.jl vs the fastest Node.js option per row</text>
-<text x="16" y="51" font-size="12.5" fill="#9c9c9c">Requests (or WebSocket messages) per second, log scale, median of 3 runs. Apple M5 Pro, macOS, 26-29 Nov 2026.</text>
+<text x="16" y="51" font-size="12.5" fill="#9c9c9c">Requests (or WebSocket messages) per second, log scale, median of 3 runs. Apple M5 Pro, macOS, 29 Nov 2026.</text>
 <circle cx="22" cy="72" r="5" fill="#338ced"/><text x="32" y="76" font-size="12.5" fill="#efefef">Facil.jl</text><circle cx="100" cy="72" r="5" fill="none" stroke="#e76624" stroke-width="2.5"/><text x="110" y="76" font-size="12.5" fill="#efefef">Node.js</text><text x="176" y="76" font-size="12.5" fill="#9c9c9c">‡ approved exception (Facil behind, accepted)</text>
 <text x="814" y="76" font-size="12" text-anchor="end" fill="#9c9c9c">Facil ÷ Node</text>
 <line x1="326.3" y1="86" x2="326.3" y2="690" stroke="#262b33" stroke-width="1"/>
@@ -18,189 +18,189 @@
 <line x1="703.7" y1="86" x2="703.7" y2="690" stroke="#262b33" stroke-width="1"/>
 <text x="703.7" y="708" font-size="11.5" text-anchor="middle" fill="#9c9c9c" style="font-variant-numeric: tabular-nums">1M</text>
 <line x1="300" y1="690" x2="730" y2="690" stroke="#474747" stroke-width="1"/>
-<g><title>A1 Tiny reply, 1 core: Facil 248,626, node:http 179,610 (1.38×, PASS)</title>
+<g><title>A1 Tiny reply, 1 core: Facil 227,856, node:http 164,839 (1.38×, PASS)</title>
 <rect x="0" y="92.0" width="830" height="26" fill="transparent"/>
 <text x="286" y="109.5" font-size="13" text-anchor="end" fill="#efefef">Tiny reply, 1 core</text>
-<line x1="613.3" y1="105.0" x2="592.1" y2="105.0" stroke="#5a5f66" stroke-width="2" stroke-linecap="round"/>
-<circle cx="613.3" cy="105.0" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
-<circle cx="592.1" cy="105.0" r="5.5" fill="none" stroke="#e76624" stroke-width="2.5"/>
+<line x1="607.6" y1="105.0" x2="586.6" y2="105.0" stroke="#5a5f66" stroke-width="2" stroke-linecap="round"/>
+<circle cx="607.6" cy="105.0" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="586.6" cy="105.0" r="5.5" fill="none" stroke="#e76624" stroke-width="2.5"/>
 <text x="814" y="109.5" font-size="13" text-anchor="end" fill="#efefef" style="font-variant-numeric: tabular-nums">1.38×</text>
 </g>
-<g><title>A2 150-byte JSON, 1 core: Facil 231,505, node:http 158,620 (1.46×, PASS)</title>
+<g><title>A2 150-byte JSON, 1 core: Facil 220,812, node:http 149,007 (1.48×, PASS)</title>
 <rect x="0" y="118.0" width="830" height="26" fill="transparent"/>
 <text x="286" y="135.5" font-size="13" text-anchor="end" fill="#efefef">150-byte JSON, 1 core</text>
-<line x1="608.6" y1="131.0" x2="584.1" y2="131.0" stroke="#5a5f66" stroke-width="2" stroke-linecap="round"/>
-<circle cx="608.6" cy="131.0" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
-<circle cx="584.1" cy="131.0" r="5.5" fill="none" stroke="#e76624" stroke-width="2.5"/>
-<text x="814" y="135.5" font-size="13" text-anchor="end" fill="#efefef" style="font-variant-numeric: tabular-nums">1.46×</text>
+<line x1="605.6" y1="131.0" x2="580.0" y2="131.0" stroke="#5a5f66" stroke-width="2" stroke-linecap="round"/>
+<circle cx="605.6" cy="131.0" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="580.0" cy="131.0" r="5.5" fill="none" stroke="#e76624" stroke-width="2.5"/>
+<text x="814" y="135.5" font-size="13" text-anchor="end" fill="#efefef" style="font-variant-numeric: tabular-nums">1.48×</text>
 </g>
-<g><title>A3 POST echo: Facil 214,696, node:http 136,737 (1.57×, PASS)</title>
+<g><title>A3 POST echo: Facil 200,890, node:http 129,989 (1.54×, PASS)</title>
 <rect x="0" y="144.0" width="830" height="26" fill="transparent"/>
 <text x="286" y="161.5" font-size="13" text-anchor="end" fill="#efefef">POST echo</text>
-<line x1="603.7" y1="157.0" x2="574.4" y2="157.0" stroke="#5a5f66" stroke-width="2" stroke-linecap="round"/>
-<circle cx="603.7" cy="157.0" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
-<circle cx="574.4" cy="157.0" r="5.5" fill="none" stroke="#e76624" stroke-width="2.5"/>
-<text x="814" y="161.5" font-size="13" text-anchor="end" fill="#efefef" style="font-variant-numeric: tabular-nums">1.57×</text>
+<line x1="599.4" y1="157.0" x2="571.1" y2="157.0" stroke="#5a5f66" stroke-width="2" stroke-linecap="round"/>
+<circle cx="599.4" cy="157.0" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="571.1" cy="157.0" r="5.5" fill="none" stroke="#e76624" stroke-width="2.5"/>
+<text x="814" y="161.5" font-size="13" text-anchor="end" fill="#efefef" style="font-variant-numeric: tabular-nums">1.54×</text>
 </g>
-<g><title>A4 100 KB response: Facil 108,805, node:http 85,383 (1.27×, PASS)</title>
+<g><title>A4 100 KB response: Facil 102,752, node:http 79,854 (1.29×, PASS)</title>
 <rect x="0" y="170.0" width="830" height="26" fill="transparent"/>
 <text x="286" y="187.5" font-size="13" text-anchor="end" fill="#efefef">100 KB response</text>
-<line x1="559.6" y1="183.0" x2="543.8" y2="183.0" stroke="#5a5f66" stroke-width="2" stroke-linecap="round"/>
-<circle cx="559.6" cy="183.0" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
-<circle cx="543.8" cy="183.0" r="5.5" fill="none" stroke="#e76624" stroke-width="2.5"/>
-<text x="814" y="187.5" font-size="13" text-anchor="end" fill="#efefef" style="font-variant-numeric: tabular-nums">1.27×</text>
+<line x1="555.9" y1="183.0" x2="539.5" y2="183.0" stroke="#5a5f66" stroke-width="2" stroke-linecap="round"/>
+<circle cx="555.9" cy="183.0" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="539.5" cy="183.0" r="5.5" fill="none" stroke="#e76624" stroke-width="2.5"/>
+<text x="814" y="187.5" font-size="13" text-anchor="end" fill="#efefef" style="font-variant-numeric: tabular-nums">1.29×</text>
 </g>
-<g><title>A19b 12 request headers: Facil 184,036, node:http 123,475 (1.49×, PASS)</title>
+<g><title>A19b 12 request headers: Facil 184,516, node:http 119,901 (1.54×, PASS)</title>
 <rect x="0" y="196.0" width="830" height="26" fill="transparent"/>
 <text x="286" y="213.5" font-size="13" text-anchor="end" fill="#efefef">12 request headers</text>
-<line x1="593.7" y1="209.0" x2="567.8" y2="209.0" stroke="#5a5f66" stroke-width="2" stroke-linecap="round"/>
-<circle cx="593.7" cy="209.0" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
-<circle cx="567.8" cy="209.0" r="5.5" fill="none" stroke="#e76624" stroke-width="2.5"/>
-<text x="814" y="213.5" font-size="13" text-anchor="end" fill="#efefef" style="font-variant-numeric: tabular-nums">1.49×</text>
+<line x1="593.9" y1="209.0" x2="565.9" y2="209.0" stroke="#5a5f66" stroke-width="2" stroke-linecap="round"/>
+<circle cx="593.9" cy="209.0" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="565.9" cy="209.0" r="5.5" fill="none" stroke="#e76624" stroke-width="2.5"/>
+<text x="814" y="213.5" font-size="13" text-anchor="end" fill="#efefef" style="font-variant-numeric: tabular-nums">1.54×</text>
 </g>
-<g><title>A20c Pipelining depth 16: Facil 374,122, node:http 241,882 (1.55×, PASS)</title>
+<g><title>A20c Pipelining depth 16: Facil 373,910, node:http 242,160 (1.54×, PASS)</title>
 <rect x="0" y="222.0" width="830" height="26" fill="transparent"/>
 <text x="286" y="239.5" font-size="13" text-anchor="end" fill="#efefef">Pipelining, depth 16</text>
 <line x1="639.8" y1="235.0" x2="611.5" y2="235.0" stroke="#5a5f66" stroke-width="2" stroke-linecap="round"/>
 <circle cx="639.8" cy="235.0" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
 <circle cx="611.5" cy="235.0" r="5.5" fill="none" stroke="#e76624" stroke-width="2.5"/>
-<text x="814" y="239.5" font-size="13" text-anchor="end" fill="#efefef" style="font-variant-numeric: tabular-nums">1.55×</text>
+<text x="814" y="239.5" font-size="13" text-anchor="end" fill="#efefef" style="font-variant-numeric: tabular-nums">1.54×</text>
 </g>
-<g><title>A16 Keep-alive, 1,000 connections: Facil 212,510, node:http 135,408 (1.57×, PASS)</title>
+<g><title>A16 Keep-alive, 1,000 connections: Facil 219,290, node:http 136,522 (1.61×, PASS)</title>
 <rect x="0" y="248.0" width="830" height="26" fill="transparent"/>
 <text x="286" y="265.5" font-size="13" text-anchor="end" fill="#efefef">Keep-alive, 1,000 connections</text>
-<line x1="603.1" y1="261.0" x2="573.8" y2="261.0" stroke="#5a5f66" stroke-width="2" stroke-linecap="round"/>
-<circle cx="603.1" cy="261.0" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
-<circle cx="573.8" cy="261.0" r="5.5" fill="none" stroke="#e76624" stroke-width="2.5"/>
-<text x="814" y="265.5" font-size="13" text-anchor="end" fill="#efefef" style="font-variant-numeric: tabular-nums">1.57×</text>
+<line x1="605.1" y1="261.0" x2="574.3" y2="261.0" stroke="#5a5f66" stroke-width="2" stroke-linecap="round"/>
+<circle cx="605.1" cy="261.0" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="574.3" cy="261.0" r="5.5" fill="none" stroke="#e76624" stroke-width="2.5"/>
+<text x="814" y="265.5" font-size="13" text-anchor="end" fill="#efefef" style="font-variant-numeric: tabular-nums">1.61×</text>
 </g>
-<g><title>A17 Keep-alive, 10,000 connections: Facil 170,352, node:http 115,816 (1.47×, PASS)</title>
+<g><title>A17 Keep-alive, 10,000 connections: Facil 112,442, node:http 119,991 (0.94×, FAIL)</title>
 <rect x="0" y="274.0" width="830" height="26" fill="transparent"/>
 <text x="286" y="291.5" font-size="13" text-anchor="end" fill="#efefef">Keep-alive, 10,000 connections</text>
-<line x1="588.7" y1="287.0" x2="563.6" y2="287.0" stroke="#5a5f66" stroke-width="2" stroke-linecap="round"/>
-<circle cx="588.7" cy="287.0" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
-<circle cx="563.6" cy="287.0" r="5.5" fill="none" stroke="#e76624" stroke-width="2.5"/>
-<text x="814" y="291.5" font-size="13" text-anchor="end" fill="#efefef" style="font-variant-numeric: tabular-nums">1.47×</text>
+<line x1="561.7" y1="287.0" x2="565.9" y2="287.0" stroke="#5a5f66" stroke-width="2" stroke-linecap="round"/>
+<circle cx="561.7" cy="287.0" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="565.9" cy="287.0" r="5.5" fill="none" stroke="#e76624" stroke-width="2.5"/>
+<text x="814" y="291.5" font-size="13" text-anchor="end" font-weight="600" fill="#efefef" style="font-variant-numeric: tabular-nums">0.94×</text>
 </g>
-<g><title>2 Tiny reply (JSON), 4 cores: Facil 186,603, cluster W=4 179,389 (1.04×, PASS)</title>
+<g><title>2 Tiny reply (JSON), 4 cores: Facil 185,503, cluster W=4 179,116 (1.04×, PASS)</title>
 <rect x="0" y="300.0" width="830" height="26" fill="transparent"/>
 <text x="286" y="317.5" font-size="13" text-anchor="end" fill="#efefef">Tiny JSON, 4 cores (Node cluster)</text>
-<line x1="594.6" y1="313.0" x2="592.1" y2="313.0" stroke="#5a5f66" stroke-width="2" stroke-linecap="round"/>
-<circle cx="594.6" cy="313.0" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
-<circle cx="592.1" cy="313.0" r="5.5" fill="none" stroke="#e76624" stroke-width="2.5"/>
+<line x1="594.2" y1="313.0" x2="592.0" y2="313.0" stroke="#5a5f66" stroke-width="2" stroke-linecap="round"/>
+<circle cx="594.2" cy="313.0" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="592.0" cy="313.0" r="5.5" fill="none" stroke="#e76624" stroke-width="2.5"/>
 <text x="814" y="317.5" font-size="13" text-anchor="end" fill="#efefef" style="font-variant-numeric: tabular-nums">1.04×</text>
 </g>
-<g><title>3 Tiny reply (JSON), 8 cores: Facil 171,092, cluster W=8 169,515 (1.01×, PASS)</title>
+<g><title>3 Tiny reply (JSON), 8 cores: Facil 170,659, cluster W=8 168,489 (1.01×, PASS)</title>
 <rect x="0" y="326.0" width="830" height="26" fill="transparent"/>
 <text x="286" y="343.5" font-size="13" text-anchor="end" fill="#efefef">Tiny JSON, 8 cores (Node cluster)</text>
-<line x1="589.0" y1="339.0" x2="588.4" y2="339.0" stroke="#5a5f66" stroke-width="2" stroke-linecap="round"/>
-<circle cx="589.0" cy="339.0" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
-<circle cx="588.4" cy="339.0" r="5.5" fill="none" stroke="#e76624" stroke-width="2.5"/>
+<line x1="588.8" y1="339.0" x2="588.0" y2="339.0" stroke="#5a5f66" stroke-width="2" stroke-linecap="round"/>
+<circle cx="588.8" cy="339.0" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="588.0" cy="339.0" r="5.5" fill="none" stroke="#e76624" stroke-width="2.5"/>
 <text x="814" y="343.5" font-size="13" text-anchor="end" fill="#efefef" style="font-variant-numeric: tabular-nums">1.01×</text>
 </g>
-<g><title>1 CPU-bound handler, 8 cores: Facil 125,159, cluster W=8 121,321 (1.03×, PASS)</title>
+<g><title>1 CPU-bound handler, 8 cores: Facil 125,531, cluster W=8 122,345 (1.03×, PASS)</title>
 <rect x="0" y="352.0" width="830" height="26" fill="transparent"/>
 <text x="286" y="369.5" font-size="13" text-anchor="end" fill="#efefef">CPU-bound, 8 cores (Node cluster)</text>
-<line x1="568.7" y1="365.0" x2="566.7" y2="365.0" stroke="#5a5f66" stroke-width="2" stroke-linecap="round"/>
-<circle cx="568.7" cy="365.0" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
-<circle cx="566.7" cy="365.0" r="5.5" fill="none" stroke="#e76624" stroke-width="2.5"/>
+<line x1="568.9" y1="365.0" x2="567.2" y2="365.0" stroke="#5a5f66" stroke-width="2" stroke-linecap="round"/>
+<circle cx="568.9" cy="365.0" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="567.2" cy="365.0" r="5.5" fill="none" stroke="#e76624" stroke-width="2.5"/>
 <text x="814" y="369.5" font-size="13" text-anchor="end" fill="#efefef" style="font-variant-numeric: tabular-nums">1.03×</text>
 </g>
-<g><title>4 Async (task) handler, tiny reply, 1 reactor + 2 Julia threads: Facil 217,575, node:http 153,190 (1.42×, PASS)</title>
+<g><title>4 Async (task) handler, tiny reply, 1 reactor + 2 Julia threads: Facil 208,510, node:http 155,141 (1.34×, PASS)</title>
 <rect x="0" y="378.0" width="830" height="26" fill="transparent"/>
 <text x="286" y="395.5" font-size="13" text-anchor="end" fill="#efefef">Task handler, 2 threads</text>
-<line x1="604.6" y1="391.0" x2="581.8" y2="391.0" stroke="#5a5f66" stroke-width="2" stroke-linecap="round"/>
-<circle cx="604.6" cy="391.0" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
-<circle cx="581.8" cy="391.0" r="5.5" fill="none" stroke="#e76624" stroke-width="2.5"/>
-<text x="814" y="395.5" font-size="13" text-anchor="end" fill="#efefef" style="font-variant-numeric: tabular-nums">1.42×</text>
+<line x1="601.8" y1="391.0" x2="582.6" y2="391.0" stroke="#5a5f66" stroke-width="2" stroke-linecap="round"/>
+<circle cx="601.8" cy="391.0" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="582.6" cy="391.0" r="5.5" fill="none" stroke="#e76624" stroke-width="2.5"/>
+<text x="814" y="395.5" font-size="13" text-anchor="end" fill="#efefef" style="font-variant-numeric: tabular-nums">1.34×</text>
 </g>
-<g><title>17a Handler waits 1 ms (Facil.sleep), 100 connections: Facil 85,941, node:http 55,382 (1.55×, PASS)</title>
+<g><title>17a Handler waits 1 ms (Facil.sleep), 100 connections: Facil 85,011, node:http 56,266 (1.51×, PASS)</title>
 <rect x="0" y="404.0" width="830" height="26" fill="transparent"/>
 <text x="286" y="421.5" font-size="13" text-anchor="end" fill="#efefef">Handler sleeps 1 ms, 100 connections</text>
-<line x1="544.3" y1="417.0" x2="515.7" y2="417.0" stroke="#5a5f66" stroke-width="2" stroke-linecap="round"/>
-<circle cx="544.3" cy="417.0" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
-<circle cx="515.7" cy="417.0" r="5.5" fill="none" stroke="#e76624" stroke-width="2.5"/>
-<text x="814" y="421.5" font-size="13" text-anchor="end" fill="#efefef" style="font-variant-numeric: tabular-nums">1.55×</text>
+<line x1="543.6" y1="417.0" x2="516.7" y2="417.0" stroke="#5a5f66" stroke-width="2" stroke-linecap="round"/>
+<circle cx="543.6" cy="417.0" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="516.7" cy="417.0" r="5.5" fill="none" stroke="#e76624" stroke-width="2.5"/>
+<text x="814" y="421.5" font-size="13" text-anchor="end" fill="#efefef" style="font-variant-numeric: tabular-nums">1.51×</text>
 </g>
-<g><title>A27 HTTPS JSON, keep-alive: Facil 156,651, node:https 128,953 (1.22×, PASS)</title>
+<g><title>A27 HTTPS JSON, keep-alive: Facil 156,292, node:https 129,089 (1.21×, PASS)</title>
 <rect x="0" y="430.0" width="830" height="26" fill="transparent"/>
 <text x="286" y="447.5" font-size="13" text-anchor="end" fill="#efefef">HTTPS JSON, keep-alive</text>
-<line x1="583.3" y1="443.0" x2="570.6" y2="443.0" stroke="#5a5f66" stroke-width="2" stroke-linecap="round"/>
-<circle cx="583.3" cy="443.0" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
-<circle cx="570.6" cy="443.0" r="5.5" fill="none" stroke="#e76624" stroke-width="2.5"/>
-<text x="814" y="447.5" font-size="13" text-anchor="end" fill="#efefef" style="font-variant-numeric: tabular-nums">1.22×</text>
+<line x1="583.1" y1="443.0" x2="570.7" y2="443.0" stroke="#5a5f66" stroke-width="2" stroke-linecap="round"/>
+<circle cx="583.1" cy="443.0" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="570.7" cy="443.0" r="5.5" fill="none" stroke="#e76624" stroke-width="2.5"/>
+<text x="814" y="447.5" font-size="13" text-anchor="end" fill="#efefef" style="font-variant-numeric: tabular-nums">1.21×</text>
 </g>
-<g><title>A13a TLS handshakes, ECDSA full, 10 clients: Facil 7,153, node:https 6,780 (1.05×, PASS)</title>
+<g><title>A13a TLS handshakes, ECDSA full, 10 clients: Facil 7,199, node:https 6,702 (1.07×, PASS)</title>
 <rect x="0" y="456.0" width="830" height="26" fill="transparent"/>
 <text x="286" y="473.5" font-size="13" text-anchor="end" fill="#efefef">TLS handshakes, ECDSA</text>
-<line x1="382.8" y1="469.0" x2="379.3" y2="469.0" stroke="#5a5f66" stroke-width="2" stroke-linecap="round"/>
-<circle cx="382.8" cy="469.0" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
-<circle cx="379.3" cy="469.0" r="5.5" fill="none" stroke="#e76624" stroke-width="2.5"/>
-<text x="814" y="473.5" font-size="13" text-anchor="end" fill="#efefef" style="font-variant-numeric: tabular-nums">1.05×</text>
+<line x1="383.2" y1="469.0" x2="378.5" y2="469.0" stroke="#5a5f66" stroke-width="2" stroke-linecap="round"/>
+<circle cx="383.2" cy="469.0" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="378.5" cy="469.0" r="5.5" fill="none" stroke="#e76624" stroke-width="2.5"/>
+<text x="814" y="473.5" font-size="13" text-anchor="end" fill="#efefef" style="font-variant-numeric: tabular-nums">1.07×</text>
 </g>
-<g><title>A12b Upload 64 KB, in memory: Facil 98,315, node:http 67,957 (1.45×, PASS)</title>
+<g><title>A12b Upload 64 KB, in memory: Facil 108,692, node:http 70,389 (1.54×, PASS)</title>
 <rect x="0" y="482.0" width="830" height="26" fill="transparent"/>
 <text x="286" y="499.5" font-size="13" text-anchor="end" fill="#efefef">Upload 64 KB</text>
-<line x1="553.0" y1="495.0" x2="529.0" y2="495.0" stroke="#5a5f66" stroke-width="2" stroke-linecap="round"/>
-<circle cx="553.0" cy="495.0" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
-<circle cx="529.0" cy="495.0" r="5.5" fill="none" stroke="#e76624" stroke-width="2.5"/>
-<text x="814" y="499.5" font-size="13" text-anchor="end" fill="#efefef" style="font-variant-numeric: tabular-nums">1.45×</text>
+<line x1="559.5" y1="495.0" x2="531.3" y2="495.0" stroke="#5a5f66" stroke-width="2" stroke-linecap="round"/>
+<circle cx="559.5" cy="495.0" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="531.3" cy="495.0" r="5.5" fill="none" stroke="#e76624" stroke-width="2.5"/>
+<text x="814" y="499.5" font-size="13" text-anchor="end" fill="#efefef" style="font-variant-numeric: tabular-nums">1.54×</text>
 </g>
-<g><title>A11 gzip responses (100 KB JSON, level 6, off the event loop): Facil 11,936, node:http 7,501 (1.59×, PASS)</title>
+<g><title>A11 gzip responses (100 KB JSON, level 6, off the event loop): Facil 12,044, node:http 7,663 (1.57×, PASS)</title>
 <rect x="0" y="508.0" width="830" height="26" fill="transparent"/>
 <text x="286" y="525.5" font-size="13" text-anchor="end" fill="#efefef">gzip, 100 KB JSON</text>
-<line x1="416.0" y1="521.0" x2="385.9" y2="521.0" stroke="#5a5f66" stroke-width="2" stroke-linecap="round"/>
-<circle cx="416.0" cy="521.0" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
-<circle cx="385.9" cy="521.0" r="5.5" fill="none" stroke="#e76624" stroke-width="2.5"/>
-<text x="814" y="525.5" font-size="13" text-anchor="end" fill="#efefef" style="font-variant-numeric: tabular-nums">1.59×</text>
+<line x1="416.6" y1="521.0" x2="387.2" y2="521.0" stroke="#5a5f66" stroke-width="2" stroke-linecap="round"/>
+<circle cx="416.6" cy="521.0" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="387.2" cy="521.0" r="5.5" fill="none" stroke="#e76624" stroke-width="2.5"/>
+<text x="814" y="525.5" font-size="13" text-anchor="end" fill="#efefef" style="font-variant-numeric: tabular-nums">1.57×</text>
 </g>
-<g><title>27 Streamed gzip of 100 KB JSON: Facil 11,257, node:http 6,348 (1.77×, PASS)</title>
+<g><title>27 Streamed gzip of 100 KB JSON: Facil 11,093, node:http 6,932 (1.60×, PASS)</title>
 <rect x="0" y="534.0" width="830" height="26" fill="transparent"/>
 <text x="286" y="551.5" font-size="13" text-anchor="end" fill="#efefef">Streamed gzip, 100 KB JSON</text>
-<line x1="412.2" y1="547.0" x2="375.0" y2="547.0" stroke="#5a5f66" stroke-width="2" stroke-linecap="round"/>
-<circle cx="412.2" cy="547.0" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
-<circle cx="375.0" cy="547.0" r="5.5" fill="none" stroke="#e76624" stroke-width="2.5"/>
-<text x="814" y="551.5" font-size="13" text-anchor="end" fill="#efefef" style="font-variant-numeric: tabular-nums">1.77×</text>
+<line x1="411.3" y1="547.0" x2="380.7" y2="547.0" stroke="#5a5f66" stroke-width="2" stroke-linecap="round"/>
+<circle cx="411.3" cy="547.0" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="380.7" cy="547.0" r="5.5" fill="none" stroke="#e76624" stroke-width="2.5"/>
+<text x="814" y="551.5" font-size="13" text-anchor="end" fill="#efefef" style="font-variant-numeric: tabular-nums">1.60×</text>
 </g>
-<g><title>19a Build a 1 KB JSON response: Facil 173,920, node:http 130,092 (1.34×, PASS)</title>
+<g><title>19a Build a 1 KB JSON response: Facil 173,265, node:http 128,711 (1.35×, PASS)</title>
 <rect x="0" y="560.0" width="830" height="26" fill="transparent"/>
 <text x="286" y="577.5" font-size="13" text-anchor="end" fill="#efefef">Build a 1 KB JSON response</text>
-<line x1="590.0" y1="573.0" x2="571.2" y2="573.0" stroke="#5a5f66" stroke-width="2" stroke-linecap="round"/>
-<circle cx="590.0" cy="573.0" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
-<circle cx="571.2" cy="573.0" r="5.5" fill="none" stroke="#e76624" stroke-width="2.5"/>
-<text x="814" y="577.5" font-size="13" text-anchor="end" fill="#efefef" style="font-variant-numeric: tabular-nums">1.34×</text>
+<line x1="589.8" y1="573.0" x2="570.5" y2="573.0" stroke="#5a5f66" stroke-width="2" stroke-linecap="round"/>
+<circle cx="589.8" cy="573.0" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="570.5" cy="573.0" r="5.5" fill="none" stroke="#e76624" stroke-width="2.5"/>
+<text x="814" y="577.5" font-size="13" text-anchor="end" fill="#efefef" style="font-variant-numeric: tabular-nums">1.35×</text>
 </g>
-<g><title>A29 WebSocket echo 64 B, 100 connections: Facil 281,369, uWebSockets.js 276,838 (1.02×, PASS)</title>
+<g><title>A29 WebSocket echo 64 B, 100 connections: Facil 280,885, uWebSockets.js 277,198 (1.01×, PASS)</title>
 <rect x="0" y="586.0" width="830" height="26" fill="transparent"/>
 <text x="286" y="603.5" font-size="13" text-anchor="end" fill="#efefef">WebSocket echo 64 B (uWS)</text>
-<line x1="621.3" y1="599.0" x2="620.2" y2="599.0" stroke="#5a5f66" stroke-width="2" stroke-linecap="round"/>
-<circle cx="621.3" cy="599.0" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
-<circle cx="620.2" cy="599.0" r="5.5" fill="none" stroke="#e76624" stroke-width="2.5"/>
-<text x="814" y="603.5" font-size="13" text-anchor="end" fill="#efefef" style="font-variant-numeric: tabular-nums">1.02×</text>
+<line x1="621.2" y1="599.0" x2="620.3" y2="599.0" stroke="#5a5f66" stroke-width="2" stroke-linecap="round"/>
+<circle cx="621.2" cy="599.0" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="620.3" cy="599.0" r="5.5" fill="none" stroke="#e76624" stroke-width="2.5"/>
+<text x="814" y="603.5" font-size="13" text-anchor="end" fill="#efefef" style="font-variant-numeric: tabular-nums">1.01×</text>
 </g>
-<g><title>7-c10 WebSocket echo 256 KB, 10 connections: Facil 36,492, uWebSockets.js 37,100 (0.98×, EXCEPTION)</title>
+<g><title>7-c10 WebSocket echo 256 KB, 10 connections: Facil 36,354, uWebSockets.js 37,261 (0.98×, EXCEPTION)</title>
 <rect x="0" y="612.0" width="830" height="26" fill="transparent"/>
 <text x="286" y="629.5" font-size="13" text-anchor="end" fill="#efefef">WebSocket echo 256 KB, 10 conns (uWS)</text>
-<line x1="488.6" y1="625.0" x2="489.7" y2="625.0" stroke="#5a5f66" stroke-width="2" stroke-linecap="round"/>
-<circle cx="488.6" cy="625.0" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
-<circle cx="489.7" cy="625.0" r="5.5" fill="none" stroke="#e76624" stroke-width="2.5"/>
+<line x1="488.4" y1="625.0" x2="490.0" y2="625.0" stroke="#5a5f66" stroke-width="2" stroke-linecap="round"/>
+<circle cx="488.4" cy="625.0" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="490.0" cy="625.0" r="5.5" fill="none" stroke="#e76624" stroke-width="2.5"/>
 <text x="814" y="629.5" font-size="13" text-anchor="end" font-weight="600" fill="#efefef" style="font-variant-numeric: tabular-nums">0.98× ‡</text>
 </g>
-<g><title>7-c100 WebSocket echo 256 KB, 100 connections: Facil 29,251, uWebSockets.js 29,933 (0.98×, FAIL)</title>
+<g><title>7-c100 WebSocket echo 256 KB, 100 connections: Facil 29,480, uWebSockets.js 30,174 (0.98×, FAIL)</title>
 <rect x="0" y="638.0" width="830" height="26" fill="transparent"/>
 <text x="286" y="655.5" font-size="13" text-anchor="end" fill="#efefef">WebSocket echo 256 KB, 100 conns (uWS)</text>
-<line x1="474.3" y1="651.0" x2="475.8" y2="651.0" stroke="#5a5f66" stroke-width="2" stroke-linecap="round"/>
-<circle cx="474.3" cy="651.0" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
-<circle cx="475.8" cy="651.0" r="5.5" fill="none" stroke="#e76624" stroke-width="2.5"/>
+<line x1="474.8" y1="651.0" x2="476.3" y2="651.0" stroke="#5a5f66" stroke-width="2" stroke-linecap="round"/>
+<circle cx="474.8" cy="651.0" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="476.3" cy="651.0" r="5.5" fill="none" stroke="#e76624" stroke-width="2.5"/>
 <text x="814" y="655.5" font-size="13" text-anchor="end" font-weight="600" fill="#efefef" style="font-variant-numeric: tabular-nums">0.98×</text>
 </g>
-<g><title>A14 WebSocket broadcast, 1,000 subscribers x 1,000 Hz: Facil 999,968, uWebSockets.js 768,182 (1.30×, PASS)</title>
+<g><title>A14 WebSocket broadcast, 1,000 subscribers x 1,000 Hz: Facil 999,924, uWebSockets.js 594,529 (1.68×, PASS)</title>
 <rect x="0" y="664.0" width="830" height="26" fill="transparent"/>
 <text x="286" y="681.5" font-size="13" text-anchor="end" fill="#efefef">WS broadcast, 1k subs x 1 kHz (uWS)</text>
-<line x1="703.7" y1="677.0" x2="686.5" y2="677.0" stroke="#5a5f66" stroke-width="2" stroke-linecap="round"/>
+<line x1="703.7" y1="677.0" x2="669.9" y2="677.0" stroke="#5a5f66" stroke-width="2" stroke-linecap="round"/>
 <circle cx="703.7" cy="677.0" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
-<circle cx="686.5" cy="677.0" r="5.5" fill="none" stroke="#e76624" stroke-width="2.5"/>
-<text x="814" y="681.5" font-size="13" text-anchor="end" fill="#efefef" style="font-variant-numeric: tabular-nums">1.30×</text>
+<circle cx="669.9" cy="677.0" r="5.5" fill="none" stroke="#e76624" stroke-width="2.5"/>
+<text x="814" y="681.5" font-size="13" text-anchor="end" fill="#efefef" style="font-variant-numeric: tabular-nums">1.68×</text>
 </g>
 <text x="730" y="726" font-size="11.5" text-anchor="end" fill="#9c9c9c">WebSocket rows (uWS) are against uWebSockets.js; all others against node:http / https / cluster.</text>
 </svg>
