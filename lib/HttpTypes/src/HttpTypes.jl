@@ -53,4 +53,10 @@ include("extensions.jl")
 include("request.jl")
 include("response.jl")
 
+# Documented names that are not exported. `public` exists from Julia 1.11.
+@static if VERSION >= v"1.11.0-DEV.469"
+    eval(Expr(:public, :Error, :get_ref, :STANDARD_HEADER_TABLE, :standard_header, :standard_index,
+              :unchecked, :uri_from_target))
+end
+
 end

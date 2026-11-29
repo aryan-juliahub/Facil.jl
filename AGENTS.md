@@ -368,7 +368,10 @@ limit allow a wrong result (a sleep ending early, a lost message).
 - **Public API** is what `src/Facil.jl` exports plus documented `Facil.name`
   functions. Give every export a docstring and list it on a page under
   `docs/src/api/`; the docs build fails on an exported docstring that no page
-  includes.
+  includes. A documented name that is not exported goes in the `public` list
+  in `src/Facil.jl` (HttpTypes has its own in `src/HttpTypes.jl`);
+  `test/names.jl` fails when the API pages, the exports and the `public`
+  lists disagree.
 - **No new dependency without need.** Facil depends on HttpTypes, standard
   libraries, a few JLLs and three small packages; HttpTypes depends on nothing.
   HTTP.jl is not a dependency and must not become one.

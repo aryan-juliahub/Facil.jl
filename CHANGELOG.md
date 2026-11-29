@@ -86,6 +86,15 @@ First version. Nothing has been released or registered yet.
   built without a body (`Request{Nothing}`) as an empty one instead of
   throwing a `MethodError`.
 
+#### Names
+
+- Documented names that are not exported are declared `public` on Julia 1.11
+  and later, in Facil (`Facil.sleep`, `Facil.Timer`, `Facil.is_upgrade`,
+  `Facil.json_bytes` and the others on the API pages) and in HttpTypes
+  (`HttpTypes.Error`, `get_ref`, `standard_header`, `standard_index`,
+  `STANDARD_HEADER_TABLE`, `unchecked`, `uri_from_target`). Julia 1.10 loads
+  both packages as before. Facil re-exports only what HttpTypes exports.
+
 #### Routing
 
 - `Router`, a handler that routes by method and path: `route!(r, method,

@@ -38,8 +38,10 @@ using HttpTypes
 import Sockets: send
 import Dates
 
+# `names` also lists names that are public without being exported (Julia 1.11).
 for name in names(HttpTypes)
-    name === :HttpTypes || @eval export $name
+    name === :HttpTypes && continue
+    (isdefined(Base, :isexported) && !Base.isexported(HttpTypes, name)) || @eval export $name
 end
 export HttpTypes, serve, serve!, Server, every
 export Buffer, Stream, Spool, Reject, RequestHead, BodyStream, body_stream, body_chunks
@@ -51,6 +53,17 @@ export query_params, query_param, parse_query, parse_form, decoded_path, percent
 export cookies, set_cookie!, delete_cookie!
 export Router, route!, use!, mount!, route_param, route_params, cors, access_log
 export json_response
+
+# Documented names that are not exported, mostly because Base or another
+# package exports the same name. `public` exists from Julia 1.11.
+@static if VERSION >= v"1.11.0-DEV.469"
+    eval(Expr(:public, :sleep, :Timer, :is_upgrade, :WebSocketUpgrade, :pending_bytes, :open_websockets,
+              :Subscription, :slow_subscribers!, :slow_subscriber_stats, :websocket_compressor!,
+              :ischunked, :BodyAborted, :pending_bodies, :json_bytes, :json_value, :wait_drain,
+              :write_comment, :mime_type, :register_mime!, :compressible_type, :compress_response,
+              :gzip, :zstd, :brotli, :connections, :drain_server!, :gc_headroom!, :paused_requests,
+              :pinned_bodies, :live_streams, :test_request, :test_response))
+end
 
 include("libfjl.jl")
 include("reactor.jl")

@@ -217,3 +217,14 @@ end
     @test string(uri"http://ex.com/a?b") == "http://ex.com/a?b" && string(Authority("ex.com")) == "ex.com"
     @test string(PathAndQuery("/a")) == "/a" && string(Port("+80")) == "80" && string(Scheme("ftp")) == "ftp"
 end
+
+@testset "surface: public names" begin
+    documented = [:Error, :get_ref, :STANDARD_HEADER_TABLE, :standard_header, :standard_index, :unchecked, :uri_from_target]
+    @test all(n -> isdefined(HttpTypes, n), documented)
+    if isdefined(Base, :ispublic)
+        @test all(n -> Base.ispublic(HttpTypes, n) && !Base.isexported(HttpTypes, n), documented)
+        @test sort(filter(n -> !Base.isexported(HttpTypes, n), names(HttpTypes))) == sort(documented)
+    else
+        @test isempty(intersect(names(HttpTypes), documented))
+    end
+end

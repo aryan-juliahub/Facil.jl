@@ -31,8 +31,11 @@ its names, so `using Facil` brings `Request`, `Response`, `StatusCodes`,
 
 - **Exported and public names.** A name written bare, like `serve!`, is
   exported. A name written `Facil.sleep` is public but not exported, usually
-  because Base has a function of the same name. Anything else inside the
-  `Facil` module is internal and may change without notice.
+  because Base has a function of the same name. On Julia 1.11 and later these
+  names are declared with `public`, so `Base.ispublic(Facil, :sleep)` is
+  `true` and `names(Facil)` lists them; HttpTypes does the same for names such
+  as `HttpTypes.Error`. Anything else inside the `Facil` module is internal
+  and may change without notice.
 - **Keyword defaults** are shown in the signature. `1 MiB` means `1024 * 1024`
   bytes.
 - **Throws** lists what the call itself throws. Errors inside your callbacks
