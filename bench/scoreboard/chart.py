@@ -22,11 +22,16 @@ ASSETS = os.path.join(REPO, "docs", "src", "assets")
 
 # Later runs replace earlier ones row by row: the full run of 29 Nov 2026, the rerun
 # of every row whose verdict changed or whose spread passed 5%, then a third run of
-# the rows those two disagreed on. A (run, rows) pair takes only those rows.
+# the rows those two disagreed on, then the reruns after the A28 measurement change
+# and patch 28. A (run, rows) pair takes only those rows.
 SOURCES = [
     "20261129-033504",
     "20261129-054437",
     "20261129-062234",
+    ("20261129-090223", {"A14", "A26", "A27", "A28", "A29", "A30"}),
+    ("20261129-090910", {"7-c10", "7-c100", "7-c1000", "7b-64", "7b-1k", "7b-16k", "8", "26"}),
+    ("20261129-092147", {"A16", "A17", "A18"}),
+    ("20261129-093543", {"23a", "23b"}),
 ]
 
 DATE = "29 Nov 2026"

@@ -228,7 +228,7 @@ minutes and was run by hand.
 
 An idle Facil process uses about 380 MB of resident memory, most of it the
 Julia runtime (row 10 of the benchmarks; Node.js uses about 50 MB). Each idle
-keep-alive connection adds little, and an idle WebSocket about 285 bytes
+keep-alive connection adds little, and an idle WebSocket 300 to 500 bytes
 (row A28). Size containers accordingly: 512 MB is a sensible floor.
 
 ## Windows

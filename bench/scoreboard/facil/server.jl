@@ -172,6 +172,9 @@ function route(req)
         q = Dict(split(kv, '='; limit = 2) for kv in split(something(query(uri(req)), ""), '&'))
         publisher(parse(Int, q["n"]), parse(Int, q["rate"]), parse(Int, q["size"]))
         return text("started\n")
+    elseif p == "/collect"
+        GC.gc(true)
+        return text("ok\n")
     elseif p == "/stats"
         return json("""{"opens":$(STATE.opens[]),"closes":$(STATE.closes[]),"published":$(STATE.published[])}""")
     end

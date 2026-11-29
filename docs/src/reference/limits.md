@@ -167,12 +167,12 @@ exceptions (2026-11-25):
 | 26 | WebSocket broadcast to 10,000 subscribers | macOS socket memory; to be rechecked on Linux |
 | 21a-p99, 21a-p999, 32 | Tail latency and longest pause at 10,000 req/s | Julia GC pauses |
 
-Eight more rows fail: memory per idle WebSocket (0.38×, up from 303 to
-1,653 bytes per connection since 26 November), three latency tails at a light
-or allocation-heavy load (0.55× to 0.80×), 10,000 keep-alive connections
-(0.94×, unstable between runs), 256 KB WebSocket echo with 100 connections
-(0.98×, behind in every run, bound by the kernel), and two rows level with
-Node that flip on noise: the same echo with 1,000 connections (0.995×) and a
-new connection per request (0.94×). They are listed
-on the [benchmarks](benchmarks.md#Failing-rows) page. All numbers were measured
+Seven more rows fail: three latency tails at a light or allocation-heavy load
+(0.55× to 0.80×), 256 KB WebSocket echo with 100 connections (0.98×, behind in
+every run, bound by the kernel), and three rows level with Node that flip on
+noise: the same echo with 1,000 connections (0.97×) and a new connection per
+request with 100 and 10 clients (0.996×, 0.98×). They are listed on the
+[benchmarks](benchmarks.md#Failing-rows) page. Row A17 (10,000 keep-alive
+connections) passes but is unstable on macOS, from loopback stalls that a
+minimal C server shows too. All numbers were measured
 on macOS; the scoreboard has not been run on Linux.

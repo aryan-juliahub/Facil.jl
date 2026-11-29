@@ -10,9 +10,9 @@ row the fastest Node option for that job: `node:http` (with `cluster` for severa
 cores), `node:https`, uWebSockets.js or `ws` for WebSockets. The target for every
 row is at least 1.0× Node.
 
-![Dumbbell chart of requests per second for Facil.jl and Node.js on 23 scoreboard rows, log scale. Facil is ahead on 20 rows, from 1.01× to 1.68×, and behind on 10,000 keep-alive connections (0.94×, unstable), 256 KB WebSocket echo with 10 connections (0.98×, approved exception) and 100 connections (0.98×).](../assets/bench-throughput-light.svg)
+![Dumbbell chart of requests per second for Facil.jl and Node.js on 23 scoreboard rows, log scale. Facil is ahead on 21 rows, from 1.01× to 1.60×, and behind on 256 KB WebSocket echo with 10 connections (0.98×, approved exception) and 100 connections (0.98×).](../assets/bench-throughput-light.svg)
 
-![Facil ÷ Node ratio for all 100 scoreboard rows, sorted, log scale: 76 rows at or above 1.0×, 8 failing rows (2 within 5% of Node, the worst 0.38×), and 16 approved exceptions, the lowest being start-up (0.041×) and first request (0.0073×).](../assets/bench-ratio-light.svg)
+![Facil ÷ Node ratio for all 100 scoreboard rows, sorted, log scale: 76 rows at or above 1.0×, 7 failing rows (4 within 5% of Node, the worst 0.55×), and 17 approved exceptions, the lowest being start-up (0.041×) and first request (0.0073×).](../assets/bench-ratio-light.svg)
 
 The charts are drawn by `python3 bench/scoreboard/chart.py` from
 `bench/scoreboard/chart_data.csv` (light and dark variants in
@@ -40,12 +40,13 @@ Every row comes from one tree (`d685ea7`, 29 November 2026): the full run [1],
 except rows that a rerun re-measured on both sides [2] (every row whose verdict
 differed from the numbers published before, and every row with a spread above
 5% on either side) and four rows that a third run settled because [1] and [2]
-disagreed on them [3]. The Run column names the source. No Facil server
-crashed in any run.
+disagreed on them [3]. Later the same day 19 rows were rerun on the tree with
+the A28 measurement change and facil.io patch 28 ([5] to [8]). The Run column
+names the source. No Facil server crashed in any run.
 
 ## Scoreboard
 
-76 rows pass, 8 fail and 16 are approved exceptions.
+76 rows pass, 7 fail and 17 are approved exceptions.
 
 | Row | Name | Metric | Facil | Node | Node opponent | Ratio | Verdict | Flags | Run |
 |---|---|---|---|---|---|---|---|---|---|
@@ -67,13 +68,13 @@ crashed in any run.
 | A13a | TLS handshakes, ECDSA full, 10 clients | rps (↑) | 7,199 (7,057–7,223) | 6,702 (6,695–6,725) | node:https | 1.07× | PASS |  | [1] |
 | A13b | TLS handshakes, RSA full, 10 clients | rps (↑) | 2,252 (2,248–2,269) | 2,205 (2,201–2,207) | node:https | 1.02× | PASS |  | [1] |
 | A13c | TLS handshakes, RSA resumed, 10 clients | rps (↑) | 8,200 (8,094–8,204) | 7,957 (7,853–8,002) | node:https | 1.03× | PASS |  | [1] |
-| A14 | WebSocket broadcast, 1,000 subscribers x 1,000 Hz | deliveries_per_s (↑) | 999,924 (985,563–999,936) | 594,529 (257,220–655,705) | uWebSockets.js | 1.68× | PASS |  | [2] |
+| A14 | WebSocket broadcast, 1,000 subscribers x 1,000 Hz | deliveries_per_s (↑) | 999,948 (839,124–999,951) | 654,232 (451,196–879,396) | uWebSockets.js | 1.53× | PASS |  | [5] |
 | A15a | Streaming 10 x 1 KB chunks, no delay, 50 conns | rps (↑) | 163,157 (161,515–163,264) | 92,032 (90,635–92,117) | node:http | 1.77× | PASS | facil:client | [1] |
 | A15b | Streaming 100 x 16 KB chunks, no delay | rps (↑) | 3,835 (3,712–3,859) | 3,825 (3,787–3,838) | node:http | 1.00× | PASS | facil:client, node:client | [1] |
 | A15c | Streaming 10 x 1 MB chunks, no delay | rps (↑) | 1,348 (1,324–1,348) | 1,334 (1,332–1,357) | node:http | 1.01× | PASS |  | [1] |
-| A16 | Keep-alive, 1,000 connections | rps (↑) | 219,290 (213,327–219,319) | 136,522 (136,014–138,047) | node:http | 1.61× | PASS |  | [1] |
-| A17 | Keep-alive, 10,000 connections | rps (↑) | 112,442 (94,548–308,649) | 119,991 (116,760–120,596) | node:http | 0.937× | FAIL | facil:errors | [3] |
-| A18 | Keep-alive, 5,000 connections: p99 | p99_ms (↓) | 27.5 (27.1–27.7) | 59.4 (58.9–59.6) | node:http | 2.16× | PASS |  | [1] |
+| A16 | Keep-alive, 1,000 connections | rps (↑) | 209,003 (206,619–210,393) | 132,794 (122,326–135,431) | node:http | 1.57× | PASS |  | [7] |
+| A17 | Keep-alive, 10,000 connections | rps (↑) | 173,886 (75,274–292,069) | 118,918 (116,922–122,429) | node:http | 1.46× | PASS | facil:errors | [7] |
+| A18 | Keep-alive, 5,000 connections: p99 | p99_ms (↓) | 28.4 (28.3–28.8) | 61.3 (60.0–61.8) | node:http | 2.16× | PASS |  | [7] |
 | A19a | 2 request headers | rps (↑) | 213,825 (213,734–217,712) | 150,087 (149,639–150,912) | node:http | 1.42× | PASS |  | [1] |
 | A19b | 12 request headers | rps (↑) | 184,516 (183,977–184,601) | 119,901 (119,241–121,155) | node:http | 1.54× | PASS |  | [1] |
 | A19c | 40 request headers | rps (↑) | 125,385 (124,354–125,946) | 65,050 (64,852–65,247) | node:http | 1.93× | PASS |  | [1] |
@@ -88,11 +89,11 @@ crashed in any run.
 | A24 | JSON parse 1 KB POST | rps (↑) | 135,959 (135,638–136,514) | 110,912 (110,362–111,367) | node:http | 1.23× | PASS |  | [1] |
 | A25a | Float sum handler (1e5 floats) | rps (↑) | 87,466 (87,457–87,628) | 15,479 (15,386–15,566) | node:http | 5.65× | PASS |  | [1] |
 | A25b | FNV-1a over 4 KB handler | rps (↑) | 128,470 (128,045–128,544) | 102,126 (101,322–102,214) | node:http | 1.26× | PASS |  | [1] |
-| A26 | Task-based tiny handler, 4 Julia threads | rps (↑) | 202,005 (199,118–203,230) | 180,170 (179,699–181,436) | node:http | 1.12× | PASS |  | [1] |
-| A27 | HTTPS JSON, keep-alive | rps (↑) | 156,292 (155,782–156,539) | 129,089 (129,049–129,311) | node:https | 1.21× | PASS |  | [1] |
-| A28 | Memory per idle WebSocket (10,000 open) | bytes_per_conn (↓) | 1,653 (1,643–1,679) | 634 (628–642) | uWebSockets.js | 0.384× | FAIL |  | [2] |
-| A29 | WebSocket echo 64 B, 100 connections | msgs_per_s (↑) | 280,885 (280,755–281,446) | 277,198 (275,887–277,790) | uWebSockets.js | 1.01× | PASS |  | [1] |
-| A30 | WebSocket echo 64 B, 100 connections, vs ws | msgs_per_s (↑) | 280,885 (280,755–281,446) | 218,335 (217,570–220,269) | ws | 1.29× | PASS |  | [1] |
+| A26 | Task-based tiny handler, 4 Julia threads | rps (↑) | 191,106 (191,076–193,309) | 167,171 (165,264–167,175) | node:http | 1.14× | PASS |  | [5] |
+| A27 | HTTPS JSON, keep-alive | rps (↑) | 139,099 (138,507–139,552) | 123,682 (123,087–124,291) | node:https | 1.12× | PASS |  | [5] |
+| A28 | Memory per idle WebSocket (10,000 open) | bytes_per_conn (↓) | 351 (310–360) | 639 (632–644) | uWebSockets.js | 1.82× | PASS |  | [5] |
+| A29 | WebSocket echo 64 B, 100 connections | msgs_per_s (↑) | 270,300 (268,102–275,038) | 264,963 (261,535–270,780) | uWebSockets.js | 1.02× | PASS |  | [5] |
+| A30 | WebSocket echo 64 B, 100 connections, vs ws | msgs_per_s (↑) | 270,300 (268,102–275,038) | 210,840 (209,472–212,777) | ws | 1.28× | PASS |  | [5] |
 | 1 | CPU-bound handler, 8 cores | rps (↑) | 125,531 (125,389–125,863) | 122,345 (120,926–123,354) | cluster W=8 | 1.03× | PASS |  | [1] |
 | 2 | Tiny reply (JSON), 4 cores | rps (↑) | 185,503 (185,364–186,503) | 179,116 (178,977–179,502) | cluster W=4 | 1.04× | PASS |  | [1] |
 | 3 | Tiny reply (JSON), 8 cores | rps (↑) | 170,659 (169,829–170,769) | 168,489 (168,355–169,130) | cluster W=8 | 1.01× | PASS |  | [1] |
@@ -102,13 +103,13 @@ crashed in any run.
 | 6a | Paced streaming from a Julia task, 10 x 1 KB, 1 ms apart | rps (↑) | 19,141 (19,088–19,144) | 8,230 (8,134–8,356) | node:http | 2.33× | PASS | facil:client | [1] |
 | 6b | Paced streaming from a Julia task, 100 x 16 KB, 1 ms apart | rps (↑) | 1,878 (1,871–1,885) | 833 (825–833) | node:http | 2.25× | PASS | facil:client | [1] |
 | 6c | Paced streaming from a Julia task, 1000 x 1 KB, 1 ms apart | rps (↑) | 183 (183–183) | 66.7 (66.7–66.7) | node:http | 2.75× | PASS |  | [1] |
-| 7-c10 | WebSocket echo 256 KB, 10 connections | msgs_per_s (↑) | 36,354 (36,170–36,832) | 37,261 (37,246–37,415) | uWebSockets.js | 0.976× | EXCEPTION |  | [1] |
-| 7-c100 | WebSocket echo 256 KB, 100 connections | msgs_per_s (↑) | 29,480 (29,380–29,485) | 30,174 (30,121–30,220) | uWebSockets.js | 0.977× | FAIL |  | [1] |
-| 7-c1000 | WebSocket echo 256 KB, 1000 connections | msgs_per_s (↑) | 19,150 (18,784–19,172) | 19,243 (18,940–19,710) | uWebSockets.js | 0.995× | FAIL |  | [2] |
-| 7b-64 | WebSocket echo 64 B, 10 connections | msgs_per_s (↑) | 248,042 (247,663–248,401) | 243,158 (243,010–243,213) | uWebSockets.js | 1.02× | PASS |  | [1] |
-| 7b-1k | WebSocket echo 1 KB, 10 connections | msgs_per_s (↑) | 245,896 (245,577–246,302) | 239,105 (238,707–239,550) | uWebSockets.js | 1.03× | PASS |  | [1] |
-| 7b-16k | WebSocket echo 16 KB, 10 connections | msgs_per_s (↑) | 187,850 (187,128–188,775) | 184,295 (183,890–184,427) | uWebSockets.js | 1.02× | PASS |  | [1] |
-| 8 | WebSocket permessage-deflate, 4 KB JSON echo, 100 connections | msgs_per_s (↑) | 59,181 (59,027–59,307) | 54,963 (54,846–55,013) | uWebSockets.js | 1.08× | PASS |  | [1] |
+| 7-c10 | WebSocket echo 256 KB, 10 connections | msgs_per_s (↑) | 36,143 (35,671–36,280) | 36,719 (36,515–36,937) | uWebSockets.js | 0.984× | EXCEPTION |  | [6] |
+| 7-c100 | WebSocket echo 256 KB, 100 connections | msgs_per_s (↑) | 28,656 (28,650–28,775) | 29,296 (29,270–29,337) | uWebSockets.js | 0.978× | FAIL |  | [6] |
+| 7-c1000 | WebSocket echo 256 KB, 1000 connections | msgs_per_s (↑) | 19,282 (19,246–19,352) | 19,909 (19,324–19,941) | uWebSockets.js | 0.969× | FAIL |  | [6] |
+| 7b-64 | WebSocket echo 64 B, 10 connections | msgs_per_s (↑) | 247,750 (247,548–248,151) | 242,809 (241,761–242,986) | uWebSockets.js | 1.02× | PASS |  | [6] |
+| 7b-1k | WebSocket echo 1 KB, 10 connections | msgs_per_s (↑) | 245,573 (244,844–246,872) | 239,543 (239,041–240,043) | uWebSockets.js | 1.03× | PASS |  | [6] |
+| 7b-16k | WebSocket echo 16 KB, 10 connections | msgs_per_s (↑) | 188,226 (187,751–189,565) | 184,649 (183,657–185,185) | uWebSockets.js | 1.02× | PASS |  | [6] |
+| 8 | WebSocket permessage-deflate, 4 KB JSON echo, 100 connections | msgs_per_s (↑) | 58,944 (58,770–59,292) | 54,721 (54,619–54,814) | uWebSockets.js | 1.08× | PASS |  | [6] |
 | 9 | 10 MB chunked upload, buffered | rps (↑) | 718 (713–734) | 490 (489–495) | node:http | 1.47× | PASS |  | [1] |
 | 10 | Memory, idle | rss_mb (↓) | 373 (373–374) | 50.8 (50.7–51.0) | node:http | 0.136× | EXCEPTION |  | [1] |
 | 10-sysimg | Memory, idle (Facil: PackageCompiler sysimage, /json-only server) | rss_mb (↓) | 326 (326–326) | 50.8 (50.7–51.0) | node:http | 0.156× | EXCEPTION |  | [1] |
@@ -134,12 +135,12 @@ crashed in any run.
 | 21b-p99 | 100 KB garbage per request, max rate: p99 | p99_ms (↓) | 1.14 (1.11–1.15) | 0.913 (0.91–0.915) | node:http | 0.802× | FAIL |  | [1] |
 | 21c | 10 KB garbage per request at 10k req/s: p99.9 | p999_ms (↓) | 0.288 (0.288–0.292) | 0.157 (0.156–0.159) | node:http | 0.545× | FAIL |  | [2] |
 | 22 | p99.9 at a light 10k req/s | p999_ms (↓) | 0.194 (0.181–0.204) | 0.155 (0.152–0.157) | node:http | 0.798× | FAIL |  | [2] |
-| 23a | New connection per request, 100 clients | rps (↑) | 33,454 (33,368–36,173) | 35,616 (34,318–36,985) | node:http | 0.939× | FAIL | facil:errors, node:errors | [2] |
-| 23b | New connection per request, 10 clients | rps (↑) | 35,629 (35,588–36,115) | 35,403 (34,492–36,185) | node:http | 1.01× | PASS |  | [1] |
+| 23a | New connection per request, 100 clients | rps (↑) | 35,971 (35,317–36,443) | 36,109 (33,807–37,675) | node:http | 0.996× | FAIL | facil:errors, node:errors | [8] |
+| 23b | New connection per request, 10 clients | rps (↑) | 35,639 (35,389–35,825) | 36,257 (35,260–36,660) | node:http | 0.983× | FAIL |  | [8] |
 | 24a | Upload 10 MB, default body handling (no spooling) | rps (↑) | 1,004 (1,000–1,007) | 702 (696–707) | node:http | 1.43× | PASS |  | [1] |
 | 24b | Upload 100 MB, default body handling (no spooling) | rps (↑) | 121 (121–122) | 74.8 (74.7–75.1) | node:http | 1.62× | PASS |  | [1] |
 | 25 | Upload 1 MB streamed through a task: requests per server CPU-second | req_per_cpu_s (↑) | 2,540 (2,540–2,546) | 12,209 (12,184–12,250) | node:http | 0.208× | EXCEPTION |  | [1] |
-| 26 | WebSocket broadcast, 10,000 subscribers x 100 Hz | deliveries_per_s (↑) | 202,204 (137,450–231,478) | 191,677 (158,583–232,311) | uWebSockets.js | 1.05× | PASS | facil:errors, node:errors | [2] |
+| 26 | WebSocket broadcast, 10,000 subscribers x 100 Hz | deliveries_per_s (↑) | 207,619 (117,388–210,447) | 254,589 (155,343–269,491) | uWebSockets.js | 0.816× | EXCEPTION | facil:errors, node:errors | [6] |
 | 27 | Streamed gzip of 100 KB JSON | rps (↑) | 11,093 (11,052–11,108) | 6,932 (6,731–6,965) | node:http | 1.60× | PASS |  | [1] |
 | 28a | Whole response 32 KB (gather-write) | rps (↑) | 150,656 (150,357–151,467) | 106,656 (106,357–106,656) | node:http | 1.41× | PASS | facil:client | [1] |
 | 28b | Whole response 100 KB (gather-write) | rps (↑) | 87,904 (87,872–88,160) | 72,085 (71,904–72,768) | node:http | 1.22× | PASS | facil:client | [2] |
@@ -154,27 +155,27 @@ crashed in any run.
 
 | Row | What | Ratio |
 |---|---|---|
-| 7-c1000 | WebSocket echo 256 KB, 1,000 connections, against uWebSockets.js | 0.995× |
+| 23a | New connection per request, 100 clients | 0.996× |
+| 23b | New connection per request, 10 clients | 0.98× |
 | 7-c100 | WebSocket echo 256 KB, 100 connections, against uWebSockets.js | 0.98× |
-| 23a | New connection per request, 100 clients | 0.94× |
-| A17 | Keep-alive, 10,000 connections | 0.94× |
+| 7-c1000 | WebSocket echo 256 KB, 1,000 connections, against uWebSockets.js | 0.97× |
 | 21b-p99 | 100 KB garbage per request, max rate: p99 | 0.80× |
 | 22 | p99.9 at a light 10k req/s | 0.80× |
 | 21c | 10 KB garbage per request at 10k req/s: p99.9 | 0.55× |
-| A28 | Memory per idle WebSocket (10,000 open) | 0.38× |
-
-Row A28 is a regression: Facil's memory per idle WebSocket grew from 303 to
-1,653 bytes since 26 November, in two steps (the client-address and
-disconnect-detection change, and the scoreboard server's move to
-[`json_response`](@ref)); see the notes below.
 
 Rows 7-c1000 and 7-c100 are bound by the kernel: in a profile the reactor
 thread spends 45% of its time in `read`, 42% in `writev` and 10% unmasking,
-with no copy in user space, and uWebSockets.js does the same work. 7-c1000 and
-23a are level with Node and flip on noise: 7-c1000 measured 0.983× and 0.995×,
-23a 0.986× and 0.94× (the Node.js client is that row's limit), and both passed
-on 26 to 29 November. A17 is unstable: three sessions gave 1.67×, 0.66× and
-0.94×, and Facil's runs range from 64,347 to 348,700 req/s with errors in each.
+with no copy in user space, and uWebSockets.js does the same work. 7-c1000,
+23a and 23b are level with Node and flip on noise: 7-c1000 measured 0.983×,
+0.995× and 0.969×, 23a 0.986×, 0.94×, 1.02× and 0.996×, 23b 1.01×, 1.00× and
+0.983× (Facil's own number did not move: 35,629, 35,572 and 35,639 req/s; the
+Node.js client is the limit of both 23 rows).
+
+Row A17 (10,000 keep-alive connections) passes in [7] (1.46×) but is unstable
+on this machine: sessions gave 1.67×, 0.66×, 0.94× and 1.46×, and one Facil run
+in [7] was under Node. Its errors are responses stalled for seconds, not
+resets, and a 60-line C kqueue server shows the same stalls while Node, slower
+per request than the loopback path, does not; see the notes below.
 
 Rows 22, 21b-p99 and 21c are latency tails, where Julia's GC pauses show. With
 the collector switched off the p99.9 of rows 22 and 21c is 0.17 to 0.18 ms
@@ -187,7 +188,7 @@ Four rows that pass are level with Node and measured under 1.0× in one run or
 one session: A6 (0.976× in [1], 1.00× in [2]), 29 (0.951×, 1.01×), A7 (1.02×,
 one run of three at 0.998×) and A15c (1.01×, two runs of three at 0.99×). Row
 26, an approved exception, passed on the median of [2] (1.05×) but its runs
-were 0.87×, 0.72× and 1.46×, and 0.70× in [1].
+were 0.87×, 0.72× and 1.46×, 0.70× in [1] and 0.82× in [6].
 
 ### Approved exceptions
 
@@ -210,18 +211,20 @@ The scoreboard starts every Facil server with `JULIA_NUM_GC_THREADS=4`
 
 ### Notes on some rows
 
-- A28 (memory per idle WebSocket) went from 303 to 1,653 bytes per
-  connection. Facil side, 3 runs at each commit: 385 at `59c06d9` (26
-  November), 524 after the query and cookie helpers (`351e389`), 1,019 after
-  client address and disconnect detection (`02f0366`), about 800 to 1,000
-  until the scoreboard server's rows 19 and 19a moved to `json_response`
-  (`efce23c`), 1,329 after it, and 1,280 to 1,683 at `d685ea7`. The row
-  divides the server's resident-memory growth over 10,000 connections by
-  10,000, so it moves by about ±200 between sessions.
-- A17 (10,000 keep-alive connections): unstable. Three sessions on the same
-  tree gave 1.67×, 0.66× and 0.94×; Facil's nine runs ranged from 64,347 to
-  348,700 req/s, each with errors, Node's from 99,035 to 123,193. A10 and 11
-  share its runs.
+- A28 (memory per idle WebSocket): 351 bytes against Node's 639 (1.82×) [5].
+  It read 1,653 in [2] because the row divides the server's resident-memory
+  growth over 10,000 connections by 10,000, and Facil's growth was mostly the
+  garbage of the 10,000 upgrades (about 1.7 KB each), not yet collected.
+  After a full collection each connection keeps about 380 bytes of C memory
+  and 124 bytes of Julia objects. The driver now asks both servers for a full
+  collection (`GET /collect`) before each sample; see `RESULTS.md`.
+- A17 (10,000 keep-alive connections): unstable. Sessions on the same code
+  gave 1.67×, 0.66×, 0.94× and 1.46×; Facil's runs ranged from 64,347 to
+  348,700 req/s, Node's from 99,035 to 123,193. A run has 40 to 80 responses
+  stalled for seconds (median latency 37 ms, p99 about 760 ms, longest up to
+  10 s), and so does facil.io alone and a 60-line C kqueue server; a C server
+  made slower than Node per response has none. It is a macOS loopback effect
+  that a server faster than the kernel's path triggers; it needs a Linux run.
 - A14 (WebSocket broadcast, 1,000 subscribers): Facil reached the 1,000,000
   deliveries/s the row offers; uWebSockets.js ranged from 257k to 656k, so the
   1.68× mostly reflects Node's variance.
@@ -300,7 +303,7 @@ row used a copy path that the package no longer uses; compare row A4 above.
 | JSON, 12 request headers | 190,426 | 123,424 | 46,884 | 4.06× |
 | 100 KB response | 51,370 | 83,447 | 38,381 | 1.34× |
 
-Requests per second, median of 3 runs [5].
+Requests per second, median of 3 runs [9].
 
 ## Reproducing
 
@@ -322,12 +325,16 @@ Results go to `bench/scoreboard/results/<timestamp>/table.md`, with every run in
 
 Result directories are not kept in the repository. `bench/scoreboard/chart_data.csv`
 holds every number above (`python3 bench/scoreboard/chart.py data` rebuilds it from
-the result directories below), and `bench/scoreboard/RESULTS.md` holds runs [1] to [4]
+the result directories below), and `bench/scoreboard/RESULTS.md` holds runs [1] to [8]
 as printed by the driver and what changed since 26 November.
 
 1. `bench/scoreboard/results/20261129-033504/table.md`: full run, all rows, at `d685ea7` (runs per cell: 3; sides: both; machine: 15 cores; node v22.23.2; facil env: `JULIA_NUM_GC_THREADS=4`)
 2. `bench/scoreboard/results/20261129-054437/table.md`: rerun of A6, A10, A14, A17, A22, A28, 7-c1000, 11, 13-sysimg, 13-json, 15, 17a, 19, 21a-p999, 21c, 22, 23a, 26, 28b, 29, 30b, 31-p99, 32 (same settings)
 3. `bench/scoreboard/results/20261129-062234/table.md`: third run of A10, A17, 11, A22 (same settings)
 4. `bench/scoreboard/results/20261129-062749/table.md`: rows 19, 19a, 21a–22, 25, 32 with `JULIA_NUM_GC_THREADS=1`
-5. Validation run, not in the repository: `v3_speed/results/table.txt` in the planning session's scratch directory (rows `tiny`, `json`, `json12h`, `large`, client `c100w4`; Facil column `facil-c`).
+5. `bench/scoreboard/results/20261129-090223/table.md`: A14, A26, A27, A28, A29, A30 after the A28 measurement change, the `Extensions` change and patch 28 (same settings)
+6. `bench/scoreboard/results/20261129-090910/table.md`: 7-c10, 7-c100, 7-c1000, 7b-64, 7b-1k, 7b-16k, 8, 26 (same tree and settings as [5])
+7. `bench/scoreboard/results/20261129-092147/table.md`: A16, A17, A18 (and 23a, 23b, superseded by [8]) (same tree and settings as [5])
+8. `bench/scoreboard/results/20261129-093543/table.md`: 23a, 23b (same tree and settings as [5])
+9. Validation run, not in the repository: `v3_speed/results/table.txt` in the planning session's scratch directory (rows `tiny`, `json`, `json12h`, `large`, client `c100w4`; Facil column `facil-c`).
 

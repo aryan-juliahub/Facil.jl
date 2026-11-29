@@ -159,26 +159,27 @@ cell on a machine checked idle before each run, Facil servers with
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/src/assets/bench-throughput-dark.svg">
-  <img alt="Dumbbell chart of requests per second for Facil.jl and Node.js on 23 scoreboard rows. Facil is ahead on 20, from 1.01× to 1.68×; behind on 10,000 keep-alive connections (0.94×, unstable), 256 KB WebSocket echo with 10 connections (0.98×, approved exception) and with 100 connections (0.98×)." src="docs/src/assets/bench-throughput-light.svg" width="830">
+  <img alt="Dumbbell chart of requests per second for Facil.jl and Node.js on 23 scoreboard rows. Facil is ahead on 21, from 1.01× to 1.60×; behind on 256 KB WebSocket echo with 10 connections (0.98×, approved exception) and with 100 connections (0.98×)." src="docs/src/assets/bench-throughput-light.svg" width="830">
 </picture>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/src/assets/bench-ratio-dark.svg">
-  <img alt="Facil ÷ Node ratio for all 100 scoreboard rows, sorted, log scale: 76 rows at or above 1.0×, 8 failing rows (2 within 5% of Node, the worst 0.38×), and 16 approved exceptions, the lowest being start-up (0.041×) and first request (0.0073×)." src="docs/src/assets/bench-ratio-light.svg" width="830">
+  <img alt="Facil ÷ Node ratio for all 100 scoreboard rows, sorted, log scale: 76 rows at or above 1.0×, 7 failing rows (4 within 5% of Node, the worst 0.55×), and 17 approved exceptions, the lowest being start-up (0.041×) and first request (0.0073×)." src="docs/src/assets/bench-ratio-light.svg" width="830">
 </picture>
 
-**76 pass, 8 fail, 16 approved exceptions.** One failing row is a
-regression: memory per idle WebSocket (A28, 0.38×) grew from 303 to 1,653
-bytes per connection since 26 November. Three are latency tails (21b-p99
-0.80×, 22 0.80×, 21c 0.55×), where Julia's GC pauses show. 7-c100 (256 KB
-WebSocket echo, 100 connections, 0.98×) is bound by the kernel's socket copies
-like the server it is compared with. A17 (10,000 keep-alive connections,
-0.94×) is unstable: 1.67×, 0.66× and 0.94× in three sessions. 7-c1000
-(0.995×) and 23a (0.94×) are level with Node and flip on noise, as do four
-rows that pass (A6, A7, A15c, 29). The exceptions are Julia start-up, memory
-and first-request compile time, GC tail latency, task hand-offs and one macOS
-WebSocket row; row 26, the other, passed on its median (1.05×) but not in
-every run. See Known limits below.
+**76 pass, 7 fail, 17 approved exceptions.** Three failing rows are latency
+tails (21b-p99 0.80×, 22 0.80×, 21c 0.55×), where Julia's GC pauses show.
+7-c100 (256 KB WebSocket echo, 100 connections, 0.98×) is bound by the
+kernel's socket copies like the server it is compared with. 7-c1000 (0.97×),
+23a (0.996×) and 23b (0.98×) are level with Node and flip on noise, as do four
+rows that pass (A6, A7, A15c, 29). A17 (10,000 keep-alive connections) passes
+at 1.46× but is unstable on macOS (1.67×, 0.66×, 0.94× and 1.46× in four
+sessions), from loopback stalls that a minimal C server shows too. Memory per
+idle WebSocket (A28) is 351 bytes against Node's 639: the 1,653 measured
+earlier was garbage from the upgrades not yet collected, and the row now
+samples after a full collection on both sides. The exceptions are Julia
+start-up, memory and first-request compile time, GC tail latency, task
+hand-offs and two macOS WebSocket rows (7-c10, and 26 at 0.82×). See Known limits below.
 
 | Row | Facil | Node | Ratio | Verdict |
 |---|---|---|---|---|
@@ -187,27 +188,29 @@ every run. See Known limits below.
 | A3 POST echo | 200,890 | 129,989 | 1.55× | PASS |
 | A4 100 KB response | 102,752 | 79,854 | 1.29× | PASS |
 | A20c Pipelining, depth 16 | 373,910 | 242,160 | 1.54× | PASS |
-| A16 Keep-alive, 1,000 connections | 219,290 | 136,522 | 1.61× | PASS |
+| A16 Keep-alive, 1,000 connections | 209,003 | 132,794 | 1.57× | PASS |
 | 2 Tiny JSON, 4 cores (Node `cluster`) | 185,503 | 179,116 | 1.04× | PASS |
-| A27 HTTPS JSON, keep-alive | 156,292 | 129,089 | 1.21× | PASS |
+| A27 HTTPS JSON, keep-alive | 139,099 | 123,682 | 1.12× | PASS |
 | A12b Upload 64 KB | 108,692 | 70,389 | 1.54× | PASS |
 | 27 Streamed gzip, 100 KB JSON | 11,093 | 6,932 | 1.60× | PASS |
 | 19a Build a 1 KB JSON response (`json_response`) | 173,265 | 128,711 | 1.35× | PASS |
 | 19 Build a 50 KB JSON response (`json_response`) | 15,423 | 11,961 | 1.29× | PASS |
 | 17a Handler waits 1 ms (`Facil.sleep`), 100 connections | 85,011 | 56,266 | 1.51× | PASS |
-| A29 WebSocket echo 64 B, 100 connections (msgs/s, vs uWebSockets.js) | 280,885 | 277,198 | 1.01× | PASS |
+| A29 WebSocket echo 64 B, 100 connections (msgs/s, vs uWebSockets.js) | 270,300 | 264,963 | 1.02× | PASS |
 | A19d 100 request headers | 72,052 | 32,665 | 2.21× | PASS |
-| A17 Keep-alive, 10,000 connections | 112,442 | 119,991 | 0.94× | FAIL |
-| A28 Memory per idle WebSocket, 10,000 open (bytes, lower is better) | 1,653 | 634 | 0.38× | FAIL |
+| A17 Keep-alive, 10,000 connections (unstable on macOS) | 173,886 | 118,918 | 1.46× | PASS |
+| A28 Memory per idle WebSocket, 10,000 open (bytes, lower is better) | 351 | 639 | 1.82× | PASS |
 | 21c p99.9 at 10k req/s, 10 KB garbage per request (ms, lower is better) | 0.288 | 0.157 | 0.55× | FAIL |
 | 25 1 MB upload streamed through a task (requests per CPU-second) | 2,540 | 12,209 | 0.21× | EXCEPTION |
 | 12 Start-up to first response (ms, lower is better) | 705 | 29.1 | 0.041× | EXCEPTION |
 | 10 Memory, idle (MB, lower is better) | 373 | 50.8 | 0.14× | EXCEPTION |
 
-Requests per second (median of 3 runs) unless noted. Every row comes from one
-tree (`d685ea7`): a full run on 29 November 2026, a rerun (both sides, 3 runs)
-of every row whose verdict changed or whose spread passed 5%, and a third run
-of the four rows those two disagreed on (A10, A17, 11, A22). Rows 19 and 19a
+Requests per second (median of 3 runs) unless noted. Rows come from a full
+run on 29 November 2026 at `d685ea7`, a rerun (both sides, 3 runs) of every
+row whose verdict changed or whose spread passed 5%, a third run of the four
+rows those two disagreed on (A10, A17, 11, A22), and a rerun of 19 rows the
+same day after the A28 measurement change and facil.io patch 28 (A14, A16,
+A17, A18, A26 to A30, 7-c*, 7b-*, 8, 23a, 23b, 26). Rows 19 and 19a
 pass since `json_response` (they were 0.19× and 0.53× with a JSON package on
 `Dict`s), and A19d since request headers stopped being looked up one by one
 (0.98× to 2.21×). Row 25 is 0.21× because Julia's idle worker threads spin

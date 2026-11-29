@@ -67,6 +67,7 @@ clients are all `'x'`. `checksum(b)` = sum of `b[i]` for `i = 1, 1025, 2049, …
 | WS `/sub` | subscribe to channel `room`; never sends otherwise | A14, 26 | |
 | `GET /start?n=&rate=&size=` | publish `n` messages of `size` bytes at `rate`/s to `room`, each starting `"<seq:10> <scheduled ns:20> "` | A14, 26 | |
 | `GET /stats` | JSON `{opens, closes, published}` | A14, 26 (logged) | |
+| `GET /collect` | full garbage collection (`GC.gc(true)`), reply `ok`; `uws_server.js` has the same route (V8 `gc()`) | A28 (before each memory sample) | |
 | HTTPS `GET /json` | as `/json`, over TLS 1.3, keep-alive and handshake-per-request | A13a (`tls=ec`), A13b/c (`tls=rsa`; c resumes sessions), A27 | `tls=…` |
 | (process) | — | 10: RSS 5 s after start; 12/13: launch → first response, first request | |
 | (connection behaviour) | slow headers must be timed out; slow readers must not grow memory | 14 (200 slowloris, 150 s), 15 (200 readers × 8 MB) | |

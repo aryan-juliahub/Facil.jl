@@ -519,6 +519,8 @@ def run_wsbcast(port, p, pid):
 
 
 def run_wsidle(port, p, pid):
+    # Both samples follow a full collection on the server (GET /collect), so neither side counts garbage it has not collected yet.
+    urlopen(port, '/collect')
     time.sleep(2)
     base = rss_mb(pid)
     ready = os.path.join(OUT, 'ws.ready')
@@ -532,6 +534,8 @@ def run_wsidle(port, p, pid):
             break
         time.sleep(0.1)
     time.sleep(4)
+    urlopen(port, '/collect')
+    time.sleep(1)
     r = rss_mb(pid)
     connected = open(ready).read().split() if os.path.exists(ready) else ['0', str(p['conns'])]
     stop(proc)
