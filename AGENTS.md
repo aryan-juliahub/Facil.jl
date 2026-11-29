@@ -170,7 +170,7 @@ keyword throws an `ArgumentError` that names the closest valid one.
 | `src/url.jl`, `cookies.jl` | Query, path and form decoding (`query_param`, `decoded_path`, `parse_form`, `percent_decode`); cookie parsing and `set_cookie!`. Pure Julia. |
 | `src/precompile.jl` | PrecompileTools workload, including `serve!`'s keyword path. |
 | `deps/facil.io` | facil.io at commit `51287473`, unpacked by `deps/fetch_facil.sh`. Not in git (ignored). Never edited. |
-| `deps/patches/` | 27 patches, applied in the order of `series` by `apply.sh` to a copy. `README.md` has one row per patch. |
+| `deps/patches/` | 28 patches, applied in the order of `series` by `apply.sh` to a copy. `README.md` has one row per patch. |
 | `deps/shim/` | `fjl_*.c/h`: the C layer Julia calls (`fjl.h` holds `FJL_ABI`, currently 4). `fjl_async.c` also watches connections for `isconnected`. |
 | `deps/build_local.jl` | Builds `deps/usr/lib/libfacil_julia.{dylib,so}` from the patched copy plus the shim. `src/libfjl.jl` includes it and runs it when Facil is precompiled. |
 | `deps/build_tarballs.jl`, `deps/yggdrasil/` | Packaging for a future `facil_julia_jll`. |
@@ -344,7 +344,7 @@ exception: do not add one to make a row stop failing. After new results, update
 |---|---|
 | `test` | Julia 1.10 and latest 1.x on `ubuntu-latest`, `macos-latest` (arm64) and `macos-15-intel`: build the library, HttpTypes tests, Facil tests with `-t 4`. The 1.10 legs use the developed environment above. |
 | `httptypes-windows` | HttpTypes tests on Windows; checks that building and loading Facil fail with the WSL2 message. |
-| `patches-linux` | `test/patches/run.sh` with `robust upload ws tls fdreuse`: the only run of the epoll, `sendfile` and timerfd paths against the bare C library. |
+| `patches-linux` | `test/patches/run.sh` with `robust upload ws tls fdreuse`, then `write`: the only run of the epoll, `sendfile` and timerfd paths against the bare C library. |
 
 `BuildTarballs.yml` runs only when started by hand: it builds the
 `facil_julia_jll` recipe in `deps/yggdrasil/` with BinaryBuilder and tests Facil

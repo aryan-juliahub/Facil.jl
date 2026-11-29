@@ -25,3 +25,4 @@
 25-pipelined-requests.patch
 26-last-modified.patch
 27-websocket-ping-interval.patch
+28-flush-reset-closes.patch

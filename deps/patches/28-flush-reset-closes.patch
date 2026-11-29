@@ -1,0 +1,19 @@
+diff --git a/lib/facil/fio.c b/lib/facil/fio.c
+--- a/lib/facil/fio.c
++++ b/lib/facil/fio.c
+@@ -4277,9 +4277,12 @@
+     FIO_LOG_ERROR("fio_flush EFAULT - possible memory address error sent to "
+                   "Unix socket.");
+     /* fallthrough */
+-  case EPIPE:  /* fallthrough */
+-  case EIO:    /* fallthrough */
+-  case EINVAL: /* fallthrough */
++  case EPIPE:        /* fallthrough */
++  case ECONNRESET:   /* fallthrough */
++  case ECONNABORTED: /* fallthrough */
++  case ETIMEDOUT:    /* fallthrough */
++  case EIO:          /* fallthrough */
++  case EINVAL:       /* fallthrough */
+   case EBADF:
+     fio_force_close(uuid);
+     return -1;

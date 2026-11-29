@@ -40,6 +40,10 @@ First version. Nothing has been released or registered yet.
   last chunk, over plain HTTP and HTTPS).
 - Server-sent events with `sse`, `write_event`, `last_event_id`.
 - Streamed responses and event streams carry a `date` header, like the others.
+- A client that closes while a streamed response or event stream is waiting
+  for it to read is dropped at once, with the response's queued buffers;
+  before, a reset seen on a write was ignored and the connection was held
+  until `timeout` (patch 28).
 - Compression with `compress = true` or `CompressOptions`: zstd, brotli and gzip
   (libdeflate, zlib-ng for long streams), also for streamed responses.
 - WebSockets with `websocket`: callbacks on the reactor or on tasks, `send` from

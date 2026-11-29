@@ -141,6 +141,10 @@ jobs:
         run: |
           export NODE_MODULES="$RUNNER_TEMP/node/node_modules"
           test/patches/run.sh "$RUNNER_TEMP/patches" robust upload ws tls fdreuse
+      - name: Run suite (write)
+        run: |
+          export NODE_MODULES="$RUNNER_TEMP/node/node_modules"
+          test/patches/run.sh "$RUNNER_TEMP/patches" write
       - name: Upload logs
         if: failure()
         uses: actions/upload-artifact@v4

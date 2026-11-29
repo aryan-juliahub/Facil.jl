@@ -68,6 +68,17 @@ function stream_app(req)
                 rethrow()
             end
         end
+    elseif parts[1] == "flood"
+        return stream(req; high_water = 256 * 1024) do io
+            try
+                while true
+                    write(io, fill(UInt8('f'), 64 * 1024))
+                end
+            catch e
+                e isa Base.IOError && Threads.atomic_add!(ST_STATE.gone, 1)
+                rethrow()
+            end
+        end
     elseif parts[1] == "echo"
         return Response(StatusCodes.OK, body(req))
     elseif parts[1] == "bye"
@@ -229,6 +240,26 @@ expected_chunks(n, size) = reduce(vcat, [fill(UInt8('a' + (i - 1) % 26), size) f
             @test wait_until(() -> ST_STATE.gone[] == g + 1)
             @test wait_until(() -> Facil.live_streams() == 0)
             @test get1(port, "/ok").status == 200
+        finally
+            close(srv); wait(srv)
+        end
+        # A client that stops reading a stream held back by back-pressure and
+        # closes is noticed at once, not after the 40 s idle timeout.
+        srv = serve!(stream_app, STREAM_PORTS[7])
+        port = Facil.port(srv)
+        try
+            g = ST_STATE.gone[]
+            for _ in 1:5
+                s = connect("127.0.0.1", port)
+                write(s, request("GET", "/flood"))
+                n = 0
+                while n < 200_000
+                    n += length(readavailable(s))
+                end
+                close(s)
+            end
+            @test wait_until(() -> ST_STATE.gone[] == g + 5)
+            @test wait_until(() -> Facil.live_streams() == 0)
         finally
             close(srv); wait(srv)
         end
