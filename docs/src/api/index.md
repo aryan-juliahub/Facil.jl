@@ -19,6 +19,7 @@ The same text is in the REPL: type `?serve!`.
 | [WebSockets and pub/sub](websockets.md) | [`websocket`](@ref), [`send`](@ref), [`publish`](@ref), [`subscribe`](@ref) |
 | [HTTPS](tls.md) | [`TLSConfig`](@ref), [`reload!`](@ref), [`TLSError`](@ref) |
 | [Timers](timers.md) | [`Facil.sleep`](@ref), [`every`](@ref), [`Facil.Timer`](@ref) |
+| [Testing](testing.md) | [`Facil.test_request`](@ref), [`Facil.test_response`](@ref) |
 | [Tuning and diagnostics](tuning.md) | [`Facil.gc_headroom!`](@ref) and the counters |
 | [HttpTypes](httptypes/index.md) | [`Request`](@ref), [`Response`](@ref), [`HeaderMap`](@ref), [`Uri`](@ref), status codes, methods |
 

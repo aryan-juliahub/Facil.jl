@@ -73,6 +73,19 @@ First version. Nothing has been released or registered yet.
   with one `100 Continue` interim response on HTTP/1.1; for HTTP/1.0 and
   upgrade requests only a reset counts. Inline handlers get no detection.
 
+#### Testing handlers
+
+- `Facil.test_request(method, target, body = ""; headers, cookies,
+  route_params)` builds the `Request{String}` the server would pass (body
+  `""` when there is none), and `Facil.test_response(handler, method, target,
+  body; ...)` calls a handler or a `Router` with it and returns the response a
+  client would get: a `String` result becomes a `200`, and `content-length`
+  and the default `content-type` are set. Both also take a request built by
+  hand (`Request{Nothing}`, byte bodies) and convert it. Guide page "Testing
+  handlers". `parse_form`, `body_stream` and `body_chunks` take a request
+  built without a body (`Request{Nothing}`) as an empty one instead of
+  throwing a `MethodError`.
+
 #### Routing
 
 - `Router`, a handler that routes by method and path: `route!(r, method,

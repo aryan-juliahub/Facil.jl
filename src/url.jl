@@ -197,7 +197,7 @@ julia> parse_form(req)
 """
 parse_form(body::AbstractString) = _parse_pairs(body, false)
 parse_form(body::AbstractVector{UInt8}) = _parse_pairs(String(copy(body)), false)
-parse_form(req::Request) = parse_form(HttpTypes.body(req))
+parse_form(req::Request) = parse_form(something(HttpTypes.body(req), ""))
 
 """
     query_params(req::Request) -> Vector{Pair{String,String}}

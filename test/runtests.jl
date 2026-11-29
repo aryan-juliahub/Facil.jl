@@ -25,6 +25,7 @@ using Test
     include("cookies.jl")
     include("router.jl")
     include("json.jl")
+    include("testing.jl")
     include("client.jl")
     include("docs_examples.jl")
 end

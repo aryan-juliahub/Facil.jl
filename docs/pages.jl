@@ -25,7 +25,8 @@
         "Timers" => "guide/timers.md",
         "Shutdown and signals" => "guide/shutdown.md",
         "Errors and logging" => "guide/errors.md",
-        "Testing" => "guide/testing.md",
+        "Testing handlers" => "guide/testing-handlers.md",
+        "Testing an app end to end" => "guide/testing.md",
         "Deployment" => "guide/deployment.md",
         "Performance tuning" => "guide/performance.md",
         "Security" => "guide/security.md",
@@ -42,6 +43,7 @@
         "WebSockets and pub/sub" => "api/websockets.md",
         "HTTPS" => "api/tls.md",
         "Timers" => "api/timers.md",
+        "Testing" => "api/testing.md",
         "Tuning and diagnostics" => "api/tuning.md",
         "HttpTypes" => [
             "Overview" => "api/httptypes/index.md",

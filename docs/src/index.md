@@ -65,7 +65,7 @@ Each guide covers one task with complete programs you can copy.
 | [HTTPS](guide/tls.md) | [Deployment](guide/deployment.md) |
 | [Shutdown and signals](guide/shutdown.md) | [Performance tuning](guide/performance.md) |
 | [Errors and logging](guide/errors.md) | [Security](guide/security.md) |
-| [Testing](guide/testing.md) | |
+| [Testing handlers](guide/testing-handlers.md) | [Testing end to end](guide/testing.md) |
 
 ## What to know before you choose Facil
 

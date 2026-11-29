@@ -35,6 +35,10 @@ Building requests:
   handlers a `Request{String}` whose body is `""` when the client sent none;
   `Request(Methods.GET, "/health")` without a body argument makes a
   `Request{Nothing}` instead, and `isempty(body(req))` would throw.
+  [`Facil.test_request`](@ref) builds the server's kind of request, with
+  cookies and route parameters, and [`Facil.test_response`](@ref) calls a
+  handler or a [`Router`](@ref) with it: see
+  [Testing handlers](@ref testing-handlers-guide).
 - Headers are `name => value` pairs. Names are case-insensitive.
 
 Inspecting responses:
@@ -134,6 +138,7 @@ takes the history vector rather than `ws`.
 
 ## See also
 
+- [Testing handlers](testing-handlers.md).
 - [Errors and logging](errors.md).
 - [Tutorial](../getting-started/tutorial.md), which tests a JSON API.
 - API: [`serve!`](@ref), [`Server`](@ref), [`Request`](@ref), [`Response`](@ref).

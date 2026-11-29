@@ -72,6 +72,7 @@ include("url.jl")
 include("cookies.jl")
 include("router.jl")
 include("json.jl")
+include("testing.jl")
 
 function __init__()
     load_libfjl()

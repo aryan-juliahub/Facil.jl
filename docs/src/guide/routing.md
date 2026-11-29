@@ -72,7 +72,7 @@ may be a vector (`["PUT", "PATCH"]`) or `"*"` for every method.
 | `OPTIONS`, and the route has no `OPTIONS` handler | `204` with an `allow` header; `Router(; options = false)` turns this off |
 
 A router also routes requests you call it with directly, which is how you
-test one (see [Testing](testing.md)):
+test one (see [Testing handlers](testing-handlers.md)):
 
 ```@example routing
 using Facil
@@ -248,6 +248,6 @@ If you are moving an application from HTTP.jl, see
 - [Reading requests](requests.md) for paths, queries and headers.
 - [JSON](json.md) and the [tutorial](../getting-started/tutorial.md) for a
   JSON API.
-- [Testing](testing.md) for calling handlers without a server.
+- [Testing handlers](testing-handlers.md) for calling handlers and routers without a server.
 - API: [Routing](../api/router.md), [`method`](@ref), [`path`](@ref),
   [`Methods`](@ref), [`StatusCodes`](@ref).

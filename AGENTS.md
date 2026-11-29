@@ -100,6 +100,7 @@ server = serve!(app, "127.0.0.1", 8080)
 | Static files | `public_folder = dir`, or `sendfile(path)` from a handler | ETag, `last-modified`, conditional (`If-None-Match`, `If-Modified-Since`) and single-range requests, `.gz` siblings. `public_folder` denies dotfiles by default (`dotfiles = :serve` to allow; `.well-known` always served), redirects `/dir` to `/dir/`, and takes `static_cache_control` (default `max-age=3600`). `symlinks = :inside` keeps it in the folder. |
 | Compression | `compress = true` or `CompressOptions(...)` | zstd, brotli or gzip by `Accept-Encoding`; skips bodies under 1 KiB and non-text types. |
 | Short waits, timers | `Facil.sleep(s)`, `every(f, s)`, `Facil.Timer(cb, delay; interval)` | All in seconds (`every(f, 0.1)` is 100 ms). Timed by a C timer thread. |
+| Test a handler without a server | `Facil.test_response(app, "POST", "/users/7?x=1", "body"; headers, cookies)` | Returns the `Response` a client would get. `Facil.test_request(...; route_params)` builds the `Request{String}` for one handler. `Request(Methods.GET, "/x")` alone is a `Request{Nothing}`. |
 | Shutdown | `close(server; grace = seconds)`, then `wait(server)` | Stops accepting, lets requests finish, sends WebSockets a `1001` close. `serve` does this on SIGTERM with `shutdown_grace` (10 s). |
 
 All `serve!` keywords and their defaults are in the `serve!` docstring
@@ -143,7 +144,7 @@ keyword throws an `ArgumentError` that names the closest valid one.
 | Topic | File |
 |---|---|
 | Install, first server, tutorial | [`docs/src/getting-started/`](docs/src/getting-started/) |
-| One page per feature, each with a tested example | [`docs/src/guide/`](docs/src/guide/) (`handlers`, `requests`, `urls-and-forms`, `cookies`, `responses`, `bodies`, `routing`, `json`, `streaming`, `sse`, `websockets`, `pubsub`, `tls`, `static`, `compression`, `timers`, `errors`, `shutdown`, `security`, `performance`, `testing`, `deployment`, `from-http-jl`, `from-node`) |
+| One page per feature, each with a tested example | [`docs/src/guide/`](docs/src/guide/) (`handlers`, `requests`, `urls-and-forms`, `cookies`, `responses`, `bodies`, `routing`, `json`, `streaming`, `sse`, `websockets`, `pubsub`, `tls`, `static`, `compression`, `timers`, `errors`, `shutdown`, `security`, `performance`, `testing-handlers`, `testing`, `deployment`, `from-http-jl`, `from-node`) |
 | HttpTypes names, Rust to Julia | [`docs/src/api/httptypes/`](docs/src/api/httptypes/index.md) |
 | Limits and what is not included | [`docs/src/reference/limits.md`](docs/src/reference/limits.md) |
 | Every keyword and its default | [`docs/src/reference/configuration.md`](docs/src/reference/configuration.md) |
@@ -165,6 +166,7 @@ keyword throws an `ArgumentError` that names the closest valid one.
 | `src/request.jl`, `response.jl` | Building a `Request` from C (header tables) and its connection: `client_address`, `client_certificate`, `isconnected`, `on_disconnect`. Pinned response bodies. |
 | `src/body.jl`, `streaming.jl`, `sse.jl`, `websockets.jl`, `pubsub.jl`, `tls.jl`, `static.jl`, `compress.jl`, `timers.jl`, `signals.jl` | The features named. |
 | `src/json.jl` | The JSON writer behind `json_response`, `Facil.json_bytes` and the `Facil.json_value` hook. Pure Julia. |
+| `src/testing.jl` | `Facil.test_request` and `Facil.test_response`: handlers tested without a server. Pure Julia. |
 | `src/url.jl`, `cookies.jl` | Query, path and form decoding (`query_param`, `decoded_path`, `parse_form`, `percent_decode`); cookie parsing and `set_cookie!`. Pure Julia. |
 | `src/precompile.jl` | PrecompileTools workload, including `serve!`'s keyword path. |
 | `deps/facil.io` | facil.io at commit `51287473`, unpacked by `deps/fetch_facil.sh`. Not in git (ignored). Never edited. |

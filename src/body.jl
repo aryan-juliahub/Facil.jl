@@ -504,7 +504,7 @@ julia> readline(body_stream(req))
 """
 function body_stream(req::Request)
     b = get(extensions(req), BodyIO, nothing)
-    b === nothing ? IOBuffer(body(req)) : b.io
+    b === nothing ? IOBuffer(something(body(req), "")) : b.io
 end
 
 """

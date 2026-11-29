@@ -192,8 +192,9 @@ The pattern is the same for any Facil application:
 - `close(server)` in a `finally` block stops the server even when a test
   fails.
 
-[Testing](../guide/testing.md) has more, including calling handlers directly
-without a server.
+[Testing](../guide/testing.md) has more, and
+[Testing handlers](../guide/testing-handlers.md) shows how to call handlers
+and routers directly, without a server.
 
 ## Where to go from here
 
