@@ -155,73 +155,76 @@ fastest Node option for that job (`node:http`, `node:https`, `cluster` for
 several cores, uWebSockets.js or `ws` for WebSockets). Apple M5 Pro (15 cores,
 macOS), Julia 1.13.0, client and server on one machine over loopback, 3 runs per
 cell on a machine checked idle before each run, Facil servers with
-`JULIA_NUM_GC_THREADS=4`. Measured 26 November 2026.
+`JULIA_NUM_GC_THREADS=4`. Measured 29 November 2026 at `d685ea7`.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/src/assets/bench-throughput-dark.svg">
-  <img alt="Dumbbell chart of requests per second for Facil.jl and Node.js on 23 scoreboard rows. Facil is ahead on 21, from 1.01× to 1.77×; behind on 256 KB WebSocket echo with 10 connections (0.98×, approved exception) and with 100 connections (0.997×)." src="docs/src/assets/bench-throughput-light.svg" width="830">
+  <img alt="Dumbbell chart of requests per second for Facil.jl and Node.js on 23 scoreboard rows. Facil is ahead on 20, from 1.01× to 1.68×; behind on 10,000 keep-alive connections (0.94×, unstable), 256 KB WebSocket echo with 10 connections (0.98×, approved exception) and with 100 connections (0.98×)." src="docs/src/assets/bench-throughput-light.svg" width="830">
 </picture>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/src/assets/bench-ratio-dark.svg">
-  <img alt="Facil ÷ Node ratio for all 100 scoreboard rows, sorted, log scale: 79 rows at or above 1.0×, 4 failing rows (1 within 5% of Node, the worst 0.54×), and 17 approved exceptions, the lowest being start-up (0.038×) and first request (0.0068×)." src="docs/src/assets/bench-ratio-light.svg" width="830">
+  <img alt="Facil ÷ Node ratio for all 100 scoreboard rows, sorted, log scale: 76 rows at or above 1.0×, 8 failing rows (2 within 5% of Node, the worst 0.38×), and 16 approved exceptions, the lowest being start-up (0.041×) and first request (0.0073×)." src="docs/src/assets/bench-ratio-light.svg" width="830">
 </picture>
 
-**79 pass, 4 fail, 17 approved exceptions.** The failing rows are 7-c100
-(256 KB WebSocket echo, 100 connections, 0.98×, bound by the kernel's socket
-copies like the server it is compared with) and three latency tails
-(21b-p99 0.85×, 21c 0.54×, 22 0.93×), where Julia's GC pauses show. Four rows
-that pass are level with Node and have been on both sides of 1.0 (A7, A15c,
-7-c1000, 23a). The
-exceptions are Julia start-up, memory and first-request compile time, GC tail latency, task hand-offs and two macOS WebSocket rows; see
-Known limits below.
+**76 pass, 8 fail, 16 approved exceptions.** One failing row is a
+regression: memory per idle WebSocket (A28, 0.38×) grew from 303 to 1,653
+bytes per connection since 26 November. Three are latency tails (21b-p99
+0.80×, 22 0.80×, 21c 0.55×), where Julia's GC pauses show. 7-c100 (256 KB
+WebSocket echo, 100 connections, 0.98×) is bound by the kernel's socket copies
+like the server it is compared with. A17 (10,000 keep-alive connections,
+0.94×) is unstable: 1.67×, 0.66× and 0.94× in three sessions. 7-c1000
+(0.995×) and 23a (0.94×) are level with Node and flip on noise, as do four
+rows that pass (A6, A7, A15c, 29). The exceptions are Julia start-up, memory
+and first-request compile time, GC tail latency, task hand-offs and one macOS
+WebSocket row; row 26, the other, passed on its median (1.05×) but not in
+every run. See Known limits below.
 
 | Row | Facil | Node | Ratio | Verdict |
 |---|---|---|---|---|
-| A1 Tiny reply, 1 core | 248,626 | 179,610 | 1.38× | PASS |
-| A2 150-byte JSON, 1 core | 231,505 | 158,620 | 1.46× | PASS |
-| A3 POST echo | 214,696 | 136,737 | 1.57× | PASS |
-| A4 100 KB response | 108,805 | 85,383 | 1.27× | PASS |
-| A20c Pipelining, depth 16 | 374,122 | 241,882 | 1.55× | PASS |
-| A16 Keep-alive, 1,000 connections | 212,510 | 135,408 | 1.57× | PASS |
-| 2 Tiny JSON, 4 cores (Node `cluster`) | 186,603 | 179,389 | 1.04× | PASS |
-| A27 HTTPS JSON, keep-alive | 156,651 | 128,953 | 1.21× | PASS |
-| A12b Upload 64 KB | 98,315 | 67,957 | 1.45× | PASS |
-| 27 Streamed gzip, 100 KB JSON | 11,257 | 6,348 | 1.77× | PASS |
-| 19a Build a 1 KB JSON response (`json_response`) | 173,920 | 130,092 | 1.34× | PASS |
-| 19 Build a 50 KB JSON response (`json_response`) | 15,702 | 12,329 | 1.27× | PASS |
-| 17a Handler waits 1 ms (`Facil.sleep`), 100 connections | 85,941 | 55,382 | 1.55× | PASS |
-| A29 WebSocket echo 64 B, 100 connections (msgs/s, vs uWebSockets.js) | 281,369 | 276,838 | 1.02× | PASS |
-| A19d 100 request headers | 69,445 | 32,442 | 2.14× | PASS |
-| 21c p99.9 at 10k req/s, 10 KB garbage per request (ms, lower is better) | 0.301 | 0.162 | 0.54× | FAIL |
-| 25 1 MB upload streamed through a task (requests per CPU-second) | 2,431 | 11,585 | 0.21× | EXCEPTION |
-| 12 Start-up to first response (ms, lower is better) | 701 | 26.9 | 0.038× | EXCEPTION |
-| 10 Memory, idle (MB, lower is better) | 387 | 51.0 | 0.13× | EXCEPTION |
+| A1 Tiny reply, 1 core | 227,856 | 164,839 | 1.38× | PASS |
+| A2 150-byte JSON, 1 core | 220,812 | 149,007 | 1.48× | PASS |
+| A3 POST echo | 200,890 | 129,989 | 1.55× | PASS |
+| A4 100 KB response | 102,752 | 79,854 | 1.29× | PASS |
+| A20c Pipelining, depth 16 | 373,910 | 242,160 | 1.54× | PASS |
+| A16 Keep-alive, 1,000 connections | 219,290 | 136,522 | 1.61× | PASS |
+| 2 Tiny JSON, 4 cores (Node `cluster`) | 185,503 | 179,116 | 1.04× | PASS |
+| A27 HTTPS JSON, keep-alive | 156,292 | 129,089 | 1.21× | PASS |
+| A12b Upload 64 KB | 108,692 | 70,389 | 1.54× | PASS |
+| 27 Streamed gzip, 100 KB JSON | 11,093 | 6,932 | 1.60× | PASS |
+| 19a Build a 1 KB JSON response (`json_response`) | 173,265 | 128,711 | 1.35× | PASS |
+| 19 Build a 50 KB JSON response (`json_response`) | 15,423 | 11,961 | 1.29× | PASS |
+| 17a Handler waits 1 ms (`Facil.sleep`), 100 connections | 85,011 | 56,266 | 1.51× | PASS |
+| A29 WebSocket echo 64 B, 100 connections (msgs/s, vs uWebSockets.js) | 280,885 | 277,198 | 1.01× | PASS |
+| A19d 100 request headers | 72,052 | 32,665 | 2.21× | PASS |
+| A17 Keep-alive, 10,000 connections | 112,442 | 119,991 | 0.94× | FAIL |
+| A28 Memory per idle WebSocket, 10,000 open (bytes, lower is better) | 1,653 | 634 | 0.38× | FAIL |
+| 21c p99.9 at 10k req/s, 10 KB garbage per request (ms, lower is better) | 0.288 | 0.157 | 0.55× | FAIL |
+| 25 1 MB upload streamed through a task (requests per CPU-second) | 2,540 | 12,209 | 0.21× | EXCEPTION |
+| 12 Start-up to first response (ms, lower is better) | 705 | 29.1 | 0.041× | EXCEPTION |
+| 10 Memory, idle (MB, lower is better) | 373 | 50.8 | 0.14× | EXCEPTION |
 
-Requests per second (median of 3 runs) unless noted. Numbers come from the full
-run of 26 November 2026, with a rerun (both sides, 3 runs) replacing every row
-whose verdict differed from the previous published numbers, plus A17, 25, 32
-and the start-up rows; the start-up rows come from a run on 27 November after
-a start-up fix, and rows 19 and 19a from a run on 28 November, after
-`json_response` was added (they were 0.19× and 0.53× with a JSON package on
-`Dict`s). Sixteen rows were remeasured on 29 November: the request-header
-rows after a fix (A19d went from 0.98× to 2.14×) and the rows that were
-failing. Row 25 fell from 0.74× to 0.21× since 25 November because the
-25 November code set Julia's idle-thread spin to zero, which Facil no longer
-does: the worker threads now spin between chunks. Starting Julia with
-`JULIA_THREAD_SLEEP_THRESHOLD=0` gives 8,996 requests per CPU-second (0.78×).
+Requests per second (median of 3 runs) unless noted. Every row comes from one
+tree (`d685ea7`): a full run on 29 November 2026, a rerun (both sides, 3 runs)
+of every row whose verdict changed or whose spread passed 5%, and a third run
+of the four rows those two disagreed on (A10, A17, 11, A22). Rows 19 and 19a
+pass since `json_response` (they were 0.19× and 0.53× with a JSON package on
+`Dict`s), and A19d since request headers stopped being looked up one by one
+(0.98× to 2.21×). Row 25 is 0.21× because Julia's idle worker threads spin
+between chunks; starting Julia with `JULIA_THREAD_SLEEP_THRESHOLD=0` gave
+8,996 requests per CPU-second (0.78×) on 29 November.
 
 On Apple silicon Julia 1.12 and 1.13 can crash in GC marking with more than one
 GC thread, so the [deployment guide](docs/src/guide/deployment.md) recommends
 `JULIA_NUM_GC_THREADS=1` there. With one GC thread throughput barely changes
-(21b 184,515 against 195,114 req/s) but allocation-heavy tails grow: 21a p99
-2.15 ms against 0.23 ms, the longest pause (32) 11.6 ms against 2.6 ms. No
+(21b 180,158 against 196,665 req/s) but allocation-heavy tails grow: 21a p99
+3.15 ms against 0.22 ms, the longest pause (32) 9.7 ms against 5.4 ms. No
 verdict changes.
 
 All 100 rows with min–max ranges are in
 [bench/scoreboard/chart_data.csv](bench/scoreboard/chart_data.csv) and
 [bench/scoreboard/RESULTS.md](bench/scoreboard/RESULTS.md) (with what changed
-since 25 November and the one-GC-thread table); method and caveats in
+since 26 November and the one-GC-thread table); method and caveats in
 [docs/src/reference/benchmarks.md](docs/src/reference/benchmarks.md). The charts are drawn by
 `python3 bench/scoreboard/chart.py`.
 

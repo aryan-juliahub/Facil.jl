@@ -1,101 +1,101 @@
 row,name,metric,better,facil,facil_min,facil_max,node,node_min,node_max,opponent,ratio,verdict,flags,run,label
-A1,"Tiny reply, 1 core",rps,higher,248626,243783,250633,179610,179593,180785,node:http,1.384,PASS,,20261126-212620,"Tiny reply, 1 core"
-A2,"150-byte JSON, 1 core",rps,higher,231505,224879,233091,158620,156310,160103,node:http,1.459,PASS,,20261126-212620,"150-byte JSON, 1 core"
-A3,POST echo,rps,higher,214696,213187,214894,136737,132307,137078,node:http,1.57,PASS,,20261126-212620,POST echo
-A4,100 KB response,rps,higher,108805,98797,110992,85383,80905,86385,node:http,1.274,PASS,,20261126-212620,100 KB response
-A5,1 MB response,rps,higher,16454,16161,16641,15899,15609,16056,node:http,1.035,PASS,,20261126-212620,
-A6,"CPU-bound handler (FNV 3x16 KB), 1 core",rps,higher,17049,17041,17084,16546,16294,16615,node:http,1.03,PASS,,20261126-234001,
-A7,"CPU-bound handler, 2 cores",rps,higher,37678,37673,37745,36032,36012,36061,cluster W=2,1.046,PASS,,20261129-011948,
-A8,"CPU-bound handler, 4 cores",rps,higher,68475,68325,68576,62980,62973,63220,cluster W=4,1.087,PASS,,20261126-212620,
-A9,"1M requests, 10 per connection (client resets)",rps,higher,186781,185654,187692,146217,144476,146395,node:http,1.277,PASS,,20261126-212620,
-A9-p99,"1M requests, 10 per connection: p99",p99_ms,lower,1.24,1.22,1.25,6.28,6.25,6.29,node:http,5.065,PASS,,20261126-212620,
-A10,"10,000 keep-alive connections: server CPU per request",cpu_us_per_req,lower,5.33,5.3,6.65,8.61,8.52,8.71,node:http,1.615,PASS,facil:errors,20261126-212620,
-A11,"gzip responses (100 KB JSON, level 6, off the event loop)",rps,higher,11936,11393,12069,7501,7494,7671,node:http,1.591,PASS,,20261126-212620,"gzip, 100 KB JSON"
-A12a,"Upload 1 KB, in memory",rps,higher,205115,202356,205174,139311,139222,139399,node:http,1.472,PASS,,20261126-212620,
-A12b,"Upload 64 KB, in memory",rps,higher,98315,97974,107729,67957,66011,68498,node:http,1.447,PASS,,20261126-212620,Upload 64 KB
-A12c,"Upload 1 MB, in memory",rps,higher,12452,12337,12934,8812,8209,9075,node:http,1.413,PASS,,20261126-212620,
-A13a,"TLS handshakes, ECDSA full, 10 clients",rps,higher,7153,7102,7240,6780,6698,6791,node:https,1.055,PASS,,20261126-212620,"TLS handshakes, ECDSA"
-A13b,"TLS handshakes, RSA full, 10 clients",rps,higher,2281,2270,2288,2216,2215,2225,node:https,1.029,PASS,,20261126-212620,
-A13c,"TLS handshakes, RSA resumed, 10 clients",rps,higher,8079,8008,8237,7848,7580,8050,node:https,1.029,PASS,,20261126-212620,
-A14,"WebSocket broadcast, 1,000 subscribers x 1,000 Hz",deliveries_per_s,higher,999968,676551,999968,768182,437995,999809,uWebSockets.js,1.302,PASS,,20261126-234001,"WS broadcast, 1k subs x 1 kHz (uWS)"
-A15a,"Streaming 10 x 1 KB chunks, no delay, 50 conns",rps,higher,165013,162987,165269,90197,89707,91424,node:http,1.829,PASS,facil:client,20261126-212620,
-A15b,"Streaming 100 x 16 KB chunks, no delay",rps,higher,3756,3708,3866,3701,3530,3729,node:http,1.015,PASS,"facil:client, node:client",20261126-212620,
-A15c,"Streaming 10 x 1 MB chunks, no delay",rps,higher,1556,1539,1571,1485,1448,1548,node:http,1.048,PASS,,20261129-011948,
-A16,"Keep-alive, 1,000 connections",rps,higher,212510,207328,216380,135408,132048,136524,node:http,1.569,PASS,,20261126-212620,"Keep-alive, 1,000 connections"
-A17,"Keep-alive, 10,000 connections",rps,higher,170352,88516,424968,115816,115276,117874,node:http,1.471,PASS,facil:errors,20261126-234001,"Keep-alive, 10,000 connections"
-A18,"Keep-alive, 5,000 connections: p99",p99_ms,lower,28.3,28.1,31.7,61,61,61.4,node:http,2.155,PASS,,20261126-212620,
-A19a,2 request headers,rps,higher,222572,216559,223334,156219,155877,157093,node:http,1.425,PASS,,20261129-004618,
-A19b,12 request headers,rps,higher,184036,183235,184079,123475,122658,124259,node:http,1.49,PASS,,20261129-004618,12 request headers
-A19c,40 request headers,rps,higher,125471,125249,125576,65617,64960,65845,node:http,1.912,PASS,,20261129-004618,
-A19d,100 request headers,rps,higher,69445,68697,71081,32442,32225,32685,node:http,2.141,PASS,,20261129-004618,
-A19e,4 KB cookie,rps,higher,196033,194863,197158,145437,144789,146288,node:http,1.348,PASS,,20261129-004618,
-A19f,"2 KB query string, parsed",rps,higher,40075,39749,40225,37809,37479,38035,node:http,1.06,PASS,,20261129-004618,
-A20a,Pipelining depth 1,rps,higher,231263,230771,232768,159188,159140,159385,node:http,1.453,PASS,facil:client,20261126-212620,
-A20b,Pipelining depth 4,rps,higher,345916,338098,352093,223286,222736,225238,node:http,1.549,PASS,,20261126-212620,
-A20c,Pipelining depth 16,rps,higher,374122,370291,377155,241882,238646,243757,node:http,1.547,PASS,,20261126-212620,"Pipelining, depth 16"
-A21,Fixed 50k req/s: p99,p99_ms,lower,0.0594,0.0584,0.0601,0.0687,0.0626,0.0723,node:http,1.157,PASS,,20261126-212620,
-A22,Fixed 100k req/s: p99,p99_ms,lower,0.0597,0.0587,65.2,0.0925,0.0885,27.1,node:http,1.549,PASS,,20261126-212620,
-A24,JSON parse 1 KB POST,rps,higher,133121,130994,135378,109214,107541,110322,node:http,1.219,PASS,,20261126-212620,
-A25a,Float sum handler (1e5 floats),rps,higher,87259,86535,87603,15351,15084,15664,node:http,5.684,PASS,,20261126-212620,
-A25b,FNV-1a over 4 KB handler,rps,higher,126767,126245,127965,101975,101765,102417,node:http,1.243,PASS,,20261126-212620,
-A26,"Task-based tiny handler, 4 Julia threads",rps,higher,209930,209861,211323,181827,179144,181830,node:http,1.155,PASS,,20261126-212620,
-A27,"HTTPS JSON, keep-alive",rps,higher,156651,154736,157866,128953,126732,129398,node:https,1.215,PASS,,20261126-212620,"HTTPS JSON, keep-alive"
-A28,"Memory per idle WebSocket (10,000 open)",bytes_per_conn,lower,303,279,392,634,626,637,uWebSockets.js,2.092,PASS,,20261126-212620,
-A29,"WebSocket echo 64 B, 100 connections",msgs_per_s,higher,281369,280595,281951,276838,276117,277179,uWebSockets.js,1.016,PASS,,20261126-212620,WebSocket echo 64 B (uWS)
-A30,"WebSocket echo 64 B, 100 connections, vs ws",msgs_per_s,higher,281369,280595,281951,215912,214497,218086,ws,1.303,PASS,,20261126-212620,
-1,"CPU-bound handler, 8 cores",rps,higher,125159,125154,125492,121321,120253,123312,cluster W=8,1.032,PASS,,20261126-212620,"CPU-bound, 8 cores (Node cluster)"
-2,"Tiny reply (JSON), 4 cores",rps,higher,186603,186274,186753,179389,179282,179790,cluster W=4,1.04,PASS,,20261126-212620,"Tiny JSON, 4 cores (Node cluster)"
-3,"Tiny reply (JSON), 8 cores",rps,higher,171092,169940,171488,169515,169293,169678,cluster W=8,1.009,PASS,,20261126-212620,"Tiny JSON, 8 cores (Node cluster)"
-4,"Async (task) handler, tiny reply, 1 reactor + 2 Julia threads",rps,higher,217575,216386,219195,153190,152143,154667,node:http,1.42,PASS,,20261126-212620,"Task handler, 2 threads"
-5a,"HTTPS 100 KB, no-copy body",rps,higher,37215,36890,37244,29855,29648,29920,node:https,1.247,PASS,,20261126-212620,
-5b,"HTTPS 1 MB, no-copy body",rps,higher,4648,4644,4687,4018,4006,4049,node:https,1.157,PASS,,20261126-212620,
-6a,"Paced streaming from a Julia task, 10 x 1 KB, 1 ms apart",rps,higher,19072,19016,19096,8227,8223,8302,node:http,2.318,PASS,facil:client,20261126-212620,
-6b,"Paced streaming from a Julia task, 100 x 16 KB, 1 ms apart",rps,higher,1874,1870,1875,800,800,833,node:http,2.342,PASS,facil:client,20261126-212620,
-6c,"Paced streaming from a Julia task, 1000 x 1 KB, 1 ms apart",rps,higher,183,183,183,66.7,66.7,66.7,node:http,2.744,PASS,,20261126-212620,
-7-c10,"WebSocket echo 256 KB, 10 connections",msgs_per_s,higher,36492,36412,36535,37100,37083,37254,uWebSockets.js,0.9836,EXCEPTION,,20261129-011948,"WebSocket echo 256 KB, 10 conns (uWS)"
-7-c100,"WebSocket echo 256 KB, 100 connections",msgs_per_s,higher,29251,29245,29305,29933,29863,30009,uWebSockets.js,0.9772,FAIL,,20261129-011948,"WebSocket echo 256 KB, 100 conns (uWS)"
-7-c1000,"WebSocket echo 256 KB, 1000 connections",msgs_per_s,higher,19222,18572,19238,19161,18977,19685,uWebSockets.js,1.003,PASS,,20261129-011948,
-7b-64,"WebSocket echo 64 B, 10 connections",msgs_per_s,higher,249904,249680,250963,244756,244554,245058,uWebSockets.js,1.021,PASS,,20261126-212620,
-7b-1k,"WebSocket echo 1 KB, 10 connections",msgs_per_s,higher,247508,247305,248023,240894,240613,241137,uWebSockets.js,1.027,PASS,,20261126-212620,
-7b-16k,"WebSocket echo 16 KB, 10 connections",msgs_per_s,higher,187787,187497,188286,183543,182685,184285,uWebSockets.js,1.023,PASS,,20261126-212620,
-8,"WebSocket permessage-deflate, 4 KB JSON echo, 100 connections",msgs_per_s,higher,58510,58408,58568,54616,53924,54762,uWebSockets.js,1.071,PASS,,20261126-212620,
-9,"10 MB chunked upload, buffered",rps,higher,697,692,752,486,486,495,node:http,1.434,PASS,,20261126-212620,
-10,"Memory, idle",rss_mb,lower,387,387,390,51,50.8,51.1,node:http,0.1318,EXCEPTION,,20261126-212620,
-10-sysimg,"Memory, idle (Facil: PackageCompiler sysimage, /json-only server)",rss_mb,lower,335,335,335,51,50.8,51.1,node:http,0.1522,EXCEPTION,,20261126-212620,
-11,"Memory, 10,000 keep-alive connections under load",rss_max_mb,lower,433,418,440,248,230,289,node:http,0.5727,EXCEPTION,facil:errors,20261126-212620,
-12,Start-up to first response,startup_ms,lower,701,695,706,26.9,26.4,28.2,node:http,0.03837,EXCEPTION,,20261127-064501,
-12-sysimg,"Start-up to first response (Facil: PackageCompiler sysimage, /json-only server)",startup_ms,lower,264,264,333,26.9,26.4,28.2,node:http,0.1019,EXCEPTION,,20261127-064501,
-12-json,"Start-up to first response (Facil: plain julia, /json-only server)",startup_ms,lower,427,415,430,26.9,26.4,28.2,node:http,0.063,EXCEPTION,,20261127-064501,
-13,First request,first_req_ms,lower,310,310,316,2.11,2.05,2.14,node:http,0.006806,EXCEPTION,,20261126-212620,
-13-sysimg,"First request (Facil: PackageCompiler sysimage, /json-only server)",first_req_ms,lower,5.2,4.93,5.3,2.1,2.09,2.13,node:http,0.4038,EXCEPTION,,20261126-234001,
-13-json,"First request (Facil: plain julia, /json-only server)",first_req_ms,lower,5.11,4.99,5.61,2.1,2.09,2.13,node:http,0.411,EXCEPTION,,20261126-234001,
-14,"200 slow-header connections (slowloris), held after 150 s",held,lower,0,0,0,0,0,0,node:http,1,PASS,,20261126-212620,
-15,200 slow readers of 8 x 1 MB: RSS growth,rss_growth_mb,lower,2.5,2.1,2.8,10.4,8.8,10.6,node:http,4.16,PASS,,20261126-212620,
-17a,"Handler waits 1 ms (Facil.sleep), 100 connections",rps,higher,85941,84396,86036,55382,55372,55836,node:http,1.552,PASS,,20261126-212620,"Handler sleeps 1 ms, 100 connections"
-17b,"Handler waits 1 ms (Facil.sleep), 1000 connections",rps,higher,164400,159274,172488,124145,123037,129893,node:http,1.324,PASS,,20261126-212620,
-18a,"Handler waits 10 ms (Facil.sleep), 100 connections",rps,higher,9795,9756,9800,7624,7580,7627,node:http,1.285,PASS,,20261126-212620,
-18b,"Handler waits 10 ms (Facil.sleep), 1000 connections",rps,higher,96309,96261,96391,81000,79721,81088,node:http,1.189,PASS,,20261126-212620,
-19,Build a 50 KB JSON response,rps,higher,15702,15265,15705,12329,12246,12337,node:http,1.274,PASS,,20261128-210027,
-19a,Build a 1 KB JSON response,rps,higher,173920,172708,175685,130092,129431,130428,node:http,1.337,PASS,,20261128-210027,Build a 1 KB JSON response
-20,Task-based handler on 1 Julia thread,rps,higher,244754,243000,245741,181827,179144,181830,node:http,1.346,PASS,facil:client,20261126-212620,
-21a-p99,100 KB garbage per request at 10k req/s: p99,p99_ms,lower,0.229,0.229,0.23,0.145,0.144,0.145,node:http,0.6332,EXCEPTION,,20261126-212620,
-21a-p999,100 KB garbage per request at 10k req/s: p99.9,p999_ms,lower,2.94,2.89,2.96,0.161,0.16,0.161,node:http,0.05476,EXCEPTION,,20261126-212620,
-21b,"100 KB garbage per request, max rate",rps,higher,187040,186004,188540,131220,130389,133113,node:http,1.425,PASS,,20261129-011948,
-21b-p99,"100 KB garbage per request, max rate: p99",p99_ms,lower,1.17,1.15,1.17,0.996,0.969,1,node:http,0.8513,FAIL,,20261129-011948,
-21c,10 KB garbage per request at 10k req/s: p99.9,p999_ms,lower,0.301,0.3,0.302,0.162,0.158,0.164,node:http,0.5382,FAIL,,20261129-011948,
-22,p99.9 at a light 10k req/s,p999_ms,lower,0.174,0.173,0.178,0.161,0.16,0.166,node:http,0.9253,FAIL,,20261129-011948,
-23a,"New connection per request, 100 clients",rps,higher,35717,34125,36893,35309,34261,37880,node:http,1.012,PASS,"facil:errors, node:errors",20261129-011948,
-23b,"New connection per request, 10 clients",rps,higher,35644,35143,35750,34900,34564,36175,node:http,1.021,PASS,,20261126-234001,
-24a,"Upload 10 MB, default body handling (no spooling)",rps,higher,990,954,997,662,651,668,node:http,1.495,PASS,,20261126-212620,
-24b,"Upload 100 MB, default body handling (no spooling)",rps,higher,121,120,122,73.3,72.6,73.8,node:http,1.651,PASS,,20261126-212620,
-25,Upload 1 MB streamed through a task: requests per server CPU-second,req_per_cpu_s,higher,2431,2404,2444,11585,11493,12260,node:http,0.2098,EXCEPTION,,20261126-234001,
-26,"WebSocket broadcast, 10,000 subscribers x 100 Hz",deliveries_per_s,higher,192679,160612,206117,228400,193176,235306,uWebSockets.js,0.8436,EXCEPTION,"facil:errors, node:errors",20261126-234001,
-27,Streamed gzip of 100 KB JSON,rps,higher,11257,11232,11336,6348,6279,6509,node:http,1.773,PASS,,20261126-212620,"Streamed gzip, 100 KB JSON"
-28a,Whole response 32 KB (gather-write),rps,higher,147285,146091,147904,103605,102069,106496,node:http,1.422,PASS,facil:client,20261126-212620,
-28b,Whole response 100 KB (gather-write),rps,higher,84843,83968,85579,70219,68800,72533,node:http,1.208,PASS,facil:client,20261126-212620,
-29,Whole response 1 MB (gather-write),rps,higher,6367,6213,6395,6343,6321,6387,node:http,1.004,PASS,"facil:client, node:client",20261126-234001,
-30a,"Brotli level 4, 100 KB JSON, on the event loop",rps,higher,3330,3304,3332,3159,3073,3166,node:http,1.054,PASS,,20261126-212620,
-30b,"zstd level 3, 100 KB JSON, on the event loop",rps,higher,9151,9131,9193,8299,8235,8338,node:http,1.103,PASS,,20261126-212620,
-31-p99,Task handler at 10k req/s: p99,p99_ms,lower,0.171,0.171,0.171,0.143,0.142,0.143,node:http,0.8363,EXCEPTION,,20261126-212620,
-31-cpu,Task handler at 10k req/s: server cores used,server_cores,lower,0.179,0.177,0.181,0.15,0.148,0.15,node:http,0.838,EXCEPTION,,20261126-212620,
-32,"Longest single pause at 10k req/s, no garbage",max_ms,lower,2.61,2.53,3.13,0.419,0.415,3.06,node:http,0.1605,EXCEPTION,,20261126-234001,
+A1,"Tiny reply, 1 core",rps,higher,227856,227272,227961,164839,163880,166251,node:http,1.382,PASS,,20261129-033504,"Tiny reply, 1 core"
+A2,"150-byte JSON, 1 core",rps,higher,220812,220523,221490,149007,148739,150252,node:http,1.482,PASS,,20261129-033504,"150-byte JSON, 1 core"
+A3,POST echo,rps,higher,200890,194730,201251,129989,129154,130828,node:http,1.545,PASS,,20261129-033504,POST echo
+A4,100 KB response,rps,higher,102752,100609,103123,79854,79852,81465,node:http,1.287,PASS,,20261129-033504,100 KB response
+A5,1 MB response,rps,higher,16161,16132,16265,15483,15458,15490,node:http,1.044,PASS,,20261129-033504,
+A6,"CPU-bound handler (FNV 3x16 KB), 1 core",rps,higher,16990,15155,17029,16917,16425,17015,node:http,1.004,PASS,,20261129-054437,
+A7,"CPU-bound handler, 2 cores",rps,higher,36618,35985,36923,36027,35973,36067,cluster W=2,1.016,PASS,,20261129-033504,
+A8,"CPU-bound handler, 4 cores",rps,higher,68732,68436,68919,63564,63464,63590,cluster W=4,1.081,PASS,,20261129-033504,
+A9,"1M requests, 10 per connection (client resets)",rps,higher,186987,186951,187343,146959,146910,147869,node:http,1.272,PASS,,20261129-033504,
+A9-p99,"1M requests, 10 per connection: p99",p99_ms,lower,1.21,1.19,1.23,6.26,6.23,6.48,node:http,5.174,PASS,,20261129-033504,
+A10,"10,000 keep-alive connections: server CPU per request",cpu_us_per_req,lower,5.91,5.25,6.54,8.56,8.56,8.85,node:http,1.448,PASS,facil:errors,20261129-062234,
+A11,"gzip responses (100 KB JSON, level 6, off the event loop)",rps,higher,12044,11880,12277,7663,7530,7688,node:http,1.572,PASS,,20261129-033504,"gzip, 100 KB JSON"
+A12a,"Upload 1 KB, in memory",rps,higher,203473,203080,205679,138202,136355,138544,node:http,1.472,PASS,,20261129-033504,
+A12b,"Upload 64 KB, in memory",rps,higher,108692,107741,109265,70389,70326,70431,node:http,1.544,PASS,,20261129-033504,Upload 64 KB
+A12c,"Upload 1 MB, in memory",rps,higher,12669,12655,12695,9174,9158,9186,node:http,1.381,PASS,,20261129-033504,
+A13a,"TLS handshakes, ECDSA full, 10 clients",rps,higher,7199,7057,7223,6702,6695,6725,node:https,1.074,PASS,,20261129-033504,"TLS handshakes, ECDSA"
+A13b,"TLS handshakes, RSA full, 10 clients",rps,higher,2252,2248,2269,2205,2201,2207,node:https,1.021,PASS,,20261129-033504,
+A13c,"TLS handshakes, RSA resumed, 10 clients",rps,higher,8200,8094,8204,7957,7853,8002,node:https,1.031,PASS,,20261129-033504,
+A14,"WebSocket broadcast, 1,000 subscribers x 1,000 Hz",deliveries_per_s,higher,999924,985563,999936,594529,257220,655705,uWebSockets.js,1.682,PASS,,20261129-054437,"WS broadcast, 1k subs x 1 kHz (uWS)"
+A15a,"Streaming 10 x 1 KB chunks, no delay, 50 conns",rps,higher,163157,161515,163264,92032,90635,92117,node:http,1.773,PASS,facil:client,20261129-033504,
+A15b,"Streaming 100 x 16 KB chunks, no delay",rps,higher,3835,3712,3859,3825,3787,3838,node:http,1.003,PASS,"facil:client, node:client",20261129-033504,
+A15c,"Streaming 10 x 1 MB chunks, no delay",rps,higher,1348,1324,1348,1334,1332,1357,node:http,1.01,PASS,,20261129-033504,
+A16,"Keep-alive, 1,000 connections",rps,higher,219290,213327,219319,136522,136014,138047,node:http,1.606,PASS,,20261129-033504,"Keep-alive, 1,000 connections"
+A17,"Keep-alive, 10,000 connections",rps,higher,112442,94548,308649,119991,116760,120596,node:http,0.9371,FAIL,facil:errors,20261129-062234,"Keep-alive, 10,000 connections"
+A18,"Keep-alive, 5,000 connections: p99",p99_ms,lower,27.5,27.1,27.7,59.4,58.9,59.6,node:http,2.16,PASS,,20261129-033504,
+A19a,2 request headers,rps,higher,213825,213734,217712,150087,149639,150912,node:http,1.425,PASS,,20261129-033504,
+A19b,12 request headers,rps,higher,184516,183977,184601,119901,119241,121155,node:http,1.539,PASS,,20261129-033504,12 request headers
+A19c,40 request headers,rps,higher,125385,124354,125946,65050,64852,65247,node:http,1.928,PASS,,20261129-033504,
+A19d,100 request headers,rps,higher,72052,70444,72236,32665,32590,32722,node:http,2.206,PASS,,20261129-033504,
+A19e,4 KB cookie,rps,higher,198990,197888,199400,144304,144160,145115,node:http,1.379,PASS,,20261129-033504,
+A19f,"2 KB query string, parsed",rps,higher,40038,39274,40137,38036,37719,38094,node:http,1.053,PASS,,20261129-033504,
+A20a,Pipelining depth 1,rps,higher,230405,229307,232349,160232,157953,160313,node:http,1.438,PASS,facil:client,20261129-033504,
+A20b,Pipelining depth 4,rps,higher,346357,345418,348243,224526,223253,225211,node:http,1.543,PASS,,20261129-033504,
+A20c,Pipelining depth 16,rps,higher,373910,370701,378774,242160,239408,242480,node:http,1.544,PASS,,20261129-033504,"Pipelining, depth 16"
+A21,Fixed 50k req/s: p99,p99_ms,lower,0.0561,0.0558,0.0569,0.0626,0.0623,0.0632,node:http,1.116,PASS,,20261129-033504,
+A22,Fixed 100k req/s: p99,p99_ms,lower,0.0588,0.0555,0.0602,0.091,0.0903,0.0911,node:http,1.548,PASS,,20261129-062234,
+A24,JSON parse 1 KB POST,rps,higher,135959,135638,136514,110912,110362,111367,node:http,1.226,PASS,,20261129-033504,
+A25a,Float sum handler (1e5 floats),rps,higher,87466,87457,87628,15479,15386,15566,node:http,5.651,PASS,,20261129-033504,
+A25b,FNV-1a over 4 KB handler,rps,higher,128470,128045,128544,102126,101322,102214,node:http,1.258,PASS,,20261129-033504,
+A26,"Task-based tiny handler, 4 Julia threads",rps,higher,202005,199118,203230,180170,179699,181436,node:http,1.121,PASS,,20261129-033504,
+A27,"HTTPS JSON, keep-alive",rps,higher,156292,155782,156539,129089,129049,129311,node:https,1.211,PASS,,20261129-033504,"HTTPS JSON, keep-alive"
+A28,"Memory per idle WebSocket (10,000 open)",bytes_per_conn,lower,1653,1643,1679,634,628,642,uWebSockets.js,0.3835,FAIL,,20261129-054437,
+A29,"WebSocket echo 64 B, 100 connections",msgs_per_s,higher,280885,280755,281446,277198,275887,277790,uWebSockets.js,1.013,PASS,,20261129-033504,WebSocket echo 64 B (uWS)
+A30,"WebSocket echo 64 B, 100 connections, vs ws",msgs_per_s,higher,280885,280755,281446,218335,217570,220269,ws,1.286,PASS,,20261129-033504,
+1,"CPU-bound handler, 8 cores",rps,higher,125531,125389,125863,122345,120926,123354,cluster W=8,1.026,PASS,,20261129-033504,"CPU-bound, 8 cores (Node cluster)"
+2,"Tiny reply (JSON), 4 cores",rps,higher,185503,185364,186503,179116,178977,179502,cluster W=4,1.036,PASS,,20261129-033504,"Tiny JSON, 4 cores (Node cluster)"
+3,"Tiny reply (JSON), 8 cores",rps,higher,170659,169829,170769,168489,168355,169130,cluster W=8,1.013,PASS,,20261129-033504,"Tiny JSON, 8 cores (Node cluster)"
+4,"Async (task) handler, tiny reply, 1 reactor + 2 Julia threads",rps,higher,208510,206502,209001,155141,153256,155406,node:http,1.344,PASS,,20261129-033504,"Task handler, 2 threads"
+5a,"HTTPS 100 KB, no-copy body",rps,higher,37265,37217,37339,30048,30013,30074,node:https,1.24,PASS,,20261129-033504,
+5b,"HTTPS 1 MB, no-copy body",rps,higher,4670,4648,4683,4058,4037,4069,node:https,1.151,PASS,,20261129-033504,
+6a,"Paced streaming from a Julia task, 10 x 1 KB, 1 ms apart",rps,higher,19141,19088,19144,8230,8134,8356,node:http,2.326,PASS,facil:client,20261129-033504,
+6b,"Paced streaming from a Julia task, 100 x 16 KB, 1 ms apart",rps,higher,1878,1871,1885,833,825,833,node:http,2.255,PASS,facil:client,20261129-033504,
+6c,"Paced streaming from a Julia task, 1000 x 1 KB, 1 ms apart",rps,higher,183,183,183,66.7,66.7,66.7,node:http,2.744,PASS,,20261129-033504,
+7-c10,"WebSocket echo 256 KB, 10 connections",msgs_per_s,higher,36354,36170,36832,37261,37246,37415,uWebSockets.js,0.9757,EXCEPTION,,20261129-033504,"WebSocket echo 256 KB, 10 conns (uWS)"
+7-c100,"WebSocket echo 256 KB, 100 connections",msgs_per_s,higher,29480,29380,29485,30174,30121,30220,uWebSockets.js,0.977,FAIL,,20261129-033504,"WebSocket echo 256 KB, 100 conns (uWS)"
+7-c1000,"WebSocket echo 256 KB, 1000 connections",msgs_per_s,higher,19150,18784,19172,19243,18940,19710,uWebSockets.js,0.9952,FAIL,,20261129-054437,
+7b-64,"WebSocket echo 64 B, 10 connections",msgs_per_s,higher,248042,247663,248401,243158,243010,243213,uWebSockets.js,1.02,PASS,,20261129-033504,
+7b-1k,"WebSocket echo 1 KB, 10 connections",msgs_per_s,higher,245896,245577,246302,239105,238707,239550,uWebSockets.js,1.028,PASS,,20261129-033504,
+7b-16k,"WebSocket echo 16 KB, 10 connections",msgs_per_s,higher,187850,187128,188775,184295,183890,184427,uWebSockets.js,1.019,PASS,,20261129-033504,
+8,"WebSocket permessage-deflate, 4 KB JSON echo, 100 connections",msgs_per_s,higher,59181,59027,59307,54963,54846,55013,uWebSockets.js,1.077,PASS,,20261129-033504,
+9,"10 MB chunked upload, buffered",rps,higher,718,713,734,490,489,495,node:http,1.465,PASS,,20261129-033504,
+10,"Memory, idle",rss_mb,lower,373,373,374,50.8,50.7,51,node:http,0.1362,EXCEPTION,,20261129-033504,
+10-sysimg,"Memory, idle (Facil: PackageCompiler sysimage, /json-only server)",rss_mb,lower,326,326,326,50.8,50.7,51,node:http,0.1558,EXCEPTION,,20261129-033504,
+11,"Memory, 10,000 keep-alive connections under load",rss_max_mb,lower,423,417,439,237,197,242,node:http,0.5603,EXCEPTION,facil:errors,20261129-062234,
+12,Start-up to first response,startup_ms,lower,705,703,711,29.1,28.7,29.1,node:http,0.04128,EXCEPTION,,20261129-033504,
+12-sysimg,"Start-up to first response (Facil: PackageCompiler sysimage, /json-only server)",startup_ms,lower,273,273,275,29.1,28.7,29.1,node:http,0.1066,EXCEPTION,,20261129-033504,
+12-json,"Start-up to first response (Facil: plain julia, /json-only server)",startup_ms,lower,435,432,437,29.1,28.7,29.1,node:http,0.0669,EXCEPTION,,20261129-033504,
+13,First request,first_req_ms,lower,274,273,274,2,1.99,2.01,node:http,0.007299,EXCEPTION,,20261129-033504,
+13-sysimg,"First request (Facil: PackageCompiler sysimage, /json-only server)",first_req_ms,lower,6.49,6.28,6.74,2.08,2.03,2.11,node:http,0.3205,EXCEPTION,,20261129-054437,
+13-json,"First request (Facil: plain julia, /json-only server)",first_req_ms,lower,6.18,5.88,6.39,2.08,2.03,2.11,node:http,0.3366,EXCEPTION,,20261129-054437,
+14,"200 slow-header connections (slowloris), held after 150 s",held,lower,0,0,0,0,0,0,node:http,1,PASS,,20261129-033504,
+15,200 slow readers of 8 x 1 MB: RSS growth,rss_growth_mb,lower,2.1,1.9,2.2,10.1,9.1,10.2,node:http,4.81,PASS,,20261129-054437,
+17a,"Handler waits 1 ms (Facil.sleep), 100 connections",rps,higher,85011,84337,85912,56266,55217,59768,node:http,1.511,PASS,,20261129-054437,"Handler sleeps 1 ms, 100 connections"
+17b,"Handler waits 1 ms (Facil.sleep), 1000 connections",rps,higher,160048,158352,162003,132388,130144,133137,node:http,1.209,PASS,,20261129-033504,
+18a,"Handler waits 10 ms (Facil.sleep), 100 connections",rps,higher,9833,9827,9844,7621,7608,7628,node:http,1.29,PASS,,20261129-033504,
+18b,"Handler waits 10 ms (Facil.sleep), 1000 connections",rps,higher,95453,94828,95612,80120,79842,80761,node:http,1.191,PASS,,20261129-033504,
+19,Build a 50 KB JSON response,rps,higher,15423,14897,15530,11961,11810,12089,node:http,1.289,PASS,,20261129-054437,
+19a,Build a 1 KB JSON response,rps,higher,173265,172723,174586,128711,128633,129832,node:http,1.346,PASS,,20261129-033504,Build a 1 KB JSON response
+20,Task-based handler on 1 Julia thread,rps,higher,244732,244596,246066,180170,179699,181436,node:http,1.358,PASS,facil:client,20261129-033504,
+21a-p99,100 KB garbage per request at 10k req/s: p99,p99_ms,lower,0.223,0.217,0.226,0.142,0.142,0.142,node:http,0.6368,EXCEPTION,,20261129-033504,
+21a-p999,100 KB garbage per request at 10k req/s: p99.9,p999_ms,lower,3.33,3.25,3.44,0.167,0.163,0.187,node:http,0.05015,EXCEPTION,,20261129-054437,
+21b,"100 KB garbage per request, max rate",rps,higher,196665,196062,198749,138639,138607,139460,node:http,1.419,PASS,,20261129-033504,
+21b-p99,"100 KB garbage per request, max rate: p99",p99_ms,lower,1.14,1.11,1.15,0.913,0.91,0.915,node:http,0.8009,FAIL,,20261129-033504,
+21c,10 KB garbage per request at 10k req/s: p99.9,p999_ms,lower,0.288,0.288,0.292,0.157,0.156,0.159,node:http,0.5451,FAIL,,20261129-054437,
+22,p99.9 at a light 10k req/s,p999_ms,lower,0.194,0.181,0.204,0.155,0.152,0.157,node:http,0.799,FAIL,,20261129-054437,
+23a,"New connection per request, 100 clients",rps,higher,33454,33368,36173,35616,34318,36985,node:http,0.9393,FAIL,"facil:errors, node:errors",20261129-054437,
+23b,"New connection per request, 10 clients",rps,higher,35629,35588,36115,35403,34492,36185,node:http,1.006,PASS,,20261129-033504,
+24a,"Upload 10 MB, default body handling (no spooling)",rps,higher,1004,1000,1007,702,696,707,node:http,1.43,PASS,,20261129-033504,
+24b,"Upload 100 MB, default body handling (no spooling)",rps,higher,121,121,122,74.8,74.7,75.1,node:http,1.618,PASS,,20261129-033504,
+25,Upload 1 MB streamed through a task: requests per server CPU-second,req_per_cpu_s,higher,2540,2540,2546,12209,12184,12250,node:http,0.208,EXCEPTION,,20261129-033504,
+26,"WebSocket broadcast, 10,000 subscribers x 100 Hz",deliveries_per_s,higher,202204,137450,231478,191677,158583,232311,uWebSockets.js,1.055,PASS,"facil:errors, node:errors",20261129-054437,
+27,Streamed gzip of 100 KB JSON,rps,higher,11093,11052,11108,6932,6731,6965,node:http,1.6,PASS,,20261129-033504,"Streamed gzip, 100 KB JSON"
+28a,Whole response 32 KB (gather-write),rps,higher,150656,150357,151467,106656,106357,106656,node:http,1.413,PASS,facil:client,20261129-033504,
+28b,Whole response 100 KB (gather-write),rps,higher,87904,87872,88160,72085,71904,72768,node:http,1.219,PASS,facil:client,20261129-054437,
+29,Whole response 1 MB (gather-write),rps,higher,6476,6453,6583,6394,6380,6436,node:http,1.013,PASS,"facil:client, node:client",20261129-054437,
+30a,"Brotli level 4, 100 KB JSON, on the event loop",rps,higher,3119,3114,3239,3047,2915,3053,node:http,1.024,PASS,,20261129-033504,
+30b,"zstd level 3, 100 KB JSON, on the event loop",rps,higher,9183,9176,9189,8342,8325,8347,node:http,1.101,PASS,,20261129-054437,
+31-p99,Task handler at 10k req/s: p99,p99_ms,lower,0.169,0.168,0.17,0.141,0.141,0.141,node:http,0.8343,EXCEPTION,,20261129-054437,
+31-cpu,Task handler at 10k req/s: server cores used,server_cores,lower,0.182,0.179,0.185,0.15,0.148,0.152,node:http,0.8242,EXCEPTION,,20261129-033504,
+32,"Longest single pause at 10k req/s, no garbage",max_ms,lower,5.36,3.94,5.6,0.567,0.538,0.7,node:http,0.1058,EXCEPTION,,20261129-054437,

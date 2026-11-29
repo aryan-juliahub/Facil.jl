@@ -20,20 +20,16 @@ REPO = os.path.dirname(os.path.dirname(HERE))
 CSV_PATH = os.path.join(HERE, "chart_data.csv")
 ASSETS = os.path.join(REPO, "docs", "src", "assets")
 
-# Later runs replace earlier ones row by row: the full run of 26 Nov 2026, then the
-# rerun of every row whose verdict changed against the previous published numbers,
-# the start-up rows after the serve! fix, rows 19 and 19a after json_response, then
-# the 29 Nov reruns. A (run, rows) pair takes only those rows.
+# Later runs replace earlier ones row by row: the full run of 29 Nov 2026, the rerun
+# of every row whose verdict changed or whose spread passed 5%, then a third run of
+# the rows those two disagreed on. A (run, rows) pair takes only those rows.
 SOURCES = [
-    "20261126-212620",
-    "20261126-234001",
-    "20261127-064501",
-    ("20261128-210027", ("19", "19a")),
-    ("20261129-004618", ("A19a", "A19b", "A19c", "A19d", "A19e", "A19f")),
-    ("20261129-011948", ("A7", "A15c", "7-c10", "7-c100", "7-c1000", "21b", "21b-p99", "21c", "22", "23a")),
+    "20261129-033504",
+    "20261129-054437",
+    "20261129-062234",
 ]
 
-DATE = "26-29 Nov 2026"
+DATE = "29 Nov 2026"
 
 # Rows drawn in the throughput chart, in this order, with their short labels.
 HEADLINE = [
