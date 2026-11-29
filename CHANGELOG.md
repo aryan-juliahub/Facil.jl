@@ -146,6 +146,9 @@ First version. Nothing has been released or registered yet.
   `inline = true`, and for streamed uploads `Stream(on_chunk)`; or start Julia
   with `JULIA_THREAD_SLEEP_THRESHOLD=0` (row 25: 2.5k to 8.8k requests per
   CPU-second).
+- A request's headers are copied into its `HeaderMap` without a lookup per
+  header (facil.io already holds one entry per name). A request with 100
+  headers went from 34,173 to 69,445 req/s (row A19d).
 - `serve!` hands its keywords to code compiled in the package image, so a
   script's first `serve!` call compiles about 60 ms instead of 230 ms
   (start-up row 12: 868 to 701 ms).

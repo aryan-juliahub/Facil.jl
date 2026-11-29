@@ -36,6 +36,26 @@ function init_http_tables()
     nothing
 end
 
+# The request's headers. facil.io keeps one entry per name and lists a repeated
+# name's values together, so a name is new exactly when its bytes are not the
+# previous entry's, and no lookup in the map is needed.
+function read_headers(r::CRequest)
+    n = Int(r.nheaders)
+    hm = HeaderMap{HeaderValue}(n)
+    last = Ptr{UInt8}(C_NULL)
+    local name::HeaderName
+    for i in 1:n
+        c = unsafe_load(r.headers, i)
+        fresh = c.name.ptr != last
+        if fresh
+            name = c.code != 0 ? @inbounds(HttpTypes.standard_header(c.code)) : HeaderName(c.name.ptr, c.name.len)
+            last = c.name.ptr
+        end
+        HttpTypes._h_push_trusted!(hm, name, HttpTypes.unchecked(HeaderValue, c.value.ptr, c.value.len), fresh)
+    end
+    hm
+end
+
 """
     read_request(h) -> Request{String}
 
@@ -50,13 +70,7 @@ without a body.
     m = HttpMethod(r.method.ptr, r.method.len)
     u = HttpTypes.uri_from_target(r.path.ptr, r.path.len, r.query.ptr, r.query.len)
     v = 1 <= r.version <= 5 ? @inbounds(VERSIONS[r.version]) : Versions.HTTP_11
-    n = Int(r.nheaders)
-    hm = HeaderMap{HeaderValue}(n)
-    for i in 1:n
-        c = unsafe_load(r.headers, i)
-        name = c.code != 0 ? @inbounds(HttpTypes.standard_header(c.code)) : HeaderName(c.name.ptr, c.name.len)
-        append!(hm, name, HttpTypes.unchecked(HeaderValue, c.value.ptr, c.value.len))
-    end
+    hm = read_headers(r)
     body = r.body.len > 0 ? unsafe_string(r.body.ptr, r.body.len) : ""
     Request(m, u, v, hm, Extensions(), body)
 end

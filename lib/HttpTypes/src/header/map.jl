@@ -527,6 +527,16 @@ HeaderMap(hn"set-cookie" => hv"a=1", hn"set-cookie" => hv"b=2")
     return true
 end
 
+# Appends a value without looking the name up. `newkey` says the name is not in
+# the map yet; otherwise it must equal the last name in the map.
+@inline function _h_push_trusted!(h::HeaderMap{T}, k::HeaderName, v::T, newkey::Bool) where {T}
+    newkey && h.nkeys >= _H_MAX_KEYS && throw(MaxSizeReached())
+    push!(h.names, k)
+    push!(h.values, v)
+    h.nkeys += newkey
+    return nothing
+end
+
 function _h_append_at!(h::HeaderMap, name::HeaderName, val, j::Int)
     if j == length(h.names)
         push!(h.names, name)

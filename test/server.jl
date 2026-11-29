@@ -140,6 +140,9 @@ function app(req)
                                                      header.CONTENT_TYPE => "application/octet-stream"])
     elseif p == "/headers"
         join(("$k=$v" for (k, v) in headers(req)), "\n")
+    elseif p == "/hcount"
+        h = headers(req)
+        string(length(h), " ", F.HttpTypes.keys_len(h), " ", join(get_all(h, "x-dup"), ","), " ", get(h, "x-many-77", "-"))
     elseif p == "/info"
         string(method(req), " ", uri(req), " ", version(req), " ", something(query(uri(req)), "-"))
     elseif p == "/cookies"
@@ -217,6 +220,17 @@ end
         i = findfirst(==("x-custom=one"), lines)
         @test i !== nothing && lines[i+1] == "x-custom=two"
         @test any(startswith("host="), lines)
+        many = String[]
+        for i in 1:100
+            push!(many, "-H", "X-Many-$i: v$i")
+            i % 40 == 1 && push!(many, "-H", "X-Dup: d$i")
+        end
+        lines = split(curl(many..., url(p, "/headers")), '\n')
+        @test all("x-many-$i=v$i" in lines for i in 1:100)
+        j = findfirst(==("x-dup=d1"), lines)
+        @test j !== nothing && lines[j+1:j+2] == ["x-dup=d41", "x-dup=d81"]
+        n = length(lines)
+        @test curl(many..., url(p, "/hcount")) == "$n $(n - 2) d1,d41,d81 v77"
         r = curl("-i", url(p, "/cookies"))
         @test occursin(r"(?i)set-cookie: ?a=1\r\n", r)
         @test occursin(r"(?i)set-cookie: ?b=2\r\n", r)

@@ -623,14 +623,7 @@ function read_head(h::Ptr{Cvoid}, content_length::Integer)
     m = HttpMethod(r.method.ptr, r.method.len)
     u = HttpTypes.uri_from_target(r.path.ptr, r.path.len, r.query.ptr, r.query.len)
     v = 1 <= r.version <= 5 ? @inbounds(VERSIONS[r.version]) : Versions.HTTP_11
-    n = Int(r.nheaders)
-    hm = HeaderMap{HeaderValue}(n)
-    for i in 1:n
-        c = unsafe_load(r.headers, i)
-        name = c.code != 0 ? @inbounds(HttpTypes.standard_header(c.code)) : HeaderName(c.name.ptr, c.name.len)
-        append!(hm, name, HttpTypes.unchecked(HeaderValue, c.value.ptr, c.value.len))
-    end
-    RequestHead(m, u, v, hm, Int(content_length))
+    RequestHead(m, u, v, read_headers(r), Int(content_length))
 end
 
 new_request(head::RequestHead, body::String) =
