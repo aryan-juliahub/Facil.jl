@@ -35,7 +35,7 @@ JSON-parsing row; the two rows that build JSON use Facil's `json_response`). The
 `Facil.stream(f, req; headers, compress, level)` (chunked response, `write(w, bytes)`);
 `Facil.gzip/brotli/zstd(bytes; level)`; `Facil.is_upgrade(req)`;
 `websocket(req; deflate, on_open, on_message, on_close)`, `send(ws, msg)`, `subscribe(ws, ch)`,
-`publish(ch, msg)`; `every(f, ms)` (stops when `f` returns false); `TLSConfig(cert, key)`.
+`publish(ch, msg)`; `every(f, seconds)` (stops when `f` returns false); `TLSConfig(cert, key)`.
 
 ## Endpoints, and the rows that use them
 

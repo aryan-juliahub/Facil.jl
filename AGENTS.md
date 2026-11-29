@@ -99,7 +99,7 @@ server = serve!(app, "127.0.0.1", 8080)
 | HTTPS | `tls = TLSConfig(cert, key; ...)` | Paths or PEM text, checked at construction. `reload!(server; cert, key)` rotates certificates live. |
 | Static files | `public_folder = dir`, or `sendfile(path)` from a handler | ETag, `last-modified`, conditional (`If-None-Match`, `If-Modified-Since`) and single-range requests, `.gz` siblings. `public_folder` denies dotfiles by default (`dotfiles = :serve` to allow; `.well-known` always served), redirects `/dir` to `/dir/`, and takes `static_cache_control` (default `max-age=3600`). `symlinks = :inside` keeps it in the folder. |
 | Compression | `compress = true` or `CompressOptions(...)` | zstd, brotli or gzip by `Accept-Encoding`; skips bodies under 1 KiB and non-text types. |
-| Short waits, timers | `Facil.sleep(s)`, `every(f, ms)`, `Facil.Timer(cb, delay; interval)` | Timed by a C timer thread. |
+| Short waits, timers | `Facil.sleep(s)`, `every(f, s)`, `Facil.Timer(cb, delay; interval)` | All in seconds (`every(f, 0.1)` is 100 ms). Timed by a C timer thread. |
 | Shutdown | `close(server; grace = seconds)`, then `wait(server)` | Stops accepting, lets requests finish, sends WebSockets a `1001` close. `serve` does this on SIGTERM with `shutdown_grace` (10 s). |
 
 All `serve!` keywords and their defaults are in the `serve!` docstring

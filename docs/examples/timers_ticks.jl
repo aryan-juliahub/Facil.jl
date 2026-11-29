@@ -4,12 +4,12 @@ const STARTED = time()
 const TICKS = Threads.Atomic{Int}(0)
 
 # `every`: the function runs every 100 ms until it returns `false`.
-const ticker = every(100) do
+const ticker = every(0.1) do
     Threads.atomic_add!(TICKS, 1)
     true
 end
 
-# `Facil.Timer`: once after a delay (seconds), or repeating with `interval`.
+# `Facil.Timer`: once after a delay, or repeating with `interval`.
 const READY = Threads.Atomic{Bool}(false)
 Facil.Timer(_ -> READY[] = true, 0.25)
 

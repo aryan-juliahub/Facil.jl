@@ -8,7 +8,7 @@ without a server. The [timers guide](../guide/timers.md) shows them in use.
 | Name | Unit | Use |
 |:--|:--|:--|
 | [`Facil.sleep`](@ref) | seconds | pause the current task |
-| [`every`](@ref) | milliseconds | call a function repeatedly |
+| [`every`](@ref) | seconds | call a function repeatedly |
 | [`Facil.Timer`](@ref) | seconds | call a function once after a delay, or repeatedly |
 
 ```@docs

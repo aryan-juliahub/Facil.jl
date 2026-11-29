@@ -6,7 +6,7 @@ Facil.slow_subscribers!(limit = 1024 * 1024, policy = :drop_newest)
 const SEQ = Threads.Atomic{Int}(0)
 
 # Publishing works from any thread; this runs on a Julia task every 50 ms.
-const ticker = every(50) do
+const ticker = every(0.05) do
     n = Threads.atomic_add!(SEQ, 1) + 1
     publish("ticks", "tick $n")
     true

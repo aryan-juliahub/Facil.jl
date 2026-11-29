@@ -199,7 +199,7 @@ one: return [`sse`](@ref)`(req) do s ... end` and call
 
 | Node.js | Facil |
 |---|---|
-| `setInterval(f, 100)` / `clearInterval(t)` | `t = every(f, 100)` (`f` returns `true` to continue) / `close(t)` |
+| `setInterval(f, 100)` / `clearInterval(t)` | `t = every(f, 0.1)` (seconds) (`f` returns `true` to continue) / `close(t)` |
 | `setTimeout(f, 250)` | `Facil.Timer(_ -> f(), 0.25)` (seconds) |
 | `await setTimeout(50)` (timers/promises) | `Facil.sleep(0.05)` in a task handler |
 

@@ -10,6 +10,11 @@ First version. Nothing has been released or registered yet.
 > exist, except under `/.well-known`. Pass `dotfiles = :serve` for the
 > earlier behaviour.
 
+> **Behaviour change:** `every(f, seconds)` takes its period in seconds, like
+> `Facil.sleep`, `Facil.Timer` and `Base.Timer`. It took milliseconds before,
+> so `every(f, 100)` must become `every(f, 0.1)`. Nothing warns about an old
+> call: `every(f, 100)` now means every 100 seconds.
+
 ### Server
 
 - `serve` (blocking) and `serve!` (returns a `Server`), with `close`, `wait`,

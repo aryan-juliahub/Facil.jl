@@ -34,7 +34,8 @@ Details:
 
 ## Repeat with `every`
 
-`every(f, ms)` calls `f()` every `ms` milliseconds, first after `ms`. It stops
+`every(f, seconds)` calls `f()` every `seconds` seconds, first after `seconds`:
+`every(f, 0.1)` is ten times a second. It stops
 when `f` returns `false`, so end the function with `true` to keep going (any
 value other than `false` continues). It returns a [`Facil.Timer`](@ref), which
 you can `close`.
@@ -43,8 +44,7 @@ you can `close`.
 
 `Facil.Timer(callback, delay; interval = 0)` calls `callback(timer)` after
 `delay` seconds, and then every `interval` seconds if `interval` is positive.
-Note the units: **seconds** for `Facil.Timer` and `Facil.sleep`,
-**milliseconds** for `every`.
+All three take **seconds**, like `Base.sleep` and `Base.Timer`.
 
 - `close(timer)` stops it. A callback that is already running finishes; none
   starts afterwards. Closing twice is fine.

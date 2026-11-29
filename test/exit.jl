@@ -28,7 +28,7 @@ if case in ("subscribe", "all")
     subscribe(m -> nothing, "b"; spawn = true)
     publish("a", "x")
 end
-case in ("every", "all") && every(() -> true, 10)
+case in ("every", "all") && every(() -> true, 0.01)
 if !(case in ("subscribe", "every"))
     serve!("127.0.0.1", port) do req
         p = path(uri(req))

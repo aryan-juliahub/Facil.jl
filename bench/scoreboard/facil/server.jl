@@ -142,7 +142,7 @@ function publisher(n, rate, size)
     pad = "x"^(size - 32)
     t0 = time_ns()
     sent = 0
-    every(1) do
+    every(0.001) do
         due = min(n, Int(div((time_ns() - t0) * rate, 1_000_000_000)) + 1)
         while sent < due
             publish("room", lpad(sent, 10, '0') * " " * lpad(t0 + div(sent * 1_000_000_000, rate), 20, '0') * " " * pad)

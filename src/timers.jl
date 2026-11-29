@@ -247,21 +247,22 @@ function Base.close(t::Timer)
 end
 
 """
-    every(f, ms::Real) -> Facil.Timer
+    every(f, seconds::Real) -> Facil.Timer
 
-Call `f()` every `ms` milliseconds on a Julia task, first after `ms` from now.
+Call `f()` every `seconds` seconds on a Julia task, first after `seconds` from
+now.
 
 # Arguments
 - `f`: a function of no arguments. If it returns exactly `false` the timer
   stops; any other return value keeps it going.
-- `ms`: the period in milliseconds, `> 0`. Note the unit: [`Facil.Timer`](@ref)
-  and [`Facil.sleep`](@ref) take seconds.
+- `seconds`: the period in seconds, `> 0`, the unit [`Facil.sleep`](@ref),
+  [`Facil.Timer`](@ref) and `Base.Timer` use. Write `0.1` for 100 ms.
 
 # Returns
 The [`Facil.Timer`](@ref); `close` it to stop.
 
 # Throws
-- `ArgumentError` if `ms` is not positive.
+- `ArgumentError` if `seconds` is not positive or is `NaN`.
 
 # Examples
 ```jldoctest
@@ -269,7 +270,7 @@ julia> using Facil
 
 julia> n = Threads.Atomic{Int}(0);
 
-julia> t = every(10) do
+julia> t = every(0.01) do
            Threads.atomic_add!(n, 1) < 2    # the third call returns false and stops the timer
        end;
 
@@ -279,9 +280,9 @@ julia> n[]
 3
 ```
 """
-function every(f, ms::Real)
-    ms > 0 || throw(ArgumentError("the interval must be positive"))
-    Timer(t -> (f() === false && close(t)), ms / 1000; interval = ms / 1000)
+function every(f, seconds::Real)
+    seconds > 0 || throw(ArgumentError("the interval must be positive, in seconds"))
+    Timer(t -> (f() === false && close(t)), seconds; interval = seconds)
 end
 
 function timer_stats()

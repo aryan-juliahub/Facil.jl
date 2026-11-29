@@ -2,9 +2,9 @@ using Facil
 
 # Reloads the certificate whenever its file changes (for example after a
 # renewal by certbot). Checks once a minute; returns the timer.
-function watch_certificate(server::Server, cert::AbstractString, key::AbstractString; interval_ms = 60_000)
+function watch_certificate(server::Server, cert::AbstractString, key::AbstractString; interval = 60)
     seen = Ref(mtime(cert))
-    every(interval_ms) do
+    every(interval) do
         isopen(server) || return false          # stop with the server
         m = mtime(cert)
         m == seen[] && return true

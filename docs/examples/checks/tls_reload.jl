@@ -5,7 +5,7 @@ cp(joinpath(certs, "ec_cert.pem"), cert); cp(joinpath(certs, "ec_key.pem"), key)
 server = Facil.serve!(req -> "secure hello\n", "127.0.0.1", 0; tls = TLSConfig(cert, key))
 subject() = read(pipeline(ignorestatus(`openssl s_client -connect 127.0.0.1:$(port(server)) -servername localhost`); stdin = devnull, stderr = devnull), String)
 try
-    timer = example.watch_certificate(server, cert, key; interval_ms = 50)
+    timer = example.watch_certificate(server, cert, key; interval = 0.05)
     @test curl("--cacert", cert, "https://127.0.0.1:$(port(server))/") == "secure hello\n"
     @test !occursin(r"O ?= ?renewed", subject())
     # A key that does not match: nothing changes, the server keeps its certificate.

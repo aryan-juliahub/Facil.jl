@@ -51,6 +51,8 @@ const ON_CI = get(ENV, "CI", "") == "true"
         @test_throws ArgumentError F.sleep(NaN)
         @test_throws ArgumentError F.Timer(identity, -1)
         @test_throws ArgumentError every(() -> nothing, 0)
+        @test_throws ArgumentError every(() -> nothing, -0.5)
+        @test_throws ArgumentError every(() -> nothing, NaN)
     end
 
     @testset "10,000 concurrent sleepers" begin
@@ -112,11 +114,12 @@ const ON_CI = get(ENV, "CI", "") == "true"
         @test all(>=(5.0), ticks)
 
         m = Threads.Atomic{Int}(0)
-        e = every(() -> (Threads.atomic_add!(m, 1); m[] < 5), 2)
+        e = every(() -> (Threads.atomic_add!(m, 1); m[] < 5), 0.002)
         @test timedwait(() -> !isopen(e), 5.0) === :ok
         @test m[] == 5
 
-        long = every(() -> nothing, 60_000)
+        long = every(() -> nothing, 60)
+        @test long.interval == 60 * 10^9
         close(long)
         @test timedwait(() -> istaskdone(long.task), 2.0) === :ok
 
