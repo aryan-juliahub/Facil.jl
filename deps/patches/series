@@ -24,3 +24,4 @@
 24-static-files.patch
 25-pipelined-requests.patch
 26-last-modified.patch
+27-websocket-ping-interval.patch

@@ -27,9 +27,11 @@ enum {
 
 /* Answers `h` with 101 and attaches the WebSocket protocol. Call on the
  * reactor thread with a live `h`. Returns 0, or -1 when the request is not a
- * valid upgrade (a 400 was sent and on_close ran with opened = 0). */
+ * valid upgrade (a 400 was sent and on_close ran with opened = 0). `ping` is
+ * the idle time in seconds (1 to 255) before the connection is pinged; a
+ * negative value checks at that period without pinging, 0 keeps the default. */
 int fjl_ws_upgrade(http_s *h, void *jl, unsigned flags, size_t max_msg,
-                   const char *subprotocol, size_t sp_len);
+                   const char *subprotocol, size_t sp_len, int ping);
 
 /* Process-wide permessage-deflate settings: zlib level and the smallest
  * message that is compressed. */

@@ -1,0 +1,48 @@
+diff --git a/lib/facil/http/websockets.c b/lib/facil/http/websockets.c
+--- a/lib/facil/http/websockets.c
++++ b/lib/facil/http/websockets.c
+@@ -104,6 +104,8 @@
+   uint8_t read_paused;
+   /** text messages are not checked for UTF-8 on this connection. */
+   uint8_t no_utf8;
++  /** an idle connection is checked but not pinged. */
++  uint8_t no_ping;
+ };
+ 
+ static int ws_buffer_reserve(ws_s *ws, size_t size) {
+@@ -494,7 +496,7 @@
+     fio_force_close(fd);
+     return;
+   }
+-  if (fio_pending(fd)) {
++  if (ws->no_ping || fio_pending(fd)) {
+     fio_touch(fd);
+     return;
+   }
+@@ -1203,6 +1205,12 @@
+ }
+ 
+ void websocket_utf8_check_set(ws_s *ws, int enable) { ws->no_utf8 = !enable; }
++
++void websocket_ping_set(ws_s *ws, uint8_t seconds, int enable) {
++  ws->no_ping = !enable;
++  if (seconds && !ws->closing)
++    fio_timeout_set(ws->fd, seconds);
++}
+ 
+ void websocket_read_pause(ws_s *ws, int pause) {
+   if (ws->read_paused == !!pause)
+diff --git a/lib/facil/http/websockets.h b/lib/facil/http/websockets.h
+--- a/lib/facil/http/websockets.h
++++ b/lib/facil/http/websockets.h
+@@ -35,6 +35,10 @@
+ void websocket_max_msg_size_set(ws_s *ws, size_t size);
+ /** Turns the UTF-8 check off (0) for this connection's text messages. */
+ void websocket_utf8_check_set(ws_s *ws, int enable);
++/** Sets how long this connection may be idle before it is pinged, in seconds
++ * (0 keeps the current period). With `enable` 0 an idle connection is never
++ * pinged and never dropped for silence. Call from the connection's callbacks. */
++void websocket_ping_set(ws_s *ws, uint8_t seconds, int enable);
+ /** Stops (1) or restarts (0) reading from the peer. Frames already read are
+  * still delivered. Call with the connection's task lock held, as in its
+  * callbacks. */

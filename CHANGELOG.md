@@ -45,6 +45,9 @@ First version. Nothing has been released or registered yet.
 - WebSockets with `websocket`: callbacks on the reactor or on tasks, `send` from
   any thread, close codes, message size limit, UTF-8 check, permessage-deflate,
   subprotocols.
+- `websocket(req; ping_interval = 40)`: seconds an idle WebSocket waits before
+  it is pinged (`1` to `255`), per connection; `0` sends no pings and never
+  closes a silent connection. Needs patch 27 and shim ABI 4.
 - Pub/sub with `subscribe`, `unsubscribe` and `publish`; WebSocket subscribers
   receive shared frames without Julia code per message; slow-subscriber policies.
 - HTTPS with `TLSConfig` (chains, encrypted keys, SNI, protocol range, ciphers,
@@ -214,7 +217,7 @@ First version. Nothing has been released or registered yet.
 
 ### C library
 
-- facil.io pinned at `51287473` with 26 patches (`deps/patches`): temp-file
+- facil.io pinned at `51287473` with 27 patches (`deps/patches`): temp-file
   cleanup, exact timers, gather-write send path, close races, TLS layer,
   HTTP robustness, file-descriptor capacity, request bodies, WebSocket fixes and
   controls, TLS write buffer, WebSocket performance, kqueue re-arm batching,

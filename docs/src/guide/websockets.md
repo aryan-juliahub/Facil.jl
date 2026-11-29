@@ -131,10 +131,11 @@ in `on_close`, or use [pub/sub](pubsub.md), which needs neither.
   are queued in memory. Watch [`Facil.pending_bytes`](@ref) or use `on_ready` if
   you produce data faster than a client may read it. For broadcasts, see
   [`Facil.slow_subscribers!`](@ref).
-- **Idle connections.** A WebSocket connection that has been silent for 40
-  seconds is sent a ping, so idle connections stay open and dead ones are
-  found. The interval is fixed; the server's `timeout` keyword does not change
-  it.
+- **Idle connections.** A WebSocket connection that has been silent for
+  `ping_interval` seconds (default 40) is sent a ping, so idle connections
+  stay open through proxies and dead ones are found: a client that has not
+  answered by the next check is disconnected. The server's `timeout` keyword
+  does not apply to WebSockets.
 
 ## Options
 
@@ -146,6 +147,7 @@ in `on_close`, or use [pub/sub](pubsub.md), which needs neither.
 | `borrow` | `false` | Pass binary messages as a view of facil.io's buffer instead of a copy. |
 | `deflate` | `false` | Accept permessage-deflate when the client offers it. |
 | `subprotocol` | `nothing` | Value sent back as `Sec-WebSocket-Protocol`. |
+| `ping_interval` | `40` | Seconds of silence before the connection is pinged, `1` to `255`; `0` for no pings. |
 
 **`borrow = true`** saves a copy per binary message. The array you get is valid
 only until `on_message` returns. Do not store it, send it to another task or
@@ -157,6 +159,15 @@ takeover. Messages under 128 bytes, and messages that do not shrink, are sent
 uncompressed. An integer from 1 to 9 instead of `true` also sets the compression
 level, for the whole process. [`Facil.websocket_compressor!`](@ref) chooses the
 codec.
+
+**`ping_interval`** is per connection, in whole seconds. Set it below the idle
+timeout of any proxy in front of the server (`ping_interval = 20` under a 30 s
+proxy timeout). Idle connections are checked once a second, so the ping goes
+out up to two seconds after the interval. `ping_interval = 0` sends no pings
+and never closes a silent connection: a client that vanished without closing
+(a phone that lost its network) then stays open until you `close` it or the
+operating system gives up on the socket, so use it only when the client pings
+or your protocol has its own heartbeat.
 
 **`subprotocol`** is not negotiated for you. Read the client's offer from the
 request (`get(headers(req), header.SEC_WEBSOCKET_PROTOCOL, nothing)`) and pass

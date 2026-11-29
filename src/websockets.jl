@@ -64,6 +64,7 @@ struct WebSocketUpgrade
     flags::UInt32
     max_message_size::Int
     subprotocol::Union{Nothing,String}
+    ping::Int
 end
 
 const LIVE_WS = Dict{Ptr{Cvoid},WebSocket}()
@@ -72,6 +73,8 @@ const WS_FLAG_DEFLATE, WS_FLAG_READY, WS_FLAG_SHUTDOWN, WS_FLAG_NO_UTF8 = 0x1, 0
 const WS_QUEUE_HIGH = 16 * 1024 * 1024
 const WS_QUEUE_LOW = 4 * 1024 * 1024
 const WS_DEFLATE_LEVEL = Ref(1)
+# Seconds between idle checks of a connection that is not pinged.
+const WS_IDLE_CHECK = 40
 
 uuid(ws::WebSocket) = ws.uuid
 Base.isopen(ws::WebSocket) = (@atomic ws.state) == WS_OPEN
@@ -111,7 +114,8 @@ end
 """
     websocket(req; on_open, on_message, on_close, on_ready, on_shutdown,
               max_message_size = 1 MiB, deflate = false, utf8_check = true,
-              spawn = false, borrow = false, subprotocol = nothing) -> Facil.WebSocketUpgrade
+              spawn = false, borrow = false, subprotocol = nothing,
+              ping_interval = 40) -> Facil.WebSocketUpgrade
 
 Accept a WebSocket upgrade. Return the result from your handler.
 
@@ -154,18 +158,26 @@ All are optional keywords.
   `on_message` returns; `copy` it to keep it.
 - `subprotocol::Union{Nothing,AbstractString} = nothing`: sent back as
   `Sec-WebSocket-Protocol`. Choose it from the request's header of that name.
+- `ping_interval::Integer = 40`: seconds this connection may be idle (nothing
+  received, nothing waiting to be sent) before Facil pings it, `1` to `255`. A
+  client that has not answered by the next check is disconnected. `0` turns
+  pings off: the connection is then never pinged and never closed for being
+  silent, so a client that vanished without closing is not noticed.
 
 # Returns
 A [`Facil.WebSocketUpgrade`](@ref) for the handler to return.
 
 # Throws
 - `ArgumentError` if `max_message_size` is not positive, a `deflate` level is
-  outside `1:9`, or `subprotocol` contains a line break.
+  outside `1:9`, `subprotocol` contains a line break, or `ping_interval` is
+  outside `0:255`.
 
 # Notes
 - An exception in a callback is logged; the connection stays open.
-- Pings from the client are answered by facil.io, and an idle connection is
-  pinged every 40 seconds. The server's `timeout` keyword does not change that.
+- Pings from the client are answered by facil.io. Idle connections are
+  checked once a second, so a ping goes out `ping_interval` to
+  `ping_interval + 2` seconds after the last activity. The server's `timeout`
+  keyword does not apply to a WebSocket.
 - To send one message to many clients, use [`subscribe`](@ref) and
   [`publish`](@ref) instead of a loop over `send`.
 
@@ -199,8 +211,10 @@ function websocket(req::Request; on_open = nothing, on_message = nothing, on_clo
                    on_ready = nothing, on_shutdown = nothing, max_message_size::Integer = 1024 * 1024,
                    deflate::Union{Bool,Integer,Nothing} = false, utf8_check::Bool = true,
                    spawn::Bool = false, borrow::Bool = false,
-                   subprotocol::Union{Nothing,AbstractString} = nothing)
+                   subprotocol::Union{Nothing,AbstractString} = nothing, ping_interval::Integer = 40)
     max_message_size > 0 || throw(ArgumentError("max_message_size must be positive"))
+    0 <= ping_interval <= 255 ||
+        throw(ArgumentError("ping_interval must be between 1 and 255 seconds, or 0 for no pings"))
     flags = UInt32(0)
     if deflate isa Integer && !(deflate isa Bool)
         1 <= deflate <= 9 || throw(ArgumentError("deflate level must be between 1 and 9"))
@@ -216,7 +230,7 @@ function websocket(req::Request; on_open = nothing, on_message = nothing, on_clo
     sp === nothing || (occursin('\r', sp) || occursin('\n', sp)) && throw(ArgumentError("invalid subprotocol"))
     ws = WebSocket(on_open, on_message, on_close, on_ready, on_shutdown, spawn ? WSQueue() : nothing,
                    borrow && !spawn, -1, WS_PENDING, nothing)
-    WebSocketUpgrade(ws, flags, Int(max_message_size), sp)
+    WebSocketUpgrade(ws, flags, Int(max_message_size), sp, ping_interval == 0 ? -WS_IDLE_CHECK : Int(ping_interval))
 end
 
 function set_deflate_level(level::Int)
@@ -236,7 +250,7 @@ function respond(h::Ptr{Cvoid}, u::WebSocketUpgrade)
     sp = something(u.subprotocol, "")
     GC.@preserve sp @ccall LIBFJL.fjl_ws_upgrade(h::Ptr{Cvoid}, key::Ptr{Cvoid}, u.flags::Cuint,
                                                  u.max_message_size::Csize_t, pointer(sp)::Ptr{UInt8},
-                                                 sizeof(sp)::Csize_t)::Cint
+                                                 sizeof(sp)::Csize_t, u.ping::Cint)::Cint
     nothing
 end
 

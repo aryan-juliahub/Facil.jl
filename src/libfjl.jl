@@ -43,7 +43,7 @@ end
 const LIBFJL = resolve_libfjl()
 LIBFJL isa AbstractString && isfile(LIBFJL) && include_dependency(LIBFJL)
 foreach(include_dependency, LocalBuild.build_inputs())
-const FJL_ABI = 3
+const FJL_ABI = 4
 
 const libfjl_handle = Ref{Ptr{Cvoid}}(C_NULL)
 

@@ -26,6 +26,7 @@ typedef struct {
   size_t max_msg;
   unsigned flags;
   int opened;
+  int ping;
 } fjl_ws_s;
 
 static fjl_ws_callbacks_s cbs;
@@ -52,6 +53,9 @@ static void tr_open(ws_s *ws) {
   websocket_max_msg_size_set(ws, c->max_msg);
   if (c->flags & FJL_WS_NO_UTF8)
     websocket_utf8_check_set(ws, 0);
+  if (c->ping)
+    websocket_ping_set(ws, (uint8_t)(c->ping < 0 ? -c->ping : c->ping),
+                       c->ping > 0);
   ENTER(ws);
   cbs.on_open(c->jl, websocket_uuid(ws));
   LEAVE();
@@ -191,11 +195,12 @@ void fjl_ws_deflate_config(int level, size_t min_size) {
 }
 
 int fjl_ws_upgrade(http_s *h, void *jl, unsigned flags, size_t max_msg,
-                   const char *subprotocol, size_t sp_len) {
+                   const char *subprotocol, size_t sp_len, int ping) {
   fjl_ws_s *c = calloc(1, sizeof(*c));
   if (!c)
     return -1;
   c->jl = jl;
+  c->ping = ping < -255 ? -255 : ping > 255 ? 255 : ping;
   c->max_msg = max_msg;
   c->flags = flags;
   if (flags & FJL_WS_DEFLATE) {

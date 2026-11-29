@@ -192,10 +192,46 @@ function handler(req)
         return websocket(req; spawn = true, on_message = (ws, msg) -> (msg == "slow" && sleep(0.05); send(ws, msg)))
     elseif p == "/proto"
         return websocket(req; subprotocol = "chat", on_open = ws -> send(ws, "hi"))
+    elseif p == "/ping1"
+        return websocket(req; on_message = (ws, msg) -> send(ws, msg), ping_interval = 1)
+    elseif p == "/noping"
+        return websocket(req; on_message = (ws, msg) -> send(ws, msg), ping_interval = 0)
+    elseif p == "/idlecheck"
+        # Pings off, with the idle check every second instead of every 40.
+        u = websocket(req; on_message = (ws, msg) -> send(ws, msg), ping_interval = 0)
+        return F.WebSocketUpgrade(u.ws, u.flags, u.max_message_size, u.subprotocol, -1)
     elseif p == "/throws"
         return websocket(req; on_message = (ws, msg) -> msg == "boom" ? error("boom") : send(ws, msg))
     end
     Response(StatusCodes.NOT_FOUND)
+end
+
+# Watches an idle connection for `secs`: the time of each ping since the
+# previous one (or the start), and whether the server closed the connection.
+# Text messages that arrive later are collected in `texts`.
+function watch_pings(c::Client, secs; pong = true)
+    gaps, texts, closed = Float64[], String[], Ref(false)
+    last = time()
+    reader = @async try
+        while true
+            f = read_frame(c)
+            if f.opcode == 0x9
+                now = time()
+                push!(gaps, now - last)
+                last = now
+                pong && send_frame(c, 0xA, f.payload)
+            elseif f.opcode == 0x8
+                closed[] = true
+            elseif f.opcode == 0x1
+                push!(texts, String(f.payload))
+            end
+        end
+    catch e
+        e isa Union{EOFError,Base.IOError} || rethrow()
+        closed[] = true
+    end
+    timedwait(() -> istaskdone(reader), secs)
+    (gaps = copy(gaps), closed = closed[], texts = texts)
 end
 
 function drain_events()
@@ -433,6 +469,41 @@ end
                 @test String(read_message(clients[1]).payload) == "ping"
             end
             foreach(c -> close(c.sock), clients)
+        end
+
+        @testset "ping interval" begin
+            req = Request(Methods.GET, "/"; headers = ["upgrade" => "websocket"])
+            @test websocket(req).ping == 40
+            @test websocket(req; ping_interval = 255).ping == 255
+            @test websocket(req; ping_interval = 0).ping < 0
+            @test_throws ArgumentError websocket(req; ping_interval = -1)
+            @test_throws ArgumentError websocket(req; ping_interval = 256)
+
+            cs = [connect_ws(port, p) for p in ("/ping1", "/ping1", "/noping", "/idlecheck")]
+            @test all(c -> c.status == 101, cs)
+            answering, silent, off, checked = fetch.([
+                Threads.@spawn(watch_pings(cs[1], 7)), Threads.@spawn(watch_pings(cs[2], 7; pong = false)),
+                Threads.@spawn(watch_pings(cs[3], 7)), Threads.@spawn(watch_pings(cs[4], 7))])
+            println("ping_interval = 1: ", length(answering.gaps), " pings in 7 s, gaps ",
+                    round.(answering.gaps, digits = 2), " s; unanswered: ", length(silent.gaps), " ping(s), closed = ", silent.closed)
+
+            # The idle check runs once a second on whole seconds, so a ping
+            # follows the last activity by more than 1 s and at most 3 s.
+            @test 2 <= length(answering.gaps) <= 6
+            @test all(>=(0.95), answering.gaps)
+            get(ENV, "CI", "") == "true" || @test all(<=(3.5), answering.gaps)
+            @test !answering.closed
+            @test length(silent.gaps) == 1 && silent.closed
+
+            # Without pings the connection is silent, stays open and still works,
+            # also when its idle check ran every second meanwhile.
+            for (r, c) in ((off, cs[3]), (checked, cs[4]), (answering, cs[1]))
+                r === answering || @test isempty(r.gaps)
+                @test !r.closed
+                send_text(c, "still here")
+                @test waitfor(() -> r.texts == ["still here"])
+            end
+            foreach(c -> close(c.sock), cs)
         end
 
         @testset "upgrade from a task handler" begin

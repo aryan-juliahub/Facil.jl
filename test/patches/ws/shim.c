@@ -2,6 +2,7 @@
 #include "http.h"
 #include "websockets.h"
 #include <stdatomic.h>
+#include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 
@@ -39,8 +40,16 @@ void shim_ws_cbs(void *m, void *o, void *c) {
 static void ws_msg_tr(ws_s *ws, fio_str_info_s m, uint8_t t) {
   jl_ws_msg(ws, m.data, m.len, t);
 }
+static int ws_ping_cfg;
+static void ws_open_tr(ws_s *ws) {
+#ifdef WS_PATCHED
+  if (ws_ping_cfg)
+    websocket_ping_set(ws, (uint8_t)abs(ws_ping_cfg), ws_ping_cfg > 0);
+#endif
+  jl_ws_open(ws);
+}
 int shim_upgrade2ws(http_s *h, void *udata) {
-  return http_upgrade2ws(h, .on_message = ws_msg_tr, .on_open = jl_ws_open,
+  return http_upgrade2ws(h, .on_message = ws_msg_tr, .on_open = ws_open_tr,
                          .on_close = jl_ws_close, .udata = udata);
 }
 int shim_ws_write(ws_s *ws, const char *d, size_t l, int t) {
@@ -98,10 +107,12 @@ size_t shim_capa(void) { return fio_capa(); }
 
 #ifdef WS_PATCHED
 /* Applies settings from the environment: WS_DEFLATE=level, WS_UTF8=0|1,
- * WS_SLOW_LIMIT=bytes, WS_SLOW_POLICY=ignore|close|newest|oldest */
-#include <stdlib.h>
+ * WS_SLOW_LIMIT=bytes, WS_SLOW_POLICY=ignore|close|newest|oldest,
+ * WS_PING=seconds (negative: idle check at that period, no pings) */
 void shim_configure(void) {
   const char *e;
+  if ((e = getenv("WS_PING")))
+    ws_ping_cfg = atoi(e);
   if ((e = getenv("WS_DEFLATE")))
     websocket_deflate_set(1, atoi(e), 128);
   if ((e = getenv("WS_UTF8")))

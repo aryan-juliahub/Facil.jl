@@ -100,7 +100,7 @@ documented with each function:
 | [`stream`](@ref) | `status`, `headers`, `compress`, `level`, `spawn`, `high_water` |
 | [`sse`](@ref) | `headers`, `high_water` |
 | [`sendfile`](@ref) | `status`, `headers` |
-| [`websocket`](@ref) | `on_open`, `on_message`, `on_close`, `on_ready`, `on_shutdown`, `max_message_size`, `deflate`, `utf8_check`, `spawn`, `borrow`, `subprotocol` |
+| [`websocket`](@ref) | `on_open`, `on_message`, `on_close`, `on_ready`, `on_shutdown`, `max_message_size`, `deflate`, `utf8_check`, `spawn`, `borrow`, `subprotocol`, `ping_interval` |
 | [`Stream`](@ref) | `on_chunk`, `high_water` |
 | [`CompressOptions`](@ref) | `prefer`, `gzip`, `br`, `zstd`, `min_size`, `compressible` |
 | [`TLSConfig`](@ref) | `password`, `sni`, `min_version`, `max_version`, `ciphers`, `ciphersuites`, `prefer_server_ciphers`, `client_ca`, `require_client_cert` |

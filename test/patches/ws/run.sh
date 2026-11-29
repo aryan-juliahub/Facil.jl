@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # usage: run.sh <build_dir> <work_dir>
 # WebSocket checks from the v10_ws spike: protocol (verify.mjs) at 1 and 4
-# reactor threads, permessage-deflate, ping timeouts, subscriber churn,
+# reactor threads, permessage-deflate, ping timeouts and intervals, subscriber churn,
 # broadcast order at 4 threads, slow-subscriber policies. Ports 3407-3409.
 set -uo pipefail
 D=$(cd "$(dirname "$0")" && pwd)
@@ -52,6 +52,25 @@ if up timeout WS_TIMEOUT=2; then
   grep -q 'silent client (raw, never pongs): [0-9]* pings, dropped after' "$W/timeout.txt"
   result "ws timeout: silent client is dropped" $? "$(sed -n 2p "$W/timeout.txt")"
   srv_stop
+fi
+
+# Per-connection ping settings; the listener's 40 s would show no ping either way,
+# so the first run proves the setting is applied and the second that it sends nothing.
+if up ping WS_PING=1; then
+  node "$D/ping_check.mjs" $P 9000 > "$W/ping.txt" 2>&1
+  grep -Eq '^answering client: [2-9] pings, gaps [1-4][0-9]{3}-[1-4][0-9]{3} ms, still open, echo ok$' "$W/ping.txt"
+  result "ws ping: a 1 s interval overrides the listener's 40 s" $? "$(head -1 "$W/ping.txt")"
+  grep -q '^silent client: [1-9][0-9]* pings, dropped after' "$W/ping.txt"
+  result "ws ping: silent client is dropped" $? "$(sed -n 2p "$W/ping.txt")"
+  srv_stop
+fi
+if up noping WS_PING=-1; then
+  node "$D/ping_check.mjs" $P 9000 > "$W/noping.txt" 2>&1
+  grep -q '^answering client: 0 pings, gaps none, still open, echo ok$' "$W/noping.txt"
+  result "ws ping off: no ping in 9 s of 1 s idle checks, connection usable" $? "$(head -1 "$W/noping.txt")"
+  grep -q '^silent client: 0 pings, still open$' "$W/noping.txt"
+  result "ws ping off: silent client is kept" $? "$(sed -n 2p "$W/noping.txt")"
+  alive_check noping; srv_stop
 fi
 
 probe() { "$W/wsbench" echo $P /echo 1 1 64 text 0 0.2 2>/dev/null | grep -q '"connect_errors":0.*"errors":0'; }
