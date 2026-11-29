@@ -53,6 +53,12 @@ julia -t 4 --gcthreads=4 --project=. server.jl
   [Performance tuning](performance.md) has the measurements.
 - **`reactors`** stays at 1 unless you have measured that the event loop is
   the bottleneck.
+- **`JULIA_THREAD_SLEEP_THRESHOLD=0`** in the environment makes Julia's idle
+  threads sleep at once instead of spinning for 100 µs. Set it when a
+  task-handler server uses more CPU than its work explains, streamed uploads
+  read in a handler above all; it costs a few percent of throughput on
+  CPU-heavy handlers.
+  [Performance tuning](@ref perf-sleep-threshold) has the measurements.
 
 !!! warning "Apple silicon: use one GC thread"
     On macOS with an Apple silicon CPU, run Julia with `--gcthreads=1` (or

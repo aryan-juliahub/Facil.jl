@@ -2,7 +2,7 @@
 <title id="t">Facil.jl vs Node.js throughput</title><desc id="d">Dumbbell chart: requests or messages per second for Facil.jl and the fastest Node.js option, per scoreboard row, log scale, with the Facil/Node ratio.</desc>
 <rect width="830" height="736" rx="8" fill="#0d1117"/>
 <text x="16" y="30" font-size="17" font-weight="600" fill="#efefef">Throughput, Facil.jl vs the fastest Node.js option per row</text>
-<text x="16" y="51" font-size="12.5" fill="#9c9c9c">Requests (or WebSocket messages) per second, log scale, median of 3 runs. Apple M5 Pro, macOS, 26-28 Nov 2026.</text>
+<text x="16" y="51" font-size="12.5" fill="#9c9c9c">Requests (or WebSocket messages) per second, log scale, median of 3 runs. Apple M5 Pro, macOS, 26-29 Nov 2026.</text>
 <circle cx="22" cy="72" r="5" fill="#338ced"/><text x="32" y="76" font-size="12.5" fill="#efefef">Facil.jl</text><circle cx="100" cy="72" r="5" fill="none" stroke="#e76624" stroke-width="2.5"/><text x="110" y="76" font-size="12.5" fill="#efefef">Node.js</text><text x="176" y="76" font-size="12.5" fill="#9c9c9c">‡ approved exception (Facil behind, accepted)</text>
 <text x="814" y="76" font-size="12" text-anchor="end" fill="#9c9c9c">Facil ÷ Node</text>
 <line x1="326.3" y1="86" x2="326.3" y2="690" stroke="#262b33" stroke-width="1"/>
@@ -50,13 +50,13 @@
 <circle cx="543.8" cy="183.0" r="5.5" fill="none" stroke="#e76624" stroke-width="2.5"/>
 <text x="814" y="187.5" font-size="13" text-anchor="end" fill="#efefef" style="font-variant-numeric: tabular-nums">1.27×</text>
 </g>
-<g><title>A19b 12 request headers: Facil 180,306, node:http 119,792 (1.50×, PASS)</title>
+<g><title>A19b 12 request headers: Facil 184,036, node:http 123,475 (1.49×, PASS)</title>
 <rect x="0" y="196.0" width="830" height="26" fill="transparent"/>
 <text x="286" y="213.5" font-size="13" text-anchor="end" fill="#efefef">12 request headers</text>
-<line x1="592.4" y1="209.0" x2="565.8" y2="209.0" stroke="#5a5f66" stroke-width="2" stroke-linecap="round"/>
-<circle cx="592.4" cy="209.0" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
-<circle cx="565.8" cy="209.0" r="5.5" fill="none" stroke="#e76624" stroke-width="2.5"/>
-<text x="814" y="213.5" font-size="13" text-anchor="end" fill="#efefef" style="font-variant-numeric: tabular-nums">1.50×</text>
+<line x1="593.7" y1="209.0" x2="567.8" y2="209.0" stroke="#5a5f66" stroke-width="2" stroke-linecap="round"/>
+<circle cx="593.7" cy="209.0" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="567.8" cy="209.0" r="5.5" fill="none" stroke="#e76624" stroke-width="2.5"/>
+<text x="814" y="213.5" font-size="13" text-anchor="end" fill="#efefef" style="font-variant-numeric: tabular-nums">1.49×</text>
 </g>
 <g><title>A20c Pipelining depth 16: Facil 374,122, node:http 241,882 (1.55×, PASS)</title>
 <rect x="0" y="222.0" width="830" height="26" fill="transparent"/>
@@ -178,21 +178,21 @@
 <circle cx="620.2" cy="599.0" r="5.5" fill="none" stroke="#e76624" stroke-width="2.5"/>
 <text x="814" y="603.5" font-size="13" text-anchor="end" fill="#efefef" style="font-variant-numeric: tabular-nums">1.02×</text>
 </g>
-<g><title>7-c10 WebSocket echo 256 KB, 10 connections: Facil 36,428, uWebSockets.js 37,049 (0.98×, EXCEPTION)</title>
+<g><title>7-c10 WebSocket echo 256 KB, 10 connections: Facil 36,492, uWebSockets.js 37,100 (0.98×, EXCEPTION)</title>
 <rect x="0" y="612.0" width="830" height="26" fill="transparent"/>
 <text x="286" y="629.5" font-size="13" text-anchor="end" fill="#efefef">WebSocket echo 256 KB, 10 conns (uWS)</text>
-<line x1="488.5" y1="625.0" x2="489.6" y2="625.0" stroke="#5a5f66" stroke-width="2" stroke-linecap="round"/>
-<circle cx="488.5" cy="625.0" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
-<circle cx="489.6" cy="625.0" r="5.5" fill="none" stroke="#e76624" stroke-width="2.5"/>
+<line x1="488.6" y1="625.0" x2="489.7" y2="625.0" stroke="#5a5f66" stroke-width="2" stroke-linecap="round"/>
+<circle cx="488.6" cy="625.0" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="489.7" cy="625.0" r="5.5" fill="none" stroke="#e76624" stroke-width="2.5"/>
 <text x="814" y="629.5" font-size="13" text-anchor="end" font-weight="600" fill="#efefef" style="font-variant-numeric: tabular-nums">0.98× ‡</text>
 </g>
-<g><title>7-c100 WebSocket echo 256 KB, 100 connections: Facil 26,764, uWebSockets.js 26,850 (0.997×, FAIL)</title>
+<g><title>7-c100 WebSocket echo 256 KB, 100 connections: Facil 29,251, uWebSockets.js 29,933 (0.98×, FAIL)</title>
 <rect x="0" y="638.0" width="830" height="26" fill="transparent"/>
 <text x="286" y="655.5" font-size="13" text-anchor="end" fill="#efefef">WebSocket echo 256 KB, 100 conns (uWS)</text>
-<line x1="468.5" y1="651.0" x2="468.7" y2="651.0" stroke="#5a5f66" stroke-width="2" stroke-linecap="round"/>
-<circle cx="468.5" cy="651.0" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
-<circle cx="468.7" cy="651.0" r="5.5" fill="none" stroke="#e76624" stroke-width="2.5"/>
-<text x="814" y="655.5" font-size="13" text-anchor="end" font-weight="600" fill="#efefef" style="font-variant-numeric: tabular-nums">0.997×</text>
+<line x1="474.3" y1="651.0" x2="475.8" y2="651.0" stroke="#5a5f66" stroke-width="2" stroke-linecap="round"/>
+<circle cx="474.3" cy="651.0" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="475.8" cy="651.0" r="5.5" fill="none" stroke="#e76624" stroke-width="2.5"/>
+<text x="814" y="655.5" font-size="13" text-anchor="end" font-weight="600" fill="#efefef" style="font-variant-numeric: tabular-nums">0.98×</text>
 </g>
 <g><title>A14 WebSocket broadcast, 1,000 subscribers x 1,000 Hz: Facil 999,968, uWebSockets.js 768,182 (1.30×, PASS)</title>
 <rect x="0" y="664.0" width="830" height="26" fill="transparent"/>

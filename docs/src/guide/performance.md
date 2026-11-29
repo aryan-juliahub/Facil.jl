@@ -119,11 +119,11 @@ What to expect, with four collector threads, one reactor, inline handlers and
 
 | Load | Facil | Row |
 |:--|:--|:--|
-| 10,000 req/s, no garbage: p99.9 | 0.19 ms (0.17) | 22 |
+| 10,000 req/s, no garbage: p99.9 | 0.17 ms (0.16) | 22 |
 | 10,000 req/s, no garbage: longest single pause | 2.6 ms (0.42) | 32 |
-| 10,000 req/s, 10 KB garbage per request: p99.9 | 0.27 ms (0.16) | 21c |
+| 10,000 req/s, 10 KB garbage per request: p99.9 | 0.30 ms (0.16) | 21c |
 | 10,000 req/s, 100 KB garbage per request: p99 / p99.9 | 0.23 / 2.9 ms (0.15 / 0.16) | 21a |
-| 100 KB garbage per request, maximum rate | 195,114 req/s, p99 1.3 ms (133,225, 0.94) | 21b |
+| 100 KB garbage per request, maximum rate | 187,040 req/s, p99 1.2 ms (131,220, 1.0) | 21b |
 
 Throughput is ahead of Node; the tail is not. Rows 21a and 32 are approved
 exceptions on the scoreboard, and 21b-p99, 21c and 22 fail. If your service has
@@ -164,14 +164,53 @@ other stalls.
 - The default (`Buffer()`) is the fastest way to receive a body that fits in
   memory: 1 MB uploads run at 11,904 req/s against Node's 9,644 (row A12c).
 - Reading a streamed body in a task handler (`Stream()` with
-  [`body_chunks`](@ref)) pays a thread crossing per chunk: 2,431 requests per
-  CPU-second against Node's 11,585 (row 25). Most of that CPU is Julia's idle
-  worker threads spinning between chunks; starting Julia with
-  `JULIA_THREAD_SLEEP_THRESHOLD=0` gives 8,832. When the work per chunk does not
+  [`body_chunks`](@ref)) pays a thread crossing per chunk, about eight for a
+  1 MB upload: 2,431 requests per CPU-second against Node's 11,585 (row 25).
+  Most of that CPU is Julia's idle threads spinning between chunks; the next
+  section has the setting that stops it. When the work per chunk does not
   block (hashing, counting, appending to a buffer), use
   [`Stream`](@ref)`(on_chunk)`, which runs on the reactor without a crossing.
 
 See [Request bodies and uploads](bodies.md).
+
+### [Idle Julia threads: `JULIA_THREAD_SLEEP_THRESHOLD`](@id perf-sleep-threshold)
+
+A Julia thread with nothing to run does not sleep at once: it spins for
+100 µs first, looking for work, and waking one task through Julia's scheduler
+wakes every idle thread. A plain task handler does not go that way (Facil's
+pool workers wait in C), but a handler that waits again and again while it
+runs does: each chunk of a streamed request body wakes its reader through the
+scheduler. Under a steady stream of such wake-ups the idle threads never get
+to sleep and burn CPU without doing anything.
+
+Julia reads the spin time from the environment when it starts, in
+nanoseconds. Zero makes an idle thread sleep at once:
+
+```sh
+JULIA_THREAD_SLEEP_THRESHOLD=0 julia -t 4 --project=. server.jl
+```
+
+This is a supported Julia setting, and the only way to change it: Facil does
+not touch it. Set it when a task-handler server shows more CPU than its work
+explains (`top -H`: Julia threads near 100% while requests are light). What it
+does on the scoreboard, Facil side, three runs each on 28 and 29 November:
+
+| Row | Default | `JULIA_THREAD_SLEEP_THRESHOLD=0` |
+|:--|:--|:--|
+| 25: 1 MB upload streamed through a task, requests per CPU-second | 2,447 | 8,996 |
+| 31: task handler at 10,000 req/s, p99 / cores used | 0.169 ms / 0.173 | 0.170 ms / 0.172 |
+| A26: tiny task handler, 4 threads, req/s | 201,644 | 202,266 |
+| 4: tiny task handler, 2 threads, req/s | 205,277 | 208,426 |
+| 17a: handler waits 1 ms, req/s | 85,595 | 90,058 |
+| 6a: paced streaming from a task, req/s | 19,131 | 19,160 |
+| A11: gzip of 100 KB per request, req/s | 12,276 | 11,835 |
+| 27: streamed gzip of 100 KB, req/s | 11,076 | 10,813 |
+
+It helps where threads are woken often and find little to do (row 25: 3.7
+times the requests per CPU-second, 0.78× of Node instead of 0.21×), does
+nothing for a plain task handler (rows 31, A26, 4), and costs 2 to 4% of
+throughput where each hand-off carries real work (the gzip rows A11 and 27),
+because a sleeping thread takes longer to pick a task up than a spinning one.
 
 ## 5. Compression
 

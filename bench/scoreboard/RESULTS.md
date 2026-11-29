@@ -5,9 +5,12 @@ and the docs quote, the full run they come from, the rerun that checked every ch
 one-GC-thread variant. Verdicts are read against the approved exceptions in `rows.json` (EXCEPTION = under target
 on a row with an approved exception).
 
-**74 PASS, 9 FAIL, 17 EXCEPTION** (26 November 2026, code at `59c06d9`; rows 19 and 19a remeasured on
-28 November after `json_response`, which moved both from EXCEPTION to PASS). The previous published numbers
-(25 November 2026) were 76 PASS, 5 FAIL, 19 EXCEPTION.
+**79 PASS, 4 FAIL, 17 EXCEPTION** (26 November 2026, code at `59c06d9`; rows 19 and 19a remeasured on
+28 November after `json_response`, which moved both from EXCEPTION to PASS; 16 rows remeasured on 29 November,
+see [Reruns of 29 November](#reruns-of-29-november)). Of the five rows that moved from FAIL to PASS on
+29 November, only A19d did so because the code changed; A7, A15c, 7-c1000 and 23a are level with Node and
+were, and may again be, on either side of 1.0. The previous published numbers (25 November 2026) were 76 PASS,
+5 FAIL, 19 EXCEPTION.
 
 Sources:
 
@@ -24,6 +27,11 @@ Sources:
    See [Rows 19 and 19a](#rows-19-and-19a-28-november). A second run of the two rows on the committed code
    (`20261128-213159`) gave 1.29× and 1.35×.
 6. `20261128-210506`: rows 19 and 19a with `JULIA_NUM_GC_THREADS=1`, both sides, 3 runs.
+7. `20261129-004618`: the request-header rows A19a to A19f, both sides, 3 runs, after request headers stopped
+   being looked up one by one (`efce23c` plus that change).
+8. `20261129-011948`: A7, A15c, 7-c10, 7-c100, 7-c1000, 21b, 21b-p99, 21c, 22 and 23a, both sides, 3 runs. No
+   code on these rows' paths changed; they were profiled and remeasured. The tree that was measured also
+   carried the streamed-body experiment described below, which these rows do not execute.
 
 Machine: Apple M5 Pro, 15 cores, macOS, on AC power, Spotlight indexing off, no sleep during the runs (checked
 with `pmset -g log`). Julia 1.13.0, Node v22.23.2. No Facil server crashed in any run.
@@ -38,7 +46,7 @@ with `pmset -g log`). Julia 1.13.0, Node v22.23.2. No Facil server crashed in an
 | A4 | 100 KB response | rps (↑) | 108,805 (98,797–110,992) | 85,383 (80,905–86,385) | node:http | 1.27× | PASS |  | [1] |
 | A5 | 1 MB response | rps (↑) | 16,454 (16,161–16,641) | 15,899 (15,609–16,056) | node:http | 1.03× | PASS |  | [1] |
 | A6 | CPU-bound handler (FNV 3x16 KB), 1 core | rps (↑) | 17,049 (17,041–17,084) | 16,546 (16,294–16,615) | node:http | 1.03× | PASS |  | [2] |
-| A7 | CPU-bound handler, 2 cores | rps (↑) | 35,970 (35,253–36,718) | 36,054 (35,882–36,126) | cluster W=2 | 0.998× | FAIL |  | [2] |
+| A7 | CPU-bound handler, 2 cores | rps (↑) | 37,678 (37,673–37,745) | 36,032 (36,012–36,061) | cluster W=2 | 1.05× | PASS |  | [8] |
 | A8 | CPU-bound handler, 4 cores | rps (↑) | 68,475 (68,325–68,576) | 62,980 (62,973–63,220) | cluster W=4 | 1.09× | PASS |  | [1] |
 | A9 | 1M requests, 10 per connection (client resets) | rps (↑) | 186,781 (185,654–187,692) | 146,217 (144,476–146,395) | node:http | 1.28× | PASS |  | [1] |
 | A9-p99 | 1M requests, 10 per connection: p99 | p99_ms (↓) | 1.24 (1.22–1.25) | 6.28 (6.25–6.29) | node:http | 5.07× | PASS |  | [1] |
@@ -53,16 +61,16 @@ with `pmset -g log`). Julia 1.13.0, Node v22.23.2. No Facil server crashed in an
 | A14 | WebSocket broadcast, 1,000 subscribers x 1,000 Hz | deliveries_per_s (↑) | 999,968 (676,551–999,968) | 768,182 (437,995–999,809) | uWebSockets.js | 1.30× | PASS |  | [2] |
 | A15a | Streaming 10 x 1 KB chunks, no delay, 50 conns | rps (↑) | 165,013 (162,987–165,269) | 90,197 (89,707–91,424) | node:http | 1.83× | PASS | facil:client | [1] |
 | A15b | Streaming 100 x 16 KB chunks, no delay | rps (↑) | 3,756 (3,708–3,866) | 3,701 (3,530–3,729) | node:http | 1.01× | PASS | facil:client, node:client | [1] |
-| A15c | Streaming 10 x 1 MB chunks, no delay | rps (↑) | 1,296 (1,201–1,361) | 1,328 (1,237–1,381) | node:http | 0.98× | FAIL |  | [2] |
+| A15c | Streaming 10 x 1 MB chunks, no delay | rps (↑) | 1,556 (1,539–1,571) | 1,485 (1,448–1,548) | node:http | 1.05× | PASS |  | [8] |
 | A16 | Keep-alive, 1,000 connections | rps (↑) | 212,510 (207,328–216,380) | 135,408 (132,048–136,524) | node:http | 1.57× | PASS |  | [1] |
 | A17 | Keep-alive, 10,000 connections | rps (↑) | 170,352 (88,516–424,968) | 115,816 (115,276–117,874) | node:http | 1.47× | PASS | facil:errors | [2] |
 | A18 | Keep-alive, 5,000 connections: p99 | p99_ms (↓) | 28.3 (28.1–31.7) | 61 (61–61.4) | node:http | 2.15× | PASS |  | [1] |
-| A19a | 2 request headers | rps (↑) | 214,848 (210,463–219,614) | 151,081 (150,638–151,343) | node:http | 1.42× | PASS |  | [1] |
-| A19b | 12 request headers | rps (↑) | 180,306 (180,011–186,451) | 119,792 (118,284–120,369) | node:http | 1.50× | PASS |  | [1] |
-| A19c | 40 request headers | rps (↑) | 95,105 (95,045–98,583) | 64,912 (64,296–65,541) | node:http | 1.47× | PASS |  | [1] |
-| A19d | 100 request headers | rps (↑) | 31,167 (30,608–32,198) | 31,900 (31,435–32,069) | node:http | 0.98× | FAIL |  | [2] |
-| A19e | 4 KB cookie | rps (↑) | 196,719 (195,725–197,672) | 143,261 (142,799–144,003) | node:http | 1.37× | PASS |  | [1] |
-| A19f | 2 KB query string, parsed | rps (↑) | 38,700 (38,274–39,465) | 37,382 (37,025–37,971) | node:http | 1.03× | PASS |  | [1] |
+| A19a | 2 request headers | rps (↑) | 222,572 (216,559–223,334) | 156,219 (155,877–157,093) | node:http | 1.42× | PASS |  | [7] |
+| A19b | 12 request headers | rps (↑) | 184,036 (183,235–184,079) | 123,475 (122,658–124,259) | node:http | 1.49× | PASS |  | [7] |
+| A19c | 40 request headers | rps (↑) | 125,471 (125,249–125,576) | 65,617 (64,960–65,845) | node:http | 1.91× | PASS |  | [7] |
+| A19d | 100 request headers | rps (↑) | 69,445 (68,697–71,081) | 32,442 (32,225–32,685) | node:http | 2.14× | PASS |  | [7] |
+| A19e | 4 KB cookie | rps (↑) | 196,033 (194,863–197,158) | 145,437 (144,789–146,288) | node:http | 1.35× | PASS |  | [7] |
+| A19f | 2 KB query string, parsed | rps (↑) | 40,075 (39,749–40,225) | 37,809 (37,479–38,035) | node:http | 1.06× | PASS |  | [7] |
 | A20a | Pipelining depth 1 | rps (↑) | 231,263 (230,771–232,768) | 159,188 (159,140–159,385) | node:http | 1.45× | PASS | facil:client | [1] |
 | A20b | Pipelining depth 4 | rps (↑) | 345,916 (338,098–352,093) | 223,286 (222,736–225,238) | node:http | 1.55× | PASS |  | [1] |
 | A20c | Pipelining depth 16 | rps (↑) | 374,122 (370,291–377,155) | 241,882 (238,646–243,757) | node:http | 1.55× | PASS |  | [1] |
@@ -85,9 +93,9 @@ with `pmset -g log`). Julia 1.13.0, Node v22.23.2. No Facil server crashed in an
 | 6a | Paced streaming from a Julia task, 10 x 1 KB, 1 ms apart | rps (↑) | 19,072 (19,016–19,096) | 8,227 (8,223–8,302) | node:http | 2.32× | PASS | facil:client | [1] |
 | 6b | Paced streaming from a Julia task, 100 x 16 KB, 1 ms apart | rps (↑) | 1,874 (1,870–1,875) | 800 (800–833) | node:http | 2.34× | PASS | facil:client | [1] |
 | 6c | Paced streaming from a Julia task, 1000 x 1 KB, 1 ms apart | rps (↑) | 183 (183–183) | 66.7 (66.7–66.7) | node:http | 2.74× | PASS |  | [1] |
-| 7-c10 | WebSocket echo 256 KB, 10 connections | msgs_per_s (↑) | 36,428 (36,071–36,693) | 37,049 (36,895–37,609) | uWebSockets.js | 0.98× | EXCEPTION |  | [1] |
-| 7-c100 | WebSocket echo 256 KB, 100 connections | msgs_per_s (↑) | 26,764 (26,520–26,828) | 26,850 (22,381–27,243) | uWebSockets.js | 0.997× | FAIL |  | [2] |
-| 7-c1000 | WebSocket echo 256 KB, 1000 connections | msgs_per_s (↑) | 17,120 (15,015–18,086) | 18,412 (17,321–19,415) | uWebSockets.js | 0.93× | FAIL |  | [1] |
+| 7-c10 | WebSocket echo 256 KB, 10 connections | msgs_per_s (↑) | 36,492 (36,412–36,535) | 37,100 (37,083–37,254) | uWebSockets.js | 0.984× | EXCEPTION |  | [8] |
+| 7-c100 | WebSocket echo 256 KB, 100 connections | msgs_per_s (↑) | 29,251 (29,245–29,305) | 29,933 (29,863–30,009) | uWebSockets.js | 0.977× | FAIL |  | [8] |
+| 7-c1000 | WebSocket echo 256 KB, 1000 connections | msgs_per_s (↑) | 19,222 (18,572–19,238) | 19,161 (18,977–19,685) | uWebSockets.js | 1.00× | PASS |  | [8] |
 | 7b-64 | WebSocket echo 64 B, 10 connections | msgs_per_s (↑) | 249,904 (249,680–250,963) | 244,756 (244,554–245,058) | uWebSockets.js | 1.02× | PASS |  | [1] |
 | 7b-1k | WebSocket echo 1 KB, 10 connections | msgs_per_s (↑) | 247,508 (247,305–248,023) | 240,894 (240,613–241,137) | uWebSockets.js | 1.03× | PASS |  | [1] |
 | 7b-16k | WebSocket echo 16 KB, 10 connections | msgs_per_s (↑) | 187,787 (187,497–188,286) | 183,543 (182,685–184,285) | uWebSockets.js | 1.02× | PASS |  | [1] |
@@ -113,11 +121,11 @@ with `pmset -g log`). Julia 1.13.0, Node v22.23.2. No Facil server crashed in an
 | 20 | Task-based handler on 1 Julia thread | rps (↑) | 244,754 (243,000–245,741) | 181,827 (179,144–181,830) | node:http | 1.35× | PASS | facil:client | [1] |
 | 21a-p99 | 100 KB garbage per request at 10k req/s: p99 | p99_ms (↓) | 0.229 (0.229–0.23) | 0.145 (0.144–0.145) | node:http | 0.63× | EXCEPTION |  | [1] |
 | 21a-p999 | 100 KB garbage per request at 10k req/s: p99.9 | p999_ms (↓) | 2.94 (2.89–2.96) | 0.161 (0.16–0.161) | node:http | 0.055× | EXCEPTION |  | [1] |
-| 21b | 100 KB garbage per request, max rate | rps (↑) | 195,114 (191,997–196,821) | 133,225 (130,872–134,420) | node:http | 1.47× | PASS |  | [2] |
-| 21b-p99 | 100 KB garbage per request, max rate: p99 | p99_ms (↓) | 1.33 (1.32–1.35) | 0.943 (0.919–1.16) | node:http | 0.71× | FAIL |  | [2] |
-| 21c | 10 KB garbage per request at 10k req/s: p99.9 | p999_ms (↓) | 0.274 (0.27–0.279) | 0.161 (0.157–0.191) | node:http | 0.59× | FAIL |  | [2] |
-| 22 | p99.9 at a light 10k req/s | p999_ms (↓) | 0.189 (0.175–0.215) | 0.165 (0.159–0.204) | node:http | 0.87× | FAIL |  | [2] |
-| 23a | New connection per request, 100 clients | rps (↑) | 34,188 (33,718–35,414) | 35,183 (33,637–36,815) | node:http | 0.97× | FAIL | facil:errors, node:errors | [2] |
+| 21b | 100 KB garbage per request, max rate | rps (↑) | 187,040 (186,004–188,540) | 131,220 (130,389–133,113) | node:http | 1.43× | PASS |  | [8] |
+| 21b-p99 | 100 KB garbage per request, max rate: p99 | p99_ms (↓) | 1.17 (1.15–1.17) | 0.996 (0.969–1.00) | node:http | 0.852× | FAIL |  | [8] |
+| 21c | 10 KB garbage per request at 10k req/s: p99.9 | p999_ms (↓) | 0.301 (0.3–0.302) | 0.162 (0.158–0.164) | node:http | 0.536× | FAIL |  | [8] |
+| 22 | p99.9 at a light 10k req/s | p999_ms (↓) | 0.174 (0.173–0.178) | 0.161 (0.16–0.166) | node:http | 0.925× | FAIL |  | [8] |
+| 23a | New connection per request, 100 clients | rps (↑) | 35,717 (34,125–36,893) | 35,309 (34,261–37,880) | node:http | 1.01× | PASS | facil:errors, node:errors | [8] |
 | 23b | New connection per request, 10 clients | rps (↑) | 35,644 (35,143–35,750) | 34,900 (34,564–36,175) | node:http | 1.02× | PASS |  | [2] |
 | 24a | Upload 10 MB, default body handling (no spooling) | rps (↑) | 990 (954–997) | 662 (651–668) | node:http | 1.50× | PASS |  | [1] |
 | 24b | Upload 100 MB, default body handling (no spooling) | rps (↑) | 121 (120–122) | 73.3 (72.6–73.8) | node:http | 1.65× | PASS |  | [1] |
@@ -229,6 +237,76 @@ Run [5] as printed by the driver:
 | A2 | 150-byte JSON, 1 core | rps (↑) | 235,635 (234,735–235,651) | 155,766 (155,053–156,871) | 1.51× | ≥1.0 | PASS | node:http | 146,000 |  |
 | 19 | Build a 50 KB JSON response | rps (↑) | 15,702 (15,265–15,705) | 12,329 (12,246–12,337) | 1.27× | ≥1.0 | PASS | node:http | 12,266 |  |
 | 19a | Build a 1 KB JSON response | rps (↑) | 173,920 (172,708–175,685) | 130,092 (129,431–130,428) | 1.34× | ≥1.0 | PASS | node:http | 96,768 |  |
+
+## Reruns of 29 November
+
+One change, measured with both sides and 3 runs per cell; the remaining failing rows profiled (macOS `sample`,
+4 s under the row's load) and remeasured without a change; and row 25 investigated.
+
+**Request headers (A19d: 0.98× to 2.14×).** A request's headers were appended to its `HeaderMap` one at a
+time, and each append first searched the map for the name: for 98 custom names that is about 4,800 string
+comparisons per request, over half of the reactor's CPU in the profile (`jl_egal`, `memcmp`). facil.io already
+keeps one entry per name, so the copy now appends without the search. Before, on the same day and machine
+(`efce23c`): 34,173 (32,952–34,291) against Node's 33,809. Run [7]:
+
+| row | name | metric | facil | node | ratio | target | verdict | opponent | node (validation) | flags |
+|---|---|---|---|---|---|---|---|---|---|---|
+| A19a | 2 request headers | rps (↑) | 222,572 (216,559–223,334) | 156,219 (155,877–157,093) | 1.42× | ≥1.0 | PASS | node:http | 150,515 |  |
+| A19b | 12 request headers | rps (↑) | 184,036 (183,235–184,079) | 123,475 (122,658–124,259) | 1.49× | ≥1.0 | PASS | node:http | 119,632 |  |
+| A19c | 40 request headers | rps (↑) | 125,471 (125,249–125,576) | 65,617 (64,960–65,845) | 1.91× | ≥1.0 | PASS | node:http | 66,326 |  |
+| A19d | 100 request headers | rps (↑) | 69,445 (68,697–71,081) | 32,442 (32,225–32,685) | 2.14× | ≥1.0 | PASS | node:http | 33,126 |  |
+| A19e | 4 KB cookie | rps (↑) | 196,033 (194,863–197,158) | 145,437 (144,789–146,288) | 1.35× | ≥1.0 | PASS | node:http | 144,787 |  |
+| A19f | 2 KB query string, parsed | rps (↑) | 40,075 (39,749–40,225) | 37,809 (37,479–38,035) | 1.06× | ≥1.0 | PASS | node:http | 35,348 |  |
+
+**Rows remeasured without a change.** Run [8]:
+
+| row | name | metric | facil | node | ratio | target | verdict | opponent | node (validation) | flags |
+|---|---|---|---|---|---|---|---|---|---|---|
+| A7 | CPU-bound handler, 2 cores | rps (↑) | 37,678 (37,673–37,745) | 36,032 (36,012–36,061) | 1.05× | ≥1.0 | PASS | cluster W=2 | 36,619 |  |
+| A15c | Streaming 10 x 1 MB chunks, no delay | rps (↑) | 1,556 (1,539–1,571) | 1,485 (1,448–1,548) | 1.05× | ≥1.0 | PASS | node:http | 575 |  |
+| 7-c10 | WebSocket echo 256 KB, 10 connections | msgs_per_s (↑) | 36,492 (36,412–36,535) | 37,100 (37,083–37,254) | 0.984× | ≥1.0 | EXCEPTION | uWebSockets.js | 36,177 |  |
+| 7-c100 | WebSocket echo 256 KB, 100 connections | msgs_per_s (↑) | 29,251 (29,245–29,305) | 29,933 (29,863–30,009) | 0.977× | ≥1.0 | FAIL | uWebSockets.js | 29,448 |  |
+| 7-c1000 | WebSocket echo 256 KB, 1000 connections | msgs_per_s (↑) | 19,222 (18,572–19,238) | 19,161 (18,977–19,685) | 1.00× | ≥1.0 | PASS | uWebSockets.js | 20,230 |  |
+| 21b | 100 KB garbage per request, max rate | rps (↑) | 187,040 (186,004–188,540) | 131,220 (130,389–133,113) | 1.43× | ≥1.0 | PASS | node:http | 138,000 |  |
+| 21b-p99 | 100 KB garbage per request, max rate: p99 | p99_ms (↓) | 1.17 (1.15–1.17) | 0.996 (0.969–1.00) | 0.852× | ≥1.0 | FAIL | node:http | 0.839 |  |
+| 21c | 10 KB garbage per request at 10k req/s: p99.9 | p999_ms (↓) | 0.301 (0.3–0.302) | 0.162 (0.158–0.164) | 0.536× | ≥1.0 | FAIL | node:http | 0.164 |  |
+| 22 | p99.9 at a light 10k req/s | p999_ms (↓) | 0.174 (0.173–0.178) | 0.161 (0.16–0.166) | 0.925× | ≥1.0 | FAIL | node:http | 0.262 |  |
+| 23a | New connection per request, 100 clients | rps (↑) | 35,717 (34,125–36,893) | 35,309 (34,261–37,880) | 1.01× | ≥1.0 | PASS | node:http | 36,742 | facil:errors, node:errors |
+
+- **7-c10, 7-c100, 7-c1000** (256 KB WebSocket echo against uWebSockets.js). The reactor thread spends 45% of
+  its time in `read`, 42% in `writev` and 10% unmasking; everything else, the Julia callback included, is under
+  3%. There is no copy in user space on either path, and an echo loop written in plain C on a loopback socket
+  costs the same 40 µs of kernel time per message whether its buffer is aligned or not. Both servers are bound
+  by the kernel's socket copies; 7-c1000 passed on the median and in 1 of 3 runs.
+- **A15c** (10 × 1 MB streamed response): the reactor is in `writev` for every sample. Passed in each of the
+  3 runs; the server code is the same as when it measured 0.98×.
+- **A7** (CPU-bound handler on 2 cores): the handler's FNV loop is the row. Passed in all 3 runs here.
+- **23a** (a connection per request): the server is idle for 61% of the run (`kevent`), Node's for about 40%:
+  the Node.js client is the limit, so the ratio is 1.0 within the spread. The errors on both sides are
+  `ECONNRESET` seen by the client (5 for Facil and 27 for Node in 250,000 connections).
+- **22, 21c, 21b-p99** (tail latency under allocation). An inline request costs 490 bytes in 9 allocations
+  inside Facil (the `Request`, its URI and header map, one string per header value) and the row's handler
+  another 400 in 9; a task handler adds 560 bytes in 8. With the collector switched off altogether the p99.9
+  of row 22 is 0.169 to 0.171 ms and of row 21c 0.171 to 0.180 ms, against Node's 0.161 and 0.162: without a
+  single collection these rows reach Node's level, not past it. Rows 21c and 21b-p99 are set by the handler's
+  own 10 KB and 100 KB of garbage per request.
+
+**Row 25 and row 31 (not changed in the repository).** Facil side, 3 runs, `efce23c` plus the header change:
+row 25 gives 2,447 (2,394–2,469) requests per CPU-second, and 8,996 (8,957–9,010) with
+`JULIA_THREAD_SLEEP_THRESHOLD=0`; row 31 gives 0.169 ms and 0.173 cores, and 0.170 ms and 0.172 cores with the
+variable. In the profile of row 25 all four Julia threads are near 90% CPU in `jl_task_get_next`: each chunk
+wakes the reading task through Julia's scheduler, which wakes every idle thread, and each spins for 100 µs.
+A 1 MB upload arrives in about eight chunks. With the variable set the reactor is the busy thread: 57% of its
+time in `read` and 12% copying each chunk out of the read buffer.
+
+An experiment that is not in the repository started the handler of a streamed body, and resumed its reader,
+as a job for a pool worker that waits in C (one targeted wake-up, no other thread woken), falling back to
+Julia's scheduler when no worker is free. Both sides, 3 runs (`20261129-013339`): row 25 at 7,674
+(7,658–7,723) against Node's 12,090, 0.63×, and 10,095 with the variable (0.83×); rows 31, A26, 4, A11 and 27
+unchanged. Leaving a wake-up queued for the next free worker instead of falling back measured 9,164 without
+the variable. It was not landed: on Julia 1.10 the streamed-upload memory test (200 MB upload, resident memory
+must grow by less than 150 MB) measured 136 to 158 MB in 8 runs, over the limit in 3, against 131 to 144 MB
+without the change, and the cause was not found.
 
 ## Full run, 20261126-212620
 
