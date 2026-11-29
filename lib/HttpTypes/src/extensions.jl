@@ -66,14 +66,40 @@ julia> remove!(ext, RequestId), isempty(ext)
 ```
 """
 mutable struct Extensions
-    map::Union{Nothing,IdDict{DataType,Any}}
+    map::Union{Nothing,Vector{Any}}
 end
 Extensions() = Extensions(nothing)
 
-@inline function _x_map!(e::Extensions)
+# Keys and values alternate in `map`: a message carries few extensions, so a
+# linear scan beats hashing and one stored value costs one small vector.
+@inline function _x_find(e::Extensions, T::Type)
     m = e.map
-    m === nothing || return m
-    return e.map = IdDict{DataType,Any}()
+    m === nothing && return 0
+    @inbounds for i in 1:2:length(m)
+        m[i] === T && return i
+    end
+    return 0
+end
+
+@inline function _x_set!(e::Extensions, T::Type, val)
+    m = e.map
+    if m === nothing
+        m = e.map = Vector{Any}(undef, 2)
+    else
+        resize!(m, length(m) + 2)
+    end
+    @inbounds m[end-1] = T
+    @inbounds m[end] = val
+    return nothing
+end
+
+function _x_take!(e::Extensions, T::Type)
+    i = _x_find(e, T)
+    i == 0 && return _X_MISSING
+    m = e.map::Vector{Any}
+    v = m[i+1]
+    deleteat!(m, i:i+1)
+    return v
 end
 
 struct _XMissing end
@@ -102,10 +128,12 @@ julia> ext[Int]
 ```
 """
 function Base.insert!(e::Extensions, val::T) where {T}
-    m = _x_map!(e)
-    old = get(m, T, _X_MISSING)
-    m[T] = val
-    return old === _X_MISSING ? nothing : old::T
+    i = _x_find(e, T)
+    i == 0 && return _x_set!(e, T, val)
+    m = e.map::Vector{Any}
+    old = m[i+1]
+    m[i+1] = val
+    return old::T
 end
 
 """
@@ -128,10 +156,8 @@ julia> get(ext, Int) === nothing, get(ext, Int, 0)
 ```
 """
 function Base.get(e::Extensions, ::Type{T}, default) where {T}
-    m = e.map
-    m === nothing && return default
-    v = get(m, T, _X_MISSING)
-    return v === _X_MISSING ? default : v::T
+    i = _x_find(e, T)
+    return i == 0 ? default : (e.map::Vector{Any})[i+1]::T
 end
 Base.get(e::Extensions, ::Type{T}) where {T} = get(e, T, nothing)
 
@@ -141,7 +167,7 @@ function Base.getindex(e::Extensions, ::Type{T}) where {T}
     return v::T
 end
 
-Base.haskey(e::Extensions, ::Type{T}) where {T} = e.map !== nothing && haskey(e.map, T)
+Base.haskey(e::Extensions, ::Type{T}) where {T} = _x_find(e, T) != 0
 
 """
     get!(ext::Extensions, T::Type, default)
@@ -169,27 +195,22 @@ julia> get!(ext, Int, 5), get!(ext, Int, 9)
 ```
 """
 function Base.get!(f::Base.Callable, e::Extensions, ::Type{T}) where {T}
-    m = _x_map!(e)
-    v = get(m, T, _X_MISSING)
-    v === _X_MISSING || return v::T
+    i = _x_find(e, T)
+    i == 0 || return (e.map::Vector{Any})[i+1]::T
     new = convert(T, f())::T
-    m[T] = new
+    _x_set!(e, T, new)
     return new
 end
 Base.get!(e::Extensions, ::Type{T}, default) where {T} = get!(() -> default, e, T)
 Base.get!(e::Extensions, ::Type{T}) where {T} = get!(T, e, T)
 
 function remove!(e::Extensions, ::Type{T}) where {T}
-    m = e.map
-    m === nothing && return nothing
-    v = pop!(m, T, _X_MISSING)
+    v = _x_take!(e, T)
     return v === _X_MISSING ? nothing : v::T
 end
 
 function Base.pop!(e::Extensions, ::Type{T}, default) where {T}
-    m = e.map
-    m === nothing && return default
-    v = pop!(m, T, _X_MISSING)
+    v = _x_take!(e, T)
     return v === _X_MISSING ? default : v::T
 end
 function Base.pop!(e::Extensions, ::Type{T}) where {T}
@@ -199,7 +220,7 @@ function Base.pop!(e::Extensions, ::Type{T}) where {T}
 end
 
 function Base.delete!(e::Extensions, ::Type{T}) where {T}
-    e.map === nothing || delete!(e.map, T)
+    _x_take!(e, T)
     return e
 end
 
@@ -208,12 +229,16 @@ function Base.empty!(e::Extensions)
     return e
 end
 Base.isempty(e::Extensions) = e.map === nothing || isempty(e.map)
-Base.length(e::Extensions) = e.map === nothing ? 0 : length(e.map)
+Base.length(e::Extensions) = e.map === nothing ? 0 : length(e.map) ÷ 2
 
 function Base.merge!(e::Extensions, other::Extensions)
     o = other.map
     (o === nothing || isempty(o)) && return e
-    merge!(_x_map!(e), o)
+    for i in 1:2:length(o)
+        T = o[i]::Type
+        j = _x_find(e, T)
+        j == 0 ? _x_set!(e, T, o[i+1]) : ((e.map::Vector{Any})[j+1] = o[i+1])
+    end
     return e
 end
 
@@ -222,7 +247,7 @@ Base.copy(e::Extensions) = Extensions(e.map === nothing ? nothing : copy(e.map))
 function Base.show(io::IO, e::Extensions)
     print(io, "Extensions(")
     if e.map !== nothing
-        join(io, keys(e.map), ", ")
+        join(io, (e.map[i] for i in 1:2:length(e.map)), ", ")
     end
     print(io, ")")
 end
