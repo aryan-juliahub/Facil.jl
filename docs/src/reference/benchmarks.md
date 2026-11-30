@@ -12,7 +12,7 @@ row is at least 1.0× Node.
 
 ![Dumbbell chart of requests per second for Facil.jl and Node.js on 23 scoreboard rows, log scale. Facil is ahead on 21 rows, from 1.01× to 1.60×, and behind on 256 KB WebSocket echo with 10 connections (0.98×, approved exception) and 100 connections (0.98×).](../assets/bench-throughput-light.svg)
 
-![Facil ÷ Node ratio for all 100 scoreboard rows, sorted, log scale: 77 rows at or above 1.0×, 6 failing rows (4 within 5% of Node, the worst 0.55×), and 17 approved exceptions, the lowest being start-up (0.041×) and first request (0.0073×).](../assets/bench-ratio-light.svg)
+![Facil ÷ Node ratio for all 100 scoreboard rows, sorted, log scale: 79 rows at or above 1.0×, 4 failing rows (2 within 5% of Node, the worst 0.55×), and 17 approved exceptions, the lowest being start-up (0.041×) and first request (0.0073×).](../assets/bench-ratio-light.svg)
 
 The charts are drawn by `python3 bench/scoreboard/chart.py` from
 `bench/scoreboard/chart_data.csv` (light and dark variants in
@@ -47,11 +47,12 @@ names the source. No Facil server crashed in any run.
 The four rows with 100 KB of garbage per request (21a-p99, 21a-p999, 21b,
 21b-p99) were rerun on 30 November with the Facil server started with
 `--heap-target-increment=64M` [9]; see
-[Tuning the collector](@ref perf-gc-increment).
+[Tuning the collector](@ref perf-gc-increment). Rows 23a and 23b were rerun the
+same day after facil.io patch 30 [11].
 
 ## Scoreboard
 
-77 rows pass, 6 fail and 17 are approved exceptions.
+79 rows pass, 4 fail and 17 are approved exceptions.
 
 | Row | Name | Metric | Facil | Node | Node opponent | Ratio | Verdict | Flags | Run |
 |---|---|---|---|---|---|---|---|---|---|
@@ -140,8 +141,8 @@ The four rows with 100 KB of garbage per request (21a-p99, 21a-p999, 21b,
 | 21b-p99 | 100 KB garbage per request, max rate: p99 | p99_ms (↓) | 0.622 (0.611–1.19) | 1.24 (0.922–1.51) | node:http | 2.00× | PASS |  | [9] |
 | 21c | 10 KB garbage per request at 10k req/s: p99.9 | p999_ms (↓) | 0.288 (0.288–0.292) | 0.157 (0.156–0.159) | node:http | 0.545× | FAIL |  | [2] |
 | 22 | p99.9 at a light 10k req/s | p999_ms (↓) | 0.194 (0.181–0.204) | 0.155 (0.152–0.157) | node:http | 0.798× | FAIL |  | [2] |
-| 23a | New connection per request, 100 clients | rps (↑) | 35,971 (35,317–36,443) | 36,109 (33,807–37,675) | node:http | 0.996× | FAIL | facil:errors, node:errors | [8] |
-| 23b | New connection per request, 10 clients | rps (↑) | 35,639 (35,389–35,825) | 36,257 (35,260–36,660) | node:http | 0.983× | FAIL |  | [8] |
+| 23a | New connection per request, 100 clients | rps (↑) | 36,743 (36,205–37,542) | 35,425 (33,907–38,129) | node:http | 1.04× | PASS | facil:errors | [11] |
+| 23b | New connection per request, 10 clients | rps (↑) | 38,697 (37,981–39,089) | 35,884 (35,489–36,814) | node:http | 1.08× | PASS |  | [11] |
 | 24a | Upload 10 MB, default body handling (no spooling) | rps (↑) | 1,004 (1,000–1,007) | 702 (696–707) | node:http | 1.43× | PASS |  | [1] |
 | 24b | Upload 100 MB, default body handling (no spooling) | rps (↑) | 121 (121–122) | 74.8 (74.7–75.1) | node:http | 1.62× | PASS |  | [1] |
 | 25 | Upload 1 MB streamed through a task: requests per server CPU-second | req_per_cpu_s (↑) | 2,540 (2,540–2,546) | 12,209 (12,184–12,250) | node:http | 0.208× | EXCEPTION |  | [1] |
@@ -160,8 +161,6 @@ The four rows with 100 KB of garbage per request (21a-p99, 21a-p999, 21b,
 
 | Row | What | Ratio |
 |---|---|---|
-| 23a | New connection per request, 100 clients | 0.996× |
-| 23b | New connection per request, 10 clients | 0.98× |
 | 7-c100 | WebSocket echo 256 KB, 100 connections, against uWebSockets.js | 0.98× |
 | 7-c1000 | WebSocket echo 256 KB, 1,000 connections, against uWebSockets.js | 0.97× |
 | 22 | p99.9 at a light 10k req/s | 0.80× |
@@ -169,11 +168,17 @@ The four rows with 100 KB of garbage per request (21a-p99, 21a-p999, 21b,
 
 Rows 7-c1000 and 7-c100 are bound by the kernel: in a profile the reactor
 thread spends 45% of its time in `read`, 42% in `writev` and 10% unmasking,
-with no copy in user space, and uWebSockets.js does the same work. 7-c1000,
-23a and 23b are level with Node and flip on noise: 7-c1000 measured 0.983×,
-0.995× and 0.969×, 23a 0.986×, 0.94×, 1.02× and 0.996×, 23b 1.01×, 1.00× and
-0.983× (Facil's own number did not move: 35,629, 35,572 and 35,639 req/s; the
-Node.js client is the limit of both 23 rows).
+with no copy in user space, and uWebSockets.js does the same work. 7-c1000
+is level with Node and flips on noise: it measured 0.983×, 0.995× and 0.969×.
+
+Rows 23a and 23b (a new connection per request) were level with Node until
+facil.io patch 30 (0.986× to 1.02× and 0.983× to 1.01× in five sessions). A
+60-line C server reads the same as Node and Facil there, even one that never
+sleeps, so the Node.js client and the loopback connection set-up are the
+limit, not the server's work per request. What the server still decides is
+how many segments the client has to take: patch 30 sends a closing reply and
+its FIN in one, and Facil went from about 35,600 to 36,700 and 38,700 req/s
+(1.04× and 1.08× in [11]; 1.04× and 1.06× in a second session).
 
 Row A17 (10,000 keep-alive connections) passes in [7] (1.46×) but is unstable
 on this machine: sessions gave 1.67×, 0.66×, 0.94× and 1.46×, and one Facil run
@@ -335,7 +340,7 @@ Results go to `bench/scoreboard/results/<timestamp>/table.md`, with every run in
 
 Result directories are not kept in the repository. `bench/scoreboard/chart_data.csv`
 holds every number above (`python3 bench/scoreboard/chart.py data` rebuilds it from
-the result directories below), and `bench/scoreboard/RESULTS.md` holds runs [1] to [9]
+the result directories below), and `bench/scoreboard/RESULTS.md` holds runs [1] to [9] and [11]
 as printed by the driver and what changed since 26 November.
 
 1. `bench/scoreboard/results/20261129-033504/table.md`: full run, all rows, at `d685ea7` (runs per cell: 3; sides: both; machine: 15 cores; node v22.23.2; facil env: `JULIA_NUM_GC_THREADS=4`)
@@ -345,7 +350,8 @@ as printed by the driver and what changed since 26 November.
 5. `bench/scoreboard/results/20261129-090223/table.md`: A14, A26, A27, A28, A29, A30 after the A28 measurement change, the `Extensions` change and patch 28 (same settings)
 6. `bench/scoreboard/results/20261129-090910/table.md`: 7-c10, 7-c100, 7-c1000, 7b-64, 7b-1k, 7b-16k, 8, 26 (same tree and settings as [5])
 7. `bench/scoreboard/results/20261129-092147/table.md`: A16, A17, A18 (and 23a, 23b, superseded by [8]) (same tree and settings as [5])
-8. `bench/scoreboard/results/20261129-093543/table.md`: 23a, 23b (same tree and settings as [5])
+8. `bench/scoreboard/results/20261129-093543/table.md`: 23a, 23b (same tree and settings as [5]), superseded by [11]
 9. `bench/scoreboard/results/20261130-120101/table.md`: 21a-p99, 21a-p999, 21b, 21b-p99 with `--heap-target-increment=64M` for the Facil server (Facil at `e667e0a`, otherwise the same settings)
 10. Validation run, not in the repository: `v3_speed/results/table.txt` in the planning session's scratch directory (rows `tiny`, `json`, `json12h`, `large`, client `c100w4`; Facil column `facil-c`).
+11. `bench/scoreboard/results/20261130-125127/table.md`: 23a, 23b (and A14, A16, A17, A18, 8 as a check, not used) after facil.io patch 30 (same settings)
 

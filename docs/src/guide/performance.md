@@ -276,7 +276,7 @@ See [Compression](compression.md).
 ## 7. Connections
 
 - **Keep-alive is on by default** and is the cheap path: a new connection per
-  request runs at about 34,000 req/s against 232,517 on kept-alive
+  request runs at about 37,000 req/s against 232,517 on kept-alive
   connections (rows 23a and A1). Make sure a proxy in front of Facil reuses
   its upstream connections ([Deployment](deployment.md)).
 - **`reactors = N`** helps only when the event loop is the bottleneck: inline

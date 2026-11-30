@@ -164,16 +164,17 @@ cell on a machine checked idle before each run, Facil servers with
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/src/assets/bench-ratio-dark.svg">
-  <img alt="Facil ÷ Node ratio for all 100 scoreboard rows, sorted, log scale: 77 rows at or above 1.0×, 6 failing rows (4 within 5% of Node, the worst 0.55×), and 17 approved exceptions, the lowest being start-up (0.041×) and first request (0.0073×)." src="docs/src/assets/bench-ratio-light.svg" width="830">
+  <img alt="Facil ÷ Node ratio for all 100 scoreboard rows, sorted, log scale: 79 rows at or above 1.0×, 4 failing rows (2 within 5% of Node, the worst 0.55×), and 17 approved exceptions, the lowest being start-up (0.041×) and first request (0.0073×)." src="docs/src/assets/bench-ratio-light.svg" width="830">
 </picture>
 
-**77 pass, 6 fail, 17 approved exceptions.** Two failing rows are latency
+**79 pass, 4 fail, 17 approved exceptions.** Two failing rows are latency
 tails (22 0.80×, 21c 0.55×), where Julia's GC pauses show; 21b-p99 passes
 (2.00×) with the server started with `--heap-target-increment=64M`.
 7-c100 (256 KB WebSocket echo, 100 connections, 0.98×) is bound by the
-kernel's socket copies like the server it is compared with. 7-c1000 (0.97×),
-23a (0.996×) and 23b (0.98×) are level with Node and flip on noise, as do four
-rows that pass (A6, A7, A15c, 29). A17 (10,000 keep-alive connections) passes
+kernel's socket copies like the server it is compared with. 7-c1000 (0.97×)
+is level with Node and flips on noise, as do four rows that pass (A6, A7,
+A15c, 29). A new connection per request (23a 1.04×, 23b 1.08×) passes since
+facil.io patch 30 sends a closing reply and its FIN in one segment. A17 (10,000 keep-alive connections) passes
 at 1.46× but is unstable on macOS (1.67×, 0.66×, 0.94× and 1.46× in four
 sessions), from loopback stalls that a minimal C server shows too. Memory per
 idle WebSocket (A28) is 351 bytes against Node's 639: the 1,653 measured
@@ -211,7 +212,8 @@ run on 29 November 2026 at `d685ea7`, a rerun (both sides, 3 runs) of every
 row whose verdict changed or whose spread passed 5%, a third run of the four
 rows those two disagreed on (A10, A17, 11, A22), and a rerun of 19 rows the
 same day after the A28 measurement change and facil.io patch 28 (A14, A16,
-A17, A18, A26 to A30, 7-c*, 7b-*, 8, 23a, 23b, 26). Rows 19 and 19a
+A17, A18, A26 to A30, 7-c*, 7b-*, 8, 23a, 23b, 26); 23a and 23b again on
+30 November after facil.io patch 30. Rows 19 and 19a
 pass since `json_response` (they were 0.19× and 0.53× with a JSON package on
 `Dict`s), and A19d since request headers stopped being looked up one by one
 (0.98× to 2.21×). Row 25 is 0.21× because Julia's idle worker threads spin

@@ -23,7 +23,8 @@ ASSETS = os.path.join(REPO, "docs", "src", "assets")
 # Later runs replace earlier ones row by row: the full run of 29 Nov 2026, the rerun
 # of every row whose verdict changed or whose spread passed 5%, then a third run of
 # the rows those two disagreed on, then the reruns after the A28 measurement change
-# and patch 28, then the 100 KB garbage rows with --heap-target-increment=64M.
+# and patch 28, then the 100 KB garbage rows with --heap-target-increment=64M, and 23a/23b
+# after facil.io patch 30.
 # A (run, rows) pair takes only those rows.
 SOURCES = [
     "20261129-033504",
@@ -34,6 +35,7 @@ SOURCES = [
     ("20261129-092147", {"A16", "A17", "A18"}),
     ("20261129-093543", {"23a", "23b"}),
     ("20261130-120101", {"21a-p99", "21a-p999", "21b", "21b-p99"}),
+    ("20261130-125127", {"23a", "23b"}),
 ]
 
 DATE = "29 Nov 2026"

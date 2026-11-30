@@ -5,14 +5,16 @@ and the docs quote, the full run they come from, the reruns that checked them, a
 Verdicts are read against the approved exceptions in `rows.json` (EXCEPTION = under target on a row with an
 approved exception).
 
-**77 PASS, 6 FAIL, 17 EXCEPTION** (30 November 2026). Rows 21a-p99, 21a-p999, 21b and 21b-p99 (100 KB of garbage
+**79 PASS, 4 FAIL, 17 EXCEPTION** (30 November 2026). Rows 23a and 23b come from [10]: they pass (1.04× and
+1.08×) since facil.io patch 30 sends a closing reply and its FIN in one segment, see
+[Rows 23a and 23b and patch 30](#rows-23a-and-23b-and-patch-30-30-november). Rows 21a-p99, 21a-p999, 21b and 21b-p99 (100 KB of garbage
 per request) come from [9], run with `--heap-target-increment=64M`; 21b-p99 passes (2.00×, and 1.47× against the
 29 November Node number), see [GC tails, 30 November](#gc-tails-30-november). Otherwise every row comes from the full run at `d685ea7` and its
 reruns, except 19 rows rerun later the same day after the A28 measurement change and facil.io patch 28 ([5] to
 [8], see [A28, A17 and patch 28](#a28-a17-and-patch-28-29-november)). A28 passes again (1.82×): its 1,653
 bytes was uncollected garbage, not memory per connection. A17 passes (1.46×) but is still unstable: its Facil
 runs ranged from 75,274 to 292,069 req/s, from macOS loopback stalls that a minimal C server shows too.
-7-c100, 7-c1000, 23a and 23b are level with Node (0.969× to 0.996×) and flip on noise; row 26 is under Node
+7-c100 and 7-c1000 are level with Node (0.969× and 0.978×) and flip on noise; row 26 is under Node
 again on its median (0.82×, EXCEPTION). The previous published numbers (26 November full run at `59c06d9`,
 with rows remeasured piecemeal on later trees up to 29 November) were 79 PASS, 4 FAIL, 17 EXCEPTION. See
 [What changed since 26 November](#what-changed-since-26-november).
@@ -42,6 +44,9 @@ Sources:
    `--heap-target-increment=64M` (the rows' `julia_args` in `rows.json`); Facil at `e667e0a` (no Facil code
    changed since). A first run the same day (`20261130-115243`) gave 0.194 / 0.684 / 205,060 / 0.698 for
    Facil and 0.146 / 0.237 / 124,441 / 1.49 for Node. Node was noisier in both than on 29 November.
+10. `20261130-125127`: 23a and 23b after facil.io patch 30 (`7c2ca27` plus the patch), with A14, A16, A17, A18
+    and 8 as a check, same settings. Only 23a and 23b are taken from it.
+11. `20261130-130215`: the same rows again, same tree and settings (a second session; not used in the totals).
 
 Machine: Apple M5 Pro, 15 cores, macOS, on AC power, nothing else heavy running (machine lock held for all four
 runs, idle checked before each run). Julia 1.13.0, Node v22.23.2. The Facil sysimage for the `*-sysimg` rows was
@@ -137,8 +142,8 @@ driver's per-row watchdog never fired.
 | 21b-p99 | 100 KB garbage per request, max rate: p99 | p99_ms (↓) | 0.622 (0.611–1.19) | 1.24 (0.922–1.51) | node:http | 2.00× | PASS |  | [9] |
 | 21c | 10 KB garbage per request at 10k req/s: p99.9 | p999_ms (↓) | 0.288 (0.288–0.292) | 0.157 (0.156–0.159) | node:http | 0.545× | FAIL |  | [2] |
 | 22 | p99.9 at a light 10k req/s | p999_ms (↓) | 0.194 (0.181–0.204) | 0.155 (0.152–0.157) | node:http | 0.798× | FAIL |  | [2] |
-| 23a | New connection per request, 100 clients | rps (↑) | 35,971 (35,317–36,443) | 36,109 (33,807–37,675) | node:http | 0.996× | FAIL | facil:errors, node:errors | [8] |
-| 23b | New connection per request, 10 clients | rps (↑) | 35,639 (35,389–35,825) | 36,257 (35,260–36,660) | node:http | 0.983× | FAIL |  | [8] |
+| 23a | New connection per request, 100 clients | rps (↑) | 36,743 (36,205–37,542) | 35,425 (33,907–38,129) | node:http | 1.04× | PASS | facil:errors | [10] |
+| 23b | New connection per request, 10 clients | rps (↑) | 38,697 (37,981–39,089) | 35,884 (35,489–36,814) | node:http | 1.08× | PASS |  | [10] |
 | 24a | Upload 10 MB, default body handling (no spooling) | rps (↑) | 1,004 (1,000–1,007) | 702 (696–707) | node:http | 1.43× | PASS |  | [1] |
 | 24b | Upload 100 MB, default body handling (no spooling) | rps (↑) | 121 (121–122) | 74.8 (74.7–75.1) | node:http | 1.62× | PASS |  | [1] |
 | 25 | Upload 1 MB streamed through a task: requests per server CPU-second | req_per_cpu_s (↑) | 2,540 (2,540–2,546) | 12,209 (12,184–12,250) | node:http | 0.208× | EXCEPTION |  | [1] |
@@ -169,8 +174,8 @@ compare ratios, not rates. A shared runner is noisy and has 4 cores: rows 1 (8 w
 | 7-c10 WebSocket echo 256 KB, 10 conns | 0.984× | 1.06× | 0.988× |
 | 7-c100, 100 conns | 0.978× | 1.03× | 1.02× |
 | 7-c1000, 1000 conns | 0.969× | 1.00× | 0.984× |
-| 23a New connection per request, 100 clients | 0.996× | 1.32× (client-bound) | 1.14× (client-bound) |
-| 23b, 10 clients | 0.983× | 1.26× (client-bound) | 1.09× (client-bound) |
+| 23a New connection per request, 100 clients | 1.04× (0.996× before patch 30) | 1.32× (client-bound) | 1.14× (client-bound) |
+| 23b, 10 clients | 1.08× (0.983× before patch 30) | 1.26× (client-bound) | 1.09× (client-bound) |
 | 26 WebSocket broadcast, 10,000 x 100 Hz | 0.816× (runs 0.70×–1.46× across runs) | 0.999× | 0.998× |
 
 - **A17** is stable on Linux (Facil spread under 2% in both runs); its macOS swings are the loopback stalls.
@@ -208,9 +213,9 @@ Every row whose verdict changed or whose ratio moved more than 5%, previously pu
 | A28 | 303 / 634 = 2.09× PASS | 351 / 639 = 1.82× PASS [5] (1,653 / 634 = 0.38× FAIL in [2]) | Measurement | `02f0366` (garbage per upgrade), then the row's method | Not memory per connection. The row divides resident-memory growth over 10,000 connections by 10,000; Facil's growth was mostly the garbage of the 10,000 upgrades (about 1.7 KB each, never collected in the window), landing in fresh pages or in freed ones depending on the heap's state at the baseline. Retained per connection: about 380 B of C memory and 124 B of Julia objects. Both servers now run a full collection before each sample ([A28, A17 and patch 28](#a28-a17-and-patch-28-29-november)) |
 | A17 | 170,352 / 115,816 = 1.47× PASS | 173,886 / 118,918 = 1.46× PASS [7] | none | none | Unstable, outside Facil: 1.67× [1], 0.66× [2], 0.94× [3], 1.46× [7] (Facil 75,274–292,069 in [7]). The errors are responses stuck for seconds, not resets; a 60-line C kqueue server shows the same stalls on this machine and Node does not, because it is slower than the loopback path ([A28, A17 and patch 28](#a28-a17-and-patch-28-29-november)). A10 and 11 share its runs in [1] to [3] |
 | 7-c1000 | 19,222 / 19,161 = 1.00× PASS | 19,282 / 19,909 = 0.969× FAIL [6] | none | none | Level with Node, flips on noise: 0.983× [1], 0.995× [2], 0.969× [6]; 1.00× and 0.93× before. Bound by the kernel's socket copies on both sides |
-| 23a | 35,717 / 35,309 = 1.01× PASS | 35,971 / 36,109 = 0.996× FAIL [8] | none | none | Level with Node, flips on noise: 0.986× [1], 0.94× [2], 1.02× [7], 0.996× [8]; 1.01× and 0.97× before. The Node.js client is the limit; errors on both sides |
+| 23a | 35,717 / 35,309 = 1.01× PASS | 36,743 / 35,425 = 1.04× PASS [10] | Facil +3% | facil.io patch 30 | Level with Node before patch 30: 0.986× [1], 0.94× [2], 1.02× [7], 0.996× [8]; 1.01× and 0.97× before. 1.04× in [10] and [11]. The Node.js client is the limit; errors on both sides |
 | 26 | 192,679 / 228,400 = 0.84× EXCEPTION | 207,619 / 254,589 = 0.82× EXCEPTION [6] | none | none | Noise. Passed on the median of [2] only (1.05×: per-run 0.87×, 0.72×, 1.46×), 0.70× in [1], 0.82× in [6]. The exception stays |
-| 23b | 35,629 / 35,403 = 1.01× PASS [1] | 35,639 / 36,257 = 0.983× FAIL [8] | Node +2% | none | Level with Node: 1.00× (2 req/s apart) in [7], 0.983× in [8]. Facil read 35,629 [1], 35,572 [7] and 35,639 [8]; an interleaved run against `05ace0c` is in [A28, A17 and patch 28](#a28-a17-and-patch-28-29-november) |
+| 23b | 35,629 / 35,403 = 1.01× PASS [1] | 38,697 / 35,884 = 1.08× PASS [10] | Facil +9% | facil.io patch 30 | 1.08× in [10], 1.06× in [11]. Before patch 30, level with Node: 1.00× (2 req/s apart) in [7], 0.983× in [8]. Facil read 35,629 [1], 35,572 [7] and 35,639 [8]; an interleaved run against `05ace0c` is in [A28, A17 and patch 28](#a28-a17-and-patch-28-29-november) |
 | A14 | 1.30× | 1.68× | Node −23% | none | Facil at the 1M deliveries/s ceiling; uWebSockets.js ranged 257k–656k |
 | A10 | 1.61× | 1.45× | Facil +11% CPU per request | not known | Same runs as A17 |
 | A12b | 1.45× | 1.54× | Facil +11% | not known | Better |
@@ -234,6 +239,47 @@ Throughput on the simplest rows was about 8% lower on both sides than on 26 Nove
 248,626, Node 164,839 against 179,610); the ratios are unchanged.
 
 No exception row passed in all 3 of its runs; row 26 is the only one whose median passed.
+
+## Rows 23a and 23b and patch 30, 30 November
+
+23a and 23b open a new connection for every request (`Connection: close`, the Node.js `conn_client` with two
+worker threads, 100 and 10 connections in flight). Both servers were level there for five sessions, and the
+row flipped on noise. The question was whether Facil's accept, attach, close or per-connection work cost
+anything. Measured on this machine, with the same client, outside the scoreboard (3 to 5 rounds, interleaved,
+idle at 97–98%; medians for 10 / 100 connections):
+
+| Server | c10 | c100 |
+|---|---|---|
+| node:http | 34,896 | 35,540 |
+| Facil, `7a78fd4` | 35,504 | 34,603 |
+| 60-line C kqueue server: accept, read, write the same reply, close | 35,265 | 34,963 |
+| The same C server, polling without ever sleeping | 36,271 | 33,434 |
+
+A server that does nothing but accept, read, write and close, and never sleeps, reads the same as Node and
+Facil. The server's work per connection is not what limits these rows; the client's work per connection and
+the loopback connection set-up are. The client workers are about 65% busy and wait for the rest. Patches 25 and
+28 do not show either: patch 28 acts only on a failed write, patch 25 on a peer's end of stream, and in these
+rows the server closes first.
+
+What the server does decide is how many segments the client has to take in. Facil wrote the reply, then
+closed, so the reply and the FIN left as two segments. Facil.io patch 30 corks the socket (`TCP_NOPUSH`,
+`TCP_CORK` on Linux) before a reply that ends the connection, so the close sends the reply and the FIN together.
+Interleaved Facil-only rounds, `7a78fd4` against the patch, 5 rounds: c10 35,240 (35,037–36,811) against
+37,649 (36,949–38,151), c100 34,957 (34,425–35,834) against 37,532 (35,644–38,864); p50 0.25 to 0.23 ms. A
+corked connection that still has unread input when it closes (a request answered before its body arrived)
+is shut down for writing first, since closing it may reset the connection and drop the held-back reply.
+
+| Row | Facil | Node | Ratio | Verdict | Run |
+|---|---|---|---|---|---|
+| 23a New connection per request, 100 clients | 36,743 (36,205–37,542) | 35,425 (33,907–38,129) | 1.04× | PASS | [10] |
+| 23b New connection per request, 10 clients | 38,697 (37,981–39,089) | 35,884 (35,489–36,814) | 1.08× | PASS | [10] |
+| 23a | 38,107 (34,834–39,750) | 36,514 (35,381–38,150) | 1.04× | PASS | [11] |
+| 23b | 38,640 (38,490–39,183) | 36,298 (36,079–36,634) | 1.06× | PASS | [11] |
+
+The neighbouring rows, checked in the same runs (not used in the totals): A14 1.91× and 1.83×, A16 1.62× and
+1.55×, A18 2.15× and 2.12×, 8 1.08× twice. A17 read 1.77× in [10] and 0.79× in [11] (Facil 95,682,
+95,530–115,476): the instability described under [A17](#a17-stalls-on-macos-loopback). Keep-alive replies are
+never corked, so patch 30 is not on A17's path.
 
 ## A28, A17 and patch 28, 29 November
 

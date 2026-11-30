@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="830" height="470" viewBox="0 0 830 470" role="img" aria-labelledby="t d" font-family="system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif">
-<title id="t">Facil.jl / Node.js ratio for every scoreboard row</title><desc id="d">Column chart of the Facil/Node ratio for all 100 scoreboard rows, sorted, log scale, with a reference line at 1.0. 77 pass, 6 fail, 17 are approved exceptions.</desc>
+<title id="t">Facil.jl / Node.js ratio for every scoreboard row</title><desc id="d">Column chart of the Facil/Node ratio for all 100 scoreboard rows, sorted, log scale, with a reference line at 1.0. 79 pass, 4 fail, 17 are approved exceptions.</desc>
 <rect width="830" height="470" rx="8" fill="#ffffff"/>
 <text x="16" y="30" font-size="17" font-weight="600" fill="#191919">Every scoreboard row: Facil ÷ Node (100 rows, sorted)</text>
 <text x="16" y="51" font-size="12.5" fill="#666666">Above 1.0× Facil is faster (or uses less), below it Node is. Log scale. Apple M5 Pro, macOS, 29 Nov 2026.</text>
-<rect x="16" y="67" width="11" height="11" rx="2" fill="#257de0"/><text x="33" y="77" font-size="12.5" fill="#191919">Pass 77</text>
-<rect x="105.4" y="67" width="11" height="11" rx="2" fill="#dc3c3d"/><text x="122.4" y="77" font-size="12.5" fill="#191919">Fail 6</text>
+<rect x="16" y="67" width="11" height="11" rx="2" fill="#257de0"/><text x="33" y="77" font-size="12.5" fill="#191919">Pass 79</text>
+<rect x="105.4" y="67" width="11" height="11" rx="2" fill="#dc3c3d"/><text x="122.4" y="77" font-size="12.5" fill="#191919">Fail 4</text>
 <rect x="187.60000000000002" y="67" width="11" height="11" rx="2" fill="#a8a8a8"/><text x="204.60000000000002" y="77" font-size="12.5" fill="#191919">Approved exception 17</text>
 <line x1="64" y1="381.3" x2="814" y2="381.3" stroke="#e7e7e7" stroke-width="1"/>
 <text x="56" y="385.3" font-size="11.5" text-anchor="end" fill="#666666">0.01×</text>
@@ -73,29 +73,29 @@
 <g><title>A21 Fixed 50k req/s: p99: 1.12× (PASS)</title><rect x="470.00" y="185.69" width="5.50" height="4.55" rx="1.5" fill="#257de0"/></g>
 <g><title>30b zstd level 3, 100 KB JSON, on the event loop: 1.10× (PASS)</title><rect x="477.50" y="186.25" width="5.50" height="4.00" rx="1.5" fill="#257de0"/></g>
 <g><title>A8 CPU-bound handler, 4 cores: 1.08× (PASS)</title><rect x="485.00" y="186.25" width="5.50" height="4.00" rx="1.5" fill="#257de0"/></g>
-<g><title>8 WebSocket permessage-deflate, 4 KB JSON echo, 100 connections: 1.08× (PASS)</title><rect x="492.50" y="186.25" width="5.50" height="4.00" rx="1.5" fill="#257de0"/></g>
-<g><title>A13a TLS handshakes, ECDSA full, 10 clients: 1.07× (PASS)</title><rect x="500.00" y="186.25" width="5.50" height="4.00" rx="1.5" fill="#257de0"/></g>
-<g><title>A19f 2 KB query string, parsed: 1.05× (PASS)</title><rect x="507.50" y="186.25" width="5.50" height="4.00" rx="1.5" fill="#257de0"/></g>
-<g><title>A5 1 MB response: 1.04× (PASS)</title><rect x="515.00" y="186.25" width="5.50" height="4.00" rx="1.5" fill="#257de0"/></g>
-<g><title>2 Tiny reply (JSON), 4 cores: 1.04× (PASS)</title><rect x="522.50" y="186.25" width="5.50" height="4.00" rx="1.5" fill="#257de0"/></g>
-<g><title>A13c TLS handshakes, RSA resumed, 10 clients: 1.03× (PASS)</title><rect x="530.00" y="186.25" width="5.50" height="4.00" rx="1.5" fill="#257de0"/></g>
-<g><title>1 CPU-bound handler, 8 cores: 1.03× (PASS)</title><rect x="537.50" y="186.25" width="5.50" height="4.00" rx="1.5" fill="#257de0"/></g>
-<g><title>7b-1k WebSocket echo 1 KB, 10 connections: 1.02× (PASS)</title><rect x="545.00" y="186.25" width="5.50" height="4.00" rx="1.5" fill="#257de0"/></g>
-<g><title>30a Brotli level 4, 100 KB JSON, on the event loop: 1.02× (PASS)</title><rect x="552.50" y="186.25" width="5.50" height="4.00" rx="1.5" fill="#257de0"/></g>
-<g><title>A13b TLS handshakes, RSA full, 10 clients: 1.02× (PASS)</title><rect x="560.00" y="186.25" width="5.50" height="4.00" rx="1.5" fill="#257de0"/></g>
-<g><title>A29 WebSocket echo 64 B, 100 connections: 1.02× (PASS)</title><rect x="567.50" y="186.25" width="5.50" height="4.00" rx="1.5" fill="#257de0"/></g>
-<g><title>7b-64 WebSocket echo 64 B, 10 connections: 1.02× (PASS)</title><rect x="575.00" y="186.25" width="5.50" height="4.00" rx="1.5" fill="#257de0"/></g>
-<g><title>7b-16k WebSocket echo 16 KB, 10 connections: 1.02× (PASS)</title><rect x="582.50" y="186.25" width="5.50" height="4.00" rx="1.5" fill="#257de0"/></g>
-<g><title>A7 CPU-bound handler, 2 cores: 1.02× (PASS)</title><rect x="590.00" y="186.25" width="5.50" height="4.00" rx="1.5" fill="#257de0"/></g>
-<g><title>3 Tiny reply (JSON), 8 cores: 1.01× (PASS)</title><rect x="597.50" y="186.25" width="5.50" height="4.00" rx="1.5" fill="#257de0"/></g>
-<g><title>29 Whole response 1 MB (gather-write): 1.01× (PASS)</title><rect x="605.00" y="186.25" width="5.50" height="4.00" rx="1.5" fill="#257de0"/></g>
-<g><title>A15c Streaming 10 x 1 MB chunks, no delay: 1.01× (PASS)</title><rect x="612.50" y="186.25" width="5.50" height="4.00" rx="1.5" fill="#257de0"/></g>
-<g><title>A6 CPU-bound handler (FNV 3x16 KB), 1 core: 1.00× (PASS)</title><rect x="620.00" y="186.25" width="5.50" height="4.00" rx="1.5" fill="#257de0"/></g>
-<g><title>A15b Streaming 100 x 16 KB chunks, no delay: 1.00× (PASS)</title><rect x="627.50" y="186.25" width="5.50" height="4.00" rx="1.5" fill="#257de0"/></g>
-<g><title>14 200 slow-header connections (slowloris), held after 150 s: 1.00× (PASS)</title><rect x="635.00" y="186.25" width="5.50" height="4.00" rx="1.5" fill="#257de0"/></g>
-<g><title>23a New connection per request, 100 clients: 0.996× (FAIL)</title><rect x="642.50" y="190.25" width="5.50" height="4.00" rx="1.5" fill="#dc3c3d"/></g>
-<g><title>7-c10 WebSocket echo 256 KB, 10 connections: 0.98× (EXCEPTION)</title><rect x="650.00" y="190.25" width="5.50" height="4.00" rx="1.5" fill="#a8a8a8"/></g>
-<g><title>23b New connection per request, 10 clients: 0.98× (FAIL)</title><rect x="657.50" y="190.25" width="5.50" height="4.00" rx="1.5" fill="#dc3c3d"/></g>
+<g><title>23b New connection per request, 10 clients: 1.08× (PASS)</title><rect x="492.50" y="186.25" width="5.50" height="4.00" rx="1.5" fill="#257de0"/></g>
+<g><title>8 WebSocket permessage-deflate, 4 KB JSON echo, 100 connections: 1.08× (PASS)</title><rect x="500.00" y="186.25" width="5.50" height="4.00" rx="1.5" fill="#257de0"/></g>
+<g><title>A13a TLS handshakes, ECDSA full, 10 clients: 1.07× (PASS)</title><rect x="507.50" y="186.25" width="5.50" height="4.00" rx="1.5" fill="#257de0"/></g>
+<g><title>A19f 2 KB query string, parsed: 1.05× (PASS)</title><rect x="515.00" y="186.25" width="5.50" height="4.00" rx="1.5" fill="#257de0"/></g>
+<g><title>A5 1 MB response: 1.04× (PASS)</title><rect x="522.50" y="186.25" width="5.50" height="4.00" rx="1.5" fill="#257de0"/></g>
+<g><title>23a New connection per request, 100 clients: 1.04× (PASS)</title><rect x="530.00" y="186.25" width="5.50" height="4.00" rx="1.5" fill="#257de0"/></g>
+<g><title>2 Tiny reply (JSON), 4 cores: 1.04× (PASS)</title><rect x="537.50" y="186.25" width="5.50" height="4.00" rx="1.5" fill="#257de0"/></g>
+<g><title>A13c TLS handshakes, RSA resumed, 10 clients: 1.03× (PASS)</title><rect x="545.00" y="186.25" width="5.50" height="4.00" rx="1.5" fill="#257de0"/></g>
+<g><title>1 CPU-bound handler, 8 cores: 1.03× (PASS)</title><rect x="552.50" y="186.25" width="5.50" height="4.00" rx="1.5" fill="#257de0"/></g>
+<g><title>7b-1k WebSocket echo 1 KB, 10 connections: 1.02× (PASS)</title><rect x="560.00" y="186.25" width="5.50" height="4.00" rx="1.5" fill="#257de0"/></g>
+<g><title>30a Brotli level 4, 100 KB JSON, on the event loop: 1.02× (PASS)</title><rect x="567.50" y="186.25" width="5.50" height="4.00" rx="1.5" fill="#257de0"/></g>
+<g><title>A13b TLS handshakes, RSA full, 10 clients: 1.02× (PASS)</title><rect x="575.00" y="186.25" width="5.50" height="4.00" rx="1.5" fill="#257de0"/></g>
+<g><title>A29 WebSocket echo 64 B, 100 connections: 1.02× (PASS)</title><rect x="582.50" y="186.25" width="5.50" height="4.00" rx="1.5" fill="#257de0"/></g>
+<g><title>7b-64 WebSocket echo 64 B, 10 connections: 1.02× (PASS)</title><rect x="590.00" y="186.25" width="5.50" height="4.00" rx="1.5" fill="#257de0"/></g>
+<g><title>7b-16k WebSocket echo 16 KB, 10 connections: 1.02× (PASS)</title><rect x="597.50" y="186.25" width="5.50" height="4.00" rx="1.5" fill="#257de0"/></g>
+<g><title>A7 CPU-bound handler, 2 cores: 1.02× (PASS)</title><rect x="605.00" y="186.25" width="5.50" height="4.00" rx="1.5" fill="#257de0"/></g>
+<g><title>3 Tiny reply (JSON), 8 cores: 1.01× (PASS)</title><rect x="612.50" y="186.25" width="5.50" height="4.00" rx="1.5" fill="#257de0"/></g>
+<g><title>29 Whole response 1 MB (gather-write): 1.01× (PASS)</title><rect x="620.00" y="186.25" width="5.50" height="4.00" rx="1.5" fill="#257de0"/></g>
+<g><title>A15c Streaming 10 x 1 MB chunks, no delay: 1.01× (PASS)</title><rect x="627.50" y="186.25" width="5.50" height="4.00" rx="1.5" fill="#257de0"/></g>
+<g><title>A6 CPU-bound handler (FNV 3x16 KB), 1 core: 1.00× (PASS)</title><rect x="635.00" y="186.25" width="5.50" height="4.00" rx="1.5" fill="#257de0"/></g>
+<g><title>A15b Streaming 100 x 16 KB chunks, no delay: 1.00× (PASS)</title><rect x="642.50" y="186.25" width="5.50" height="4.00" rx="1.5" fill="#257de0"/></g>
+<g><title>14 200 slow-header connections (slowloris), held after 150 s: 1.00× (PASS)</title><rect x="650.00" y="186.25" width="5.50" height="4.00" rx="1.5" fill="#257de0"/></g>
+<g><title>7-c10 WebSocket echo 256 KB, 10 connections: 0.98× (EXCEPTION)</title><rect x="657.50" y="190.25" width="5.50" height="4.00" rx="1.5" fill="#a8a8a8"/></g>
 <g><title>21a-p99 100 KB garbage per request at 10k req/s: p99: 0.98× (EXCEPTION)</title><rect x="665.00" y="190.25" width="5.50" height="4.00" rx="1.5" fill="#a8a8a8"/></g>
 <g><title>7-c100 WebSocket echo 256 KB, 100 connections: 0.98× (FAIL)</title><rect x="672.50" y="190.25" width="5.50" height="4.00" rx="1.5" fill="#dc3c3d"/></g>
 <g><title>7-c1000 WebSocket echo 256 KB, 1000 connections: 0.97× (FAIL)</title><rect x="680.00" y="190.25" width="5.50" height="4.00" rx="1.5" fill="#dc3c3d"/></g>
@@ -121,9 +121,9 @@
 <text x="73.8" y="110.4" font-size="12" text-anchor="start" fill="#666666">A25a float-sum handler 5.65×</text>
 <text x="804.2" y="410.3" font-size="12" text-anchor="end" fill="#666666">13 first request (compile) 0.0073×</text>
 <text x="796.8" y="338.4" font-size="12" text-anchor="end" fill="#666666">12 start-up 0.041×</text>
-<text x="635.5" y="180.2" font-size="12" text-anchor="end" fill="#666666">77 rows at or above 1.0×</text>
-<line x1="690.2" y1="198.2" x2="690.2" y2="234.2" stroke="#666666" stroke-width="1"/>
-<text x="686.2" y="248.2" font-size="12" text-anchor="end" fill="#666666">6 fails: 4 within 5% of Node, the worst 0.55×</text>
+<text x="650.5" y="180.2" font-size="12" text-anchor="end" fill="#666666">79 rows at or above 1.0×</text>
+<line x1="705.2" y1="198.2" x2="705.2" y2="234.2" stroke="#666666" stroke-width="1"/>
+<text x="701.2" y="248.2" font-size="12" text-anchor="end" fill="#666666">4 fails: 2 within 5% of Node, the worst 0.55×</text>
 <text x="16" y="440" font-size="11.5" fill="#666666">Lower-is-better rows (latency, memory, start-up, CPU) are drawn as Node ÷ Facil, so above the line always favours Facil.</text>
 <text x="16" y="457" font-size="11.5" fill="#666666">Approved exceptions: Julia start-up, memory and first-request compile, JSON building, GC tails, task hand-offs, macOS WebSocket limits.</text>
 </svg>
