@@ -12,6 +12,7 @@
  *       `max=` ends the run early: this machine has ~16k client ports, and a
  *       port met again while its last connection lingers stalls for seconds.
  */
+#define _GNU_SOURCE
 #include <arpa/inet.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -24,7 +25,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/event.h>
+#include "kq_compat.h"
 #include <sys/socket.h>
 #include <sys/time.h>
 #include <unistd.h>

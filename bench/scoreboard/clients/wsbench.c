@@ -6,6 +6,7 @@
 //   WSB_DEFLATE_FRAME=<file>: echo mode offers permessage-deflate and sends the file's bytes as
 //     one compressed message; replies are counted, not compared (wire bytes are reported).
 //   wsbench idle <port> <path> <conns> <threads> <readyfile>
+#define _GNU_SOURCE
 #include <arpa/inet.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -19,7 +20,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/event.h>
+#include "kq_compat.h"
 #include <sys/resource.h>
 #include <sys/socket.h>
 #include <time.h>

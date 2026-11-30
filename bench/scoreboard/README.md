@@ -28,7 +28,12 @@ committed; `RESULTS.md` keeps the latest full run.
 - `clients/` — `lat.c` (kqueue HTTP client: ramped connects, start barrier, open/closed loop,
   any response size), `wsbench.c`, `tlsload.c`, `conn_client.js` (connection-per-request,
   churn, slowloris, slow readers).
+  On Linux the C clients build against `kq_compat.h`, the kqueue subset they use mapped onto epoll.
 - `facil/server.jl` — the Facil side; `facil/README.md` lists what each row needs from it.
+
+On Linux, the `Scoreboard (Linux)` GitHub Actions workflow (`.github/workflows/Scoreboard.yml`, run by
+hand) runs the rows it is given on `ubuntu-latest` and uploads `results/` as an artifact. A shared runner
+is noisy and has 4 cores, so read its ratios as indications, not as the scoreboard.
 
 Rules the driver enforces: servers it starts get their own process group and are the only
 processes it kills; a run is refused unless the port's listener is that server (or its cluster

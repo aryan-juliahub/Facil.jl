@@ -14,6 +14,7 @@ OPPONENT = {'http': 'node:http', 'uws': 'uWebSockets.js', 'ws': 'ws', 'https': '
 STARTED = {}  # pid -> Popen, every process group this driver created
 FACIL_ENV_DEFAULTS = {'JULIA_NUM_GC_THREADS': '4'}
 FACIL_ENV_VARS = dict(FACIL_ENV_DEFAULTS)
+LINUX = sys.platform.startswith('linux')
 
 
 class CellError(Exception):
@@ -70,7 +71,16 @@ def ps_sum(pids, field):
 
 
 def cpu_s(pid):
-    return ps_sum(tree(pid), 'time')
+    if not LINUX:
+        return ps_sum(tree(pid), 'time')
+    tot = 0
+    for p in tree(pid):
+        try:
+            f = open(f'/proc/{p}/stat').read().rsplit(')', 1)[1].split()
+            tot += int(f[11]) + int(f[12])
+        except (OSError, IndexError, ValueError):
+            pass
+    return tot / os.sysconf('SC_CLK_TCK')
 
 
 def rss_mb(pid):
@@ -128,6 +138,13 @@ def run_client(cmd, timeout, env=None):
 
 
 def idle_pct():
+    if LINUX:
+        def snap():
+            v = [int(x) for x in open('/proc/stat').readline().split()[1:]]
+            return v[3] + v[4], sum(v)
+        (i0, t0), _ = snap(), time.sleep(1)
+        i1, t1 = snap()
+        return 100.0 * (i1 - i0) / max(t1 - t0, 1)
     out = sh('top', '-l', '2', '-n', '0', '-s', '1').stdout
     m = re.findall(r'([\d.]+)% idle', out)
     return float(m[-1]) if m else 0.0

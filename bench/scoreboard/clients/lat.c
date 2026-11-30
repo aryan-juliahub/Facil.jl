@@ -7,8 +7,10 @@
 // -r 0 (default) is closed loop; -r N is open loop at N req/s, latency counted from the
 // scheduled send time. svc_* = from the actual send, late_* = how late the client sent.
 // Responses must carry Content-Length (any size). Prints one JSON line.
+#define _GNU_SOURCE
 #include <arpa/inet.h>
 #include <errno.h>
+#include <signal.h>
 #include <fcntl.h>
 #include <netinet/tcp.h>
 #include <stdint.h>
@@ -16,7 +18,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
-#include <sys/event.h>
+#include "kq_compat.h"
 #include <sys/resource.h>
 #include <sys/socket.h>
 #include <time.h>
@@ -55,7 +57,9 @@ static int open_conn(conn *c) {
   if (c->fd < 0) die("socket");
   int one = 1;
   setsockopt(c->fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof(one));
+#ifdef SO_NOSIGPIPE
   setsockopt(c->fd, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof(one));
+#endif
   if (connect(c->fd, (void *)&a, sizeof(a))) {
     close(c->fd);
     c->fd = -1;
@@ -304,6 +308,7 @@ int main(int argc, char **argv) {
     fclose(f);
   }
 
+  signal(SIGPIPE, SIG_IGN);
   uint64_t t_proc = ns();
   kq = kqueue();
   conns = calloc(nconn, sizeof(conn));
