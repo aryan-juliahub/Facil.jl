@@ -15,6 +15,14 @@ First version. Nothing has been released or registered yet.
 > so `every(f, 100)` must become `every(f, 0.1)`. Nothing warns about an old
 > call: `every(f, 100)` now means every 100 seconds.
 
+### Security
+
+- `public_folder` checks request paths more strictly: a path that does not
+  start with `/`, or that has `.` or `..` as its last part, is no longer
+  looked up in the folder and goes to the handler instead. Before, some such
+  request targets could be answered with a file from outside the folder.
+  Servers with `symlinks = :inside` were not affected. facil.io patch 33.
+
 ### Server
 
 - `serve` (blocking) and `serve!` (returns a `Server`), with `close`, `wait`,

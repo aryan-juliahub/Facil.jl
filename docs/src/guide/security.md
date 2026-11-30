@@ -98,9 +98,10 @@ Points to know:
 
 With `public_folder`, Facil serves files below that directory.
 
-- A request path that contains `..` is never served from the folder. It is
-  passed to your handler instead, with the path as sent, so your handler must
-  not map paths to files naively either.
+- A request path that contains `.` or `..` as a part, or does not start with
+  `/`, is never served from the folder. It is passed to your handler instead,
+  with the path as sent, so your handler must not map paths to files naively
+  either.
 - A path with an encoded NUL (`%00`) gets a `400`.
 - **Symbolic links are followed** by default, including links that point
   outside the folder. `symlinks = :inside` refuses files that resolve outside

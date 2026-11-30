@@ -271,4 +271,59 @@ end
     @test_throws ArgumentError serve!(handler, CACHE_PORTS[4]; public_folder = dir, static_cache_control = 3600)
 end
 
+
+@testset "static: no escape from the folder" begin
+    base = mktempdir()
+    pub = joinpath(base, "pub")
+    mkpath(joinpath(pub, "sub"))
+    write(joinpath(base, "secret.txt"), "OUTSIDE-SECRET")
+    write(joinpath(base, "index.html"), "OUTSIDE-SECRET")
+    mkpath(joinpath(base, "pub-old"))
+    write(joinpath(base, "pub-old", "secret.txt"), "OUTSIDE-SECRET")
+    mkpath(joinpath(base, "pub.."))
+    write(joinpath(base, "pub..", "secret.txt"), "OUTSIDE-SECRET")
+    served = ["/a..b.txt" => "two dots inside", "/dots.." => "trailing dots",
+              "/x.y.z.txt" => "many dots", "/sub/..." => "three dots",
+              "/%2e%2e.txt" => "dots then ext", "/sub/f.txt" => "in sub"]
+    for (p, b) in served
+        write(joinpath(pub, replace(p[2:end], "%2e" => ".")), b)
+    end
+    symlink(joinpath(base, "secret.txt"), joinpath(pub, "link.txt"))
+    symlink(base, joinpath(pub, "dirlink"))
+    abs_secret = joinpath(base, "secret.txt")
+    escapes = ["../secret.txt", "-old/secret.txt", "../pub-old/secret.txt", "secret.txt",
+               "/../secret.txt", "/..", "/../", "/sub/..", "/sub/../../secret.txt",
+               "/%2e%2e/secret.txt", "/%2E%2E/secret.txt", "/.%2e/secret.txt", "/..%2fsecret.txt",
+               "%2e%2e/secret.txt", "%2e%2e%2fsecret.txt", "%2f..%2fsecret.txt",
+               "/sub/%2e%2e/%2e%2e/secret.txt", "/./../secret.txt", "/%252e%252e/secret.txt",
+               "/..%5csecret.txt", "/..\\secret.txt", "\\..\\secret.txt",
+               "/%00/../secret.txt", "/sub/f.txt%00/../../../secret.txt",
+               "/" * abs_secret, "/" * replace(abs_secret, "/" => "%2f"), abs_secret,
+               "http://127.0.0.1/../secret.txt", "http://127.0.0.1/%2e%2e/secret.txt"]
+    handler(req) = Response(200, "handler")
+    leaked(r) = occursin("OUTSIDE-SECRET", String(copy(r.body))) || r.status in (206, 301, 304) ||
+                (r.status == 200 && String(copy(r.body)) != "handler")
+    for (i, kw) in enumerate(((;), (; dotfiles = :serve), (; symlinks = :inside)))
+        srv = serve!(handler, CACHE_PORTS[4 + i]; public_folder = pub, kw...)
+        try
+            p = port(srv)
+            for t in escapes
+                r = get1(p, t)
+                leaked(r) && @info "served from outside the folder" t kw r.status
+                @test !leaked(r)
+            end
+            for (t, b) in served
+                dotted = startswith(basename(replace(t, "%2e" => ".")), '.')
+                @test String(get1(p, t).body) == (dotted && !haskey(kw, :dotfiles) ? "handler" : b)
+            end
+            if haskey(kw, :symlinks)
+                @test !leaked(get1(p, "/link.txt"))
+                @test !leaked(get1(p, "/dirlink/secret.txt"))
+            end
+        finally
+            close(srv); wait(srv)
+        end
+    end
+end
+
 end

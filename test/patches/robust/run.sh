@@ -49,6 +49,21 @@ up && {
   [ "$n" = 0 ] && [ "$ok" -gt 0 ]; result "range r_1m.bin ($ok cases)" $? "$(grep '^FAIL' "$W/logs/range2.txt" | head -3 | tr '\n' ';')"
   node "$W/tests/truncate.mjs" $P > "$W/logs/truncate.txt" 2>&1
   okfile "static" "$W/logs/truncate.txt"; down; }
+# Path traversal: secrets beside and above the folder, dotted names inside it
+printf 'OUTSIDE-SECRET' > "$W/secret.txt"
+mkdir -p "$W/public-old" "$W/public/sub"; printf 'OUTSIDE-SECRET' > "$W/public-old/secret.txt"
+printf 'OUTSIDE-SECRET' > "$W/index.html"
+printf 'two dots inside' > "$W/public/a..b.txt"; printf 'trailing dots' > "$W/public/dots.."
+printf 'many dots' > "$W/public/x.y.z.txt"; printf 'in sub' > "$W/public/sub/f.txt"
+printf 'three dots' > "$W/public/sub/..."; printf 'dots then ext' > "$W/public/...txt"
+printf 'sub index' > "$W/public/sub/index.html"
+for pub in "$W/public" "$W/public/"; do
+  srv_start "$W/logs/srv.log" $P "http://127.0.0.1:$P/json" env PUBLIC="$pub" "$JULIA" -t 2 "$R/server.jl" "$LIB" $P && {
+    node "$W/tests/traversal.mjs" $P "folder ${pub#$W/}: " > "$W/logs/traversal.txt" 2>&1
+    okfile "static" "$W/logs/traversal.txt"; down; }
+done
+rm -rf "$W/public-old" "$W/public/sub" "$W/secret.txt" "$W/index.html"
+rm -f "$W/public/a..b.txt" "$W/public/dots.." "$W/public/x.y.z.txt" "$W/public/...txt"
 mkdir -p "$W/public_err"; cp "$R/public_err/"* "$W/public_err/"
 srv_start "$W/logs/srv.log" $P "http://127.0.0.1:$P/json" env PUBLIC="$W/public_err" "$JULIA" -t 2 "$R/server.jl" "$LIB" $P && {
   code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 -X POST -d x "http://127.0.0.1:$P/a.txt")

@@ -29,3 +29,4 @@
 29-websocket-unmask-aligned.patch
 30-final-reply-with-fin.patch
 32-stream-body-direct.patch
+33-public-path-segments.patch

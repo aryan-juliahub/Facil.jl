@@ -67,7 +67,7 @@ directory Julia was started in; a directory that does not exist throws an
 
 | Request path | Result |
 |---|---|
-| contains `..` as a path part, or `//` (also when percent-encoded) | never served from the folder; reaches your handler, with the path as sent |
+| does not start with `/`, or contains `.` or `..` as a path part, or `//` (also when percent-encoded) | never served from the folder; reaches your handler, with the path as sent |
 | contains an encoded NUL (`%00`) | `400 Bad Request`; the handler is not called |
 | has a part that starts with a dot (`/.env`, `/.git/config`) | not served by default (`dotfiles = :deny`): it reaches your handler as if the file did not exist. `/.well-known/...` (RFC 8615: ACME challenges, `security.txt`) is served. `dotfiles = :serve` serves every dotfile |
 | names a symbolic link, or goes through one | followed by default; with `symlinks = :inside` a file that resolves to a place outside the folder reaches your handler instead |
