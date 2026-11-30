@@ -1,25 +1,25 @@
 ```@meta
-CurrentModule = HttpTypes
+CurrentModule = HTTPTypes
 ```
 
-# HttpTypes
+# HTTPTypes
 
-This is the reference for HttpTypes, the package that defines the values a Facil
+This is the reference for HTTPTypes, the package that defines the values a Facil
 handler receives and returns: [`Request`](@ref), [`Response`](@ref), methods,
 status codes, headers and URIs. Use these pages to look up what a type accepts,
 what a function returns and what it throws.
 
-HttpTypes is a pure-Julia port of the Rust [`http`](https://github.com/hyperium/http)
+HTTPTypes is a pure-Julia port of the Rust [`http`](https://github.com/hyperium/http)
 crate, version 1.5.0, with the crate's validation rules and its tests. It only
 describes HTTP messages; it does no I/O. It has no dependencies and runs on
 Linux, macOS and Windows.
 
-Facil re-exports every name HttpTypes exports, so `using Facil` is enough. To
+Facil re-exports every name HTTPTypes exports, so `using Facil` is enough. To
 use the types without a server, load the package on its own (it lives in
-`lib/HttpTypes` of the Facil repository):
+`lib/HTTPTypes` of the Facil repository):
 
 ```julia
-using HttpTypes
+using HTTPTypes
 ```
 
 ## The pages
@@ -38,7 +38,7 @@ using HttpTypes
 ## A first look
 
 ```@repl index
-using HttpTypes
+using HTTPTypes
 req = Request(; method = "POST", uri = "/users?page=2",
               headers = ["Content-Type" => "application/json"], body = "{\"name\":\"ada\"}")
 method(req) == Methods.POST
@@ -108,7 +108,7 @@ as_str
 
 ## Coming from the Rust `http` crate
 
-| Rust `http` crate | HttpTypes |
+| Rust `http` crate | HTTPTypes |
 |:--|:--|
 | `http::Method`, `Method::GET` | [`HttpMethod`](@ref), `Methods.GET` |
 | `StatusCode::NOT_FOUND`, `.as_u16()` | `StatusCodes.NOT_FOUND`, `UInt16(s)` |
@@ -132,7 +132,7 @@ as_str
 | `map(f)` on a request or response | `map(f, r)` |
 | `Extensions::insert`, `get::<T>()` | `insert!(ext, v)`, `get(ext, T)` |
 | `Result<T, E>` | a constructor that throws, plus `tryparse` that returns `nothing` |
-| `http::Error`, `err.get_ref()` | [`HttpTypes.Error`](@ref), [`HttpTypes.get_ref`](@ref)`(err)` |
+| `http::Error`, `err.get_ref()` | [`HTTPTypes.Error`](@ref), [`HTTPTypes.get_ref`](@ref)`(err)` |
 | `Bytes` | `String` |
 
 `Method` is spelled `HttpMethod` because `Method` is taken by `Base.Method`.
@@ -140,7 +140,7 @@ as_str
 ## All names
 
 ```@docs
-HttpTypes
+HTTPTypes
 ```
 
 **Messages:** [`Request`](@ref), [`RequestParts`](@ref), [`Response`](@ref),
@@ -184,7 +184,7 @@ HttpTypes
 
 **Text:** [`as_str`](@ref)
 
-**Public but not exported:** [`HttpTypes.Error`](@ref),
-[`HttpTypes.get_ref`](@ref), [`HttpTypes.unchecked`](@ref),
-[`HttpTypes.uri_from_target`](@ref), [`HttpTypes.standard_header`](@ref),
-[`HttpTypes.standard_index`](@ref), [`HttpTypes.STANDARD_HEADER_TABLE`](@ref)
+**Public but not exported:** [`HTTPTypes.Error`](@ref),
+[`HTTPTypes.get_ref`](@ref), [`HTTPTypes.unchecked`](@ref),
+[`HTTPTypes.uri_from_target`](@ref), [`HTTPTypes.standard_header`](@ref),
+[`HTTPTypes.standard_index`](@ref), [`HTTPTypes.STANDARD_HEADER_TABLE`](@ref)

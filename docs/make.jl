@@ -1,7 +1,7 @@
 using Documenter
 using Markdown
 using Facil
-using HttpTypes
+using HTTPTypes
 
 const DRAFT = "--draft" in ARGS
 
@@ -37,7 +37,7 @@ if !("--skip-examples" in ARGS) && !DRAFT
     DocExamples.run_all()
 end
 
-DocMeta.setdocmeta!(HttpTypes, :DocTestSetup, :(using HttpTypes); recursive = true)
+DocMeta.setdocmeta!(HTTPTypes, :DocTestSetup, :(using HTTPTypes); recursive = true)
 DocMeta.setdocmeta!(Facil, :DocTestSetup, :(using Facil; import Downloads); recursive = true)
 
 # In a draft build pages that are not written yet are left out of the navigation.
@@ -50,7 +50,7 @@ end
 makedocs(;
     sitename = "Facil.jl",
     authors = "Facil.jl contributors",
-    modules = [Facil, HttpTypes],
+    modules = [Facil, HTTPTypes],
     checkdocs = :exports,
     warnonly = DRAFT,
     doctest = !("--skip-doctests" in ARGS),

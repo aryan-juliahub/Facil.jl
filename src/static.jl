@@ -185,7 +185,7 @@ compress_response(req, res::Response{FileBody}, ::CompressOptions) = res
         st = Cint(UInt16(res.status))
         r = GC.@preserve p @ccall LIBFJL.fjl_sendfile(h::Ptr{Cvoid}, st::Cint, pointer(p)::Ptr{UInt8}, sizeof(p)::Csize_t)::Cint
         r == 0 && return nothing
-        set_header(h, HttpTypes.standard_index(header.ALLOW), "allow", "GET, HEAD, OPTIONS")
+        set_header(h, HTTPTypes.standard_index(header.ALLOW), "allow", "GET, HEAD, OPTIONS")
         fail(h, 405)
     else
         fail(h, 404)

@@ -1,4 +1,4 @@
-const UNSUPPORTED_OS = "Facil.jl requires Linux or macOS (facil.io has no Windows support); on Windows use WSL2. HttpTypes.jl works on Windows."
+const UNSUPPORTED_OS = "Facil.jl requires Linux or macOS (facil.io has no Windows support); on Windows use WSL2. HTTPTypes.jl works on Windows."
 Sys.iswindows() && error(UNSUPPORTED_OS)
 
 const LIBNAME = "libfacil_julia." * Libdl.dlext

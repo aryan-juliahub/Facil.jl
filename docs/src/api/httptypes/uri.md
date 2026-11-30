@@ -1,5 +1,5 @@
 ```@meta
-CurrentModule = HttpTypes
+CurrentModule = HTTPTypes
 ```
 
 # URIs
@@ -15,7 +15,7 @@ a request, or to parse and build URLs.
 an optional query:
 
 ```@repl uri
-using HttpTypes
+using HTTPTypes
 req = Request(Methods.GET, "/users/42?full=1&sort=name");
 u = uri(req)
 path(u)
@@ -96,7 +96,7 @@ authority
 host
 port
 port_u16
-HttpTypes.uri_from_target
+HTTPTypes.uri_from_target
 ```
 
 ## Reference: components

@@ -16,7 +16,7 @@ hello
 
 Under the hood, the sockets, the event loop and the HTTP parser are
 [facil.io](https://github.com/boazsegev/facil.io), a C library. The request
-and response types are [HttpTypes](api/httptypes/index.md), a pure-Julia port
+and response types are [HTTPTypes](api/httptypes/index.md), a pure-Julia port
 of the Rust [`http`](https://github.com/hyperium/http) crate, which Facil
 re-exports. Your handlers are plain Julia and run on Julia's threads.
 

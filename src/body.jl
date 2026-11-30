@@ -232,10 +232,10 @@ struct RequestHead
     headers::HeaderMap{HeaderValue}
     content_length::Int
 end
-HttpTypes.method(h::RequestHead) = h.method
-HttpTypes.uri(h::RequestHead) = h.uri
-HttpTypes.version(h::RequestHead) = h.version
-HttpTypes.headers(h::RequestHead) = h.headers
+HTTPTypes.method(h::RequestHead) = h.method
+HTTPTypes.uri(h::RequestHead) = h.uri
+HTTPTypes.version(h::RequestHead) = h.version
+HTTPTypes.headers(h::RequestHead) = h.headers
 
 """
     Facil.ischunked(head::RequestHead) -> Bool
@@ -621,7 +621,7 @@ pending_bodies() = sum(i -> (lock(PENDING_LOCKS[i]); n = length(PENDING[i]); unl
 function read_head(h::Ptr{Cvoid}, content_length::Integer)
     r = unsafe_load(@ccall LIBFJL.fjl_req_read(h::Ptr{Cvoid})::Ptr{CRequest})
     m = HttpMethod(r.method.ptr, r.method.len)
-    u = HttpTypes.uri_from_target(r.path.ptr, r.path.len, r.query.ptr, r.query.len)
+    u = HTTPTypes.uri_from_target(r.path.ptr, r.path.len, r.query.ptr, r.query.len)
     v = 1 <= r.version <= 5 ? @inbounds(VERSIONS[r.version]) : Versions.HTTP_11
     RequestHead(m, u, v, read_headers(r), Int(content_length))
 end

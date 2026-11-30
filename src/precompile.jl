@@ -1,6 +1,6 @@
 using PrecompileTools: @setup_workload, @compile_workload
 
-# Common handler idioms, so a user's first request mostly reuses compiled HttpTypes code.
+# Common handler idioms, so a user's first request mostly reuses compiled HTTPTypes code.
 function sample_handler(req)
     p = path(uri(req))
     q = query(uri(req))

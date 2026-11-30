@@ -6,8 +6,8 @@
         ex
     end
     @test e !== nothing
-    err = HttpTypes.Error(e)
-    ie = HttpTypes.get_ref(err)
+    err = HTTPTypes.Error(e)
+    ie = HTTPTypes.get_ref(err)
     @test !(ie isa InvalidHeaderValue)
     @test ie isa InvalidStatusCode
     @test err isa HttpError
@@ -19,8 +19,8 @@ end
                          (InvalidHeaderName(), "invalid HTTP header name"),
                          (InvalidHeaderValue(), "failed to parse header value"),
                          (MaxSizeReached(), "max size reached"))
-        err = HttpTypes.Error(inner)
-        @test HttpTypes.get_ref(err) === inner
+        err = HTTPTypes.Error(inner)
+        @test HTTPTypes.get_ref(err) === inner
         @test sprint(showerror, err) == msg
     end
     u = try
@@ -28,12 +28,12 @@ end
     catch ex
         ex
     end
-    @test HttpTypes.get_ref(HttpTypes.Error(u)) isa InvalidUri
-    @test sprint(showerror, HttpTypes.Error(u)) == sprint(showerror, u)
-    err = HttpTypes.Error(InvalidMethod())
-    @test HttpTypes.Error(err) === err
-    @test convert(HttpTypes.Error, InvalidStatusCode()) isa HttpTypes.Error
-    @test sprint(show, err) == "HttpTypes.Error(InvalidMethod())"
-    @test !isdefined(Main, :Error) || Main.Error !== HttpTypes.Error
-    @test_throws HttpTypes.Error throw(HttpTypes.Error(InvalidUriParts(InvalidUri(:SchemeMissing))))
+    @test HTTPTypes.get_ref(HTTPTypes.Error(u)) isa InvalidUri
+    @test sprint(showerror, HTTPTypes.Error(u)) == sprint(showerror, u)
+    err = HTTPTypes.Error(InvalidMethod())
+    @test HTTPTypes.Error(err) === err
+    @test convert(HTTPTypes.Error, InvalidStatusCode()) isa HTTPTypes.Error
+    @test sprint(show, err) == "HTTPTypes.Error(InvalidMethod())"
+    @test !isdefined(Main, :Error) || Main.Error !== HTTPTypes.Error
+    @test_throws HTTPTypes.Error throw(HTTPTypes.Error(InvalidUriParts(InvalidUri(:SchemeMissing))))
 end

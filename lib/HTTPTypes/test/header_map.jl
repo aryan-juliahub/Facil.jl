@@ -1,4 +1,4 @@
-using HttpTypes.header: HOST, ACCEPT, LOCATION, VIA, SET_COOKIE, VARY, CONTENT_TYPE
+using HTTPTypes.header: HOST, ACCEPT, LOCATION, VIA, SET_COOKIE, VARY, CONTENT_TYPE
 
 const STD = [getfield(header, k) for k in (
     :ACCEPT, :ACCEPT_CHARSET, :ACCEPT_ENCODING, :ACCEPT_LANGUAGE, :ACCEPT_RANGES,
@@ -455,7 +455,7 @@ fuzz_ratio(r::FuzzRng, d::Int) = fuzz_range(r, 0, d) == 0
 
 const FUZZ_CHARS = b"ABCDEFGHIJKLMNOPQRSTUVabcdefghilpqrstuvwxyz----"
 fuzz_string(r, lo, hi) = String([FUZZ_CHARS[fuzz_range(r, 1, length(FUZZ_CHARS) + 1)] for _ in lo:hi-1])
-fuzz_name(r) = fuzz_ratio(r, 2) ? HttpTypes.standard_header(fuzz_range(r, 1, 82)) : HeaderName(fuzz_string(r, 1, 25))
+fuzz_name(r) = fuzz_ratio(r, 2) ? HTTPTypes.standard_header(fuzz_range(r, 1, 82)) : HeaderName(fuzz_string(r, 1, 25))
 fuzz_value(r) = HeaderValue(codeunits(fuzz_string(r, 0, 70)))
 
 # Reference model: names in insertion order, a removal moves the last name into

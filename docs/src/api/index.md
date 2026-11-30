@@ -1,6 +1,6 @@
 # [API reference](@id api-reference)
 
-This section documents every name Facil and HttpTypes export, and the public
+This section documents every name Facil and HTTPTypes export, and the public
 names you call as `Facil.name`. Use it to look up an exact contract: the
 signature, each argument with its type and default, what is returned, what is
 thrown, and a small example that the documentation build runs.
@@ -21,9 +21,9 @@ The same text is in the REPL: type `?serve!`.
 | [Timers](timers.md) | [`Facil.sleep`](@ref), [`every`](@ref), [`Facil.Timer`](@ref) |
 | [Testing](testing.md) | [`Facil.test_request`](@ref), [`Facil.test_response`](@ref) |
 | [Tuning and diagnostics](tuning.md) | [`Facil.gc_headroom!`](@ref) and the counters |
-| [HttpTypes](httptypes/index.md) | [`Request`](@ref), [`Response`](@ref), [`HeaderMap`](@ref), [`Uri`](@ref), status codes, methods |
+| [HTTPTypes](httptypes/index.md) | [`Request`](@ref), [`Response`](@ref), [`HeaderMap`](@ref), [`Uri`](@ref), status codes, methods |
 
-The request and response types come from HttpTypes. Facil re-exports all of
+The request and response types come from HTTPTypes. Facil re-exports all of
 its names, so `using Facil` brings `Request`, `Response`, `StatusCodes`,
 `Methods`, `header` and the rest into scope.
 
@@ -33,8 +33,8 @@ its names, so `using Facil` brings `Request`, `Response`, `StatusCodes`,
   exported. A name written `Facil.sleep` is public but not exported, usually
   because Base has a function of the same name. On Julia 1.11 and later these
   names are declared with `public`, so `Base.ispublic(Facil, :sleep)` is
-  `true` and `names(Facil)` lists them; HttpTypes does the same for names such
-  as `HttpTypes.Error`. Anything else inside the `Facil` module is internal
+  `true` and `names(Facil)` lists them; HTTPTypes does the same for names such
+  as `HTTPTypes.Error`. Anything else inside the `Facil` module is internal
   and may change without notice.
 - **Keyword defaults** are shown in the signature. `1 MiB` means `1024 * 1024`
   bytes.

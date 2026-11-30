@@ -4,13 +4,13 @@
 An HTTP/1.1 server for Julia built on [facil.io](https://github.com/boazsegev/facil.io).
 
 [`serve`](@ref) and [`serve!`](@ref) run a handler: a function that takes an
-HttpTypes [`Request`](@ref) and returns a [`Response`](@ref). The same handler
+HTTPTypes [`Request`](@ref) and returns a [`Response`](@ref). The same handler
 can answer with a streamed response ([`stream`](@ref)), an event stream
 ([`sse`](@ref)), a file ([`sendfile`](@ref)) or a WebSocket
 ([`websocket`](@ref)). Facil also has pub/sub ([`publish`](@ref)), timers
 ([`every`](@ref)) and HTTPS ([`TLSConfig`](@ref)).
 
-Facil re-exports every name of HttpTypes, so `using Facil` is all a server needs.
+Facil re-exports every name of HTTPTypes, so `using Facil` is all a server needs.
 
 # Examples
 ```jldoctest
@@ -34,16 +34,16 @@ using Libdl
 using OpenSSL_jll
 using Preferences: @load_preference
 import Scratch
-using HttpTypes
+using HTTPTypes
 import Sockets: send
 import Dates
 
 # `names` also lists names that are public without being exported (Julia 1.11).
-for name in names(HttpTypes)
-    name === :HttpTypes && continue
-    (isdefined(Base, :isexported) && !Base.isexported(HttpTypes, name)) || @eval export $name
+for name in names(HTTPTypes)
+    name === :HTTPTypes && continue
+    (isdefined(Base, :isexported) && !Base.isexported(HTTPTypes, name)) || @eval export $name
 end
-export HttpTypes, serve, serve!, Server, every
+export HTTPTypes, serve, serve!, Server, every
 export Buffer, Stream, Spool, Reject, RequestHead, BodyStream, body_stream, body_chunks
 export TLSConfig, TLSError, reload!
 export websocket, WebSocket, send, subscribe, unsubscribe, publish

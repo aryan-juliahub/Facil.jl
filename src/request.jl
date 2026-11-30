@@ -23,7 +23,7 @@ end
 const VERSIONS = (Versions.HTTP_09, Versions.HTTP_10, Versions.HTTP_11, Versions.HTTP_2, Versions.HTTP_3)
 
 function init_http_tables()
-    names = [s for (_, s) in HttpTypes.STANDARD_HEADER_TABLE]
+    names = [s for (_, s) in HTTPTypes.STANDARD_HEADER_TABLE]
     lens = UInt8[sizeof(s) for s in names]
     ptrs = [pointer(s) for s in names]
     GC.@preserve names begin
@@ -48,10 +48,10 @@ function read_headers(r::CRequest)
         c = unsafe_load(r.headers, i)
         fresh = c.name.ptr != last
         if fresh
-            name = c.code != 0 ? @inbounds(HttpTypes.standard_header(c.code)) : HeaderName(c.name.ptr, c.name.len)
+            name = c.code != 0 ? @inbounds(HTTPTypes.standard_header(c.code)) : HeaderName(c.name.ptr, c.name.len)
             last = c.name.ptr
         end
-        HttpTypes._h_push_trusted!(hm, name, HttpTypes.unchecked(HeaderValue, c.value.ptr, c.value.len), fresh)
+        HTTPTypes._h_push_trusted!(hm, name, HTTPTypes.unchecked(HeaderValue, c.value.ptr, c.value.len), fresh)
     end
     hm
 end
@@ -59,8 +59,8 @@ end
 """
     read_request(h) -> Request{String}
 
-Copies the request facil.io parsed on `h` into HttpTypes values, with the body
-facil.io buffered. Throws an HttpTypes error when the method, target or a
+Copies the request facil.io parsed on `h` into HTTPTypes values, with the body
+facil.io buffered. Throws an HTTPTypes error when the method, target or a
 header name is invalid. Internal: the server calls `read_request(srv, h)`,
 which applies `before_body` and falls back to this method for requests
 without a body.
@@ -68,7 +68,7 @@ without a body.
 @noinline function read_request(h::Ptr{Cvoid})
     r = unsafe_load(@ccall LIBFJL.fjl_req_read(h::Ptr{Cvoid})::Ptr{CRequest})
     m = HttpMethod(r.method.ptr, r.method.len)
-    u = HttpTypes.uri_from_target(r.path.ptr, r.path.len, r.query.ptr, r.query.len)
+    u = HTTPTypes.uri_from_target(r.path.ptr, r.path.len, r.query.ptr, r.query.len)
     v = 1 <= r.version <= 5 ? @inbounds(VERSIONS[r.version]) : Versions.HTTP_11
     hm = read_headers(r)
     body = r.body.len > 0 ? unsafe_string(r.body.ptr, r.body.len) : ""

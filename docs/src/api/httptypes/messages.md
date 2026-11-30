@@ -1,5 +1,5 @@
 ```@meta
-CurrentModule = HttpTypes
+CurrentModule = HTTPTypes
 ```
 
 # Requests and responses
@@ -15,7 +15,7 @@ the other.
 A request has six parts, each with an accessor of the same name as its field:
 
 ```@repl msg
-using HttpTypes
+using HTTPTypes
 req = Request(; method = "POST", uri = "/users?page=2",
               headers = ["Content-Type" => "application/json"], body = "{\"name\":\"ada\"}");
 method(req)

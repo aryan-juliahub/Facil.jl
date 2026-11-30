@@ -448,7 +448,7 @@ spawn_body(h::Ptr{Cvoid}, f) = server_inline(h) ? (Threads.@spawn f(); nothing) 
     has_ct || set_header(h, CT_ID, "content-type", OCTET_STREAM)
     enc = b.compress === :auto ? :none : b.compress
     if enc !== :none && !haskey(hs, header.CONTENT_ENCODING)
-        set_header(h, HttpTypes.standard_index(header.CONTENT_ENCODING), "content-encoding", getfield(ENCODING_NAMES, enc))
+        set_header(h, HTTPTypes.standard_index(header.CONTENT_ENCODING), "content-encoding", getfield(ENCODING_NAMES, enc))
     end
     info = Ref{Cint}(0)
     uuid = Int(@ccall LIBFJL.fjl_stream_begin(h::Ptr{Cvoid}, Cint(UInt16(res.status))::Cint, info::Ptr{Cint})::Int)

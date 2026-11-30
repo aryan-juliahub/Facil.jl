@@ -1,9 +1,9 @@
-# Every HttpTypes name that Facil re-exports is the HttpTypes binding itself,
+# Every HTTPTypes name that Facil re-exports is the HTTPTypes binding itself,
 # and the API pages, the exports and the `public` names agree.
 
 module NamesTests
 
-using Test, Facil, HttpTypes
+using Test, Facil, HTTPTypes
 
 const HAS_PUBLIC = isdefined(Base, :ispublic)
 exported(m::Module) = filter(n -> n !== nameof(m) && (!HAS_PUBLIC || Base.isexported(m, n)), names(m))
@@ -28,12 +28,12 @@ function documented()
     out
 end
 
-@testset "re-exported HttpTypes names" begin
-    shared = intersect(exported(Facil), exported(HttpTypes))
+@testset "re-exported HTTPTypes names" begin
+    shared = intersect(exported(Facil), exported(HTTPTypes))
     @test :drain! in shared
-    @test isempty([n for n in shared if getfield(Facil, n) !== getfield(HttpTypes, n)])
-    @test issubset(exported(HttpTypes), exported(Facil))
-    @test isempty(intersect(public_only(HttpTypes), exported(Facil)))
+    @test isempty([n for n in shared if getfield(Facil, n) !== getfield(HTTPTypes, n)])
+    @test issubset(exported(HTTPTypes), exported(Facil))
+    @test isempty(intersect(public_only(HTTPTypes), exported(Facil)))
     m = HeaderMap{HeaderValue}()
     insert!(m, header.ACCEPT, HeaderValue("text/plain"))
     @test length(collect(drain!(m))) == 1
@@ -45,20 +45,20 @@ end
     @test length(docs) > 150
     bare = Set(n for (m, n) in docs if m === nothing)
     facil = Set(n for (m, n) in docs if m === :Facil)
-    http = Set(n for (m, n) in docs if m === :HttpTypes)
+    http = Set(n for (m, n) in docs if m === :HTTPTypes)
 
-    @test isempty(setdiff(bare, exported(Facil), [:Facil, :HttpTypes]))
-    @test isempty(setdiff(exported(Facil), bare, [:HttpTypes]))
+    @test isempty(setdiff(bare, exported(Facil), [:Facil, :HTTPTypes]))
+    @test isempty(setdiff(exported(Facil), bare, [:HTTPTypes]))
     @test all(n -> isdefined(Facil, n), facil)
-    @test all(n -> isdefined(HttpTypes, n), http)
+    @test all(n -> isdefined(HTTPTypes, n), http)
     @test isempty(intersect(facil, exported(Facil)))
     if HAS_PUBLIC
         @test Set(public_only(Facil)) == facil
-        @test Set(public_only(HttpTypes)) == setdiff(http, exported(HttpTypes))
+        @test Set(public_only(HTTPTypes)) == setdiff(http, exported(HTTPTypes))
         @test Base.ispublic(Facil, :sleep) && !Base.isexported(Facil, :sleep)
-        @test Base.ispublic(HttpTypes, :Error) && !Base.isexported(HttpTypes, :Error)
+        @test Base.ispublic(HTTPTypes, :Error) && !Base.isexported(HTTPTypes, :Error)
     else
-        @test :sleep ∉ names(Facil) && :Error ∉ names(HttpTypes)
+        @test :sleep ∉ names(Facil) && :Error ∉ names(HTTPTypes)
     end
 end
 

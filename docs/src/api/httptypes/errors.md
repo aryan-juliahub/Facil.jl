@@ -1,10 +1,10 @@
 ```@meta
-CurrentModule = HttpTypes
+CurrentModule = HTTPTypes
 ```
 
 # Errors
 
-This page lists every error HttpTypes throws and what causes each. Use it to
+This page lists every error HTTPTypes throws and what causes each. Use it to
 decide what to catch around code that builds HTTP values from untrusted text.
 
 ## Handling errors
@@ -13,7 +13,7 @@ All of them are subtypes of [`HttpError`](@ref), so one `catch` covers every
 validation failure:
 
 ```@repl errors
-using HttpTypes
+using HTTPTypes
 function parse_target(text)
     try
         Uri(text)
@@ -59,6 +59,6 @@ ToStrError
 MaxSizeReached
 InvalidUri
 InvalidUriParts
-HttpTypes.Error
-HttpTypes.get_ref
+HTTPTypes.Error
+HTTPTypes.get_ref
 ```

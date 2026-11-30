@@ -89,7 +89,7 @@ A `Server` is not constructed directly. It supports:
 | [`close(server; grace = 0)`](@ref Base.close(::Server)) | stop listening and close its connections |
 | [`wait(server)`](@ref Base.wait(::Server)) | block until it has stopped |
 | [`isopen(server)`](@ref Base.isopen(::Server)) | `true` until `close` is called |
-| [`port(server)`](@ref HttpTypes.port(::Server)) | the port it listens on |
+| [`port(server)`](@ref HTTPTypes.port(::Server)) | the port it listens on |
 | [`Facil.connections(server)`](@ref) | open connections |
 | [`reload!(server; cert, key)`](@ref reload!) | replace an HTTPS server's certificate |
 
@@ -180,7 +180,7 @@ true
 julia> close(server)
 ```
 """
-HttpTypes.port(s::Server) = s.port
+HTTPTypes.port(s::Server) = s.port
 """
     wait(server::Server)
 
@@ -363,7 +363,7 @@ returns the response. It is the first argument, so `do` syntax works.
   on every IPv4 interface, `"::1"` and `"::"` are the IPv6 forms, and a host
   name such as `"localhost"` is resolved.
 - `port::Integer = 8080`: `0` to `65535`. `0` picks a free port; read it back
-  with [`port(server)`](@ref HttpTypes.port(::Server)).
+  with [`port(server)`](@ref HTTPTypes.port(::Server)).
 
 # Keywords
 Handlers and threads (see the [handlers guide](@ref handlers-guide)):
@@ -449,7 +449,7 @@ client may connect at once.
   with the body `Internal Server Error`. The error and its stack trace are
   written to stderr, at most once per error type and call site every 10
   seconds.
-- A request whose target or header names HttpTypes rejects gets a `400`
+- A request whose target or header names HTTPTypes rejects gets a `400`
   without reaching the handler. So does a request without a `Host` header,
   and one whose request line has a space inside the target.
 - The status line carries the status you return, with

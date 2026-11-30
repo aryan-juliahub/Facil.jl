@@ -8,7 +8,7 @@
 # It is not named build.jl: Pkg.build cannot run for a package whose
 # [sources] has a path entry (Julia 1.11 to 1.13).
 
-Sys.iswindows() && error("Facil.jl requires Linux or macOS (facil.io has no Windows support); on Windows use WSL2. HttpTypes.jl works on Windows.")
+Sys.iswindows() && error("Facil.jl requires Linux or macOS (facil.io has no Windows support); on Windows use WSL2. HTTPTypes.jl works on Windows.")
 
 using Libdl, SHA, OpenSSL_jll, Scratch, TOML
 

@@ -232,8 +232,8 @@ status(app(Request(Methods.GET, "/health"))), status(app(Request(Methods.GET, "/
 
 ## Router packages
 
-Facil handlers take an HttpTypes [`Request`](@ref), not an `HTTP.Request`, and
-no registered router package is built on HttpTypes yet. The web frameworks and
+Facil handlers take an HTTPTypes [`Request`](@ref), not an `HTTP.Request`, and
+no registered router package is built on HTTPTypes yet. The web frameworks and
 routers in Julia's General registry that we looked at (Oxygen, Genie, Mux,
 Bukdu, Bonsai, Merly, Dance, Pages and Toolips, in November 2026) all depend on
 HTTP.jl and route `HTTP.Request` values through HTTP.jl's server, as does

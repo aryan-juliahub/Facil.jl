@@ -71,7 +71,7 @@ Points to know:
   `400`. This closes the usual request-smuggling gaps between a proxy and the
   server.
 - A request without a `Host` header gets a `400`, also on HTTP/1.0.
-- The method, target and header names are validated again by HttpTypes when
+- The method, target and header names are validated again by HTTPTypes when
   the request is built; what fails gets a `400` and never reaches your handler.
 - **Paths and queries are not percent-decoded and not normalised.**
   `path(uri(req))` is what the client sent: `/a/../b`, `/a%2Fb` and `//a`
@@ -127,7 +127,7 @@ With `public_folder`, Facil serves files below that directory.
 `show` and `repr` of a request print every header, including `authorization`
 and `cookie`. Do not log whole requests.
 
-HttpTypes can mark a header value as sensitive, which hides it from `show`:
+HTTPTypes can mark a header value as sensitive, which hides it from `show`:
 
 ```@example
 using Facil

@@ -45,7 +45,7 @@
         "Timers" => "api/timers.md",
         "Testing" => "api/testing.md",
         "Tuning and diagnostics" => "api/tuning.md",
-        "HttpTypes" => [
+        "HTTPTypes" => [
             "Overview" => "api/httptypes/index.md",
             "Methods" => "api/httptypes/methods.md",
             "Status codes" => "api/httptypes/status.md",

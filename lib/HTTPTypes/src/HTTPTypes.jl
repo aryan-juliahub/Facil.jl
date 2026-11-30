@@ -1,5 +1,5 @@
 """
-    HttpTypes
+    HTTPTypes
 
 Common HTTP types: methods, status codes, protocol versions, header names and
 values, a header multimap, URIs, extensions, requests and responses. A pure-Julia
@@ -34,7 +34,7 @@ julia> string(status(Response(StatusCodes.NOT_FOUND)))
 "404 Not Found"
 ```
 """
-module HttpTypes
+module HTTPTypes
 
 include("bytes.jl")
 include("error.jl")

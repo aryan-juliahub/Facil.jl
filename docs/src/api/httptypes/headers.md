@@ -1,5 +1,5 @@
 ```@meta
-CurrentModule = HttpTypes
+CurrentModule = HTTPTypes
 ```
 
 # Headers
@@ -15,7 +15,7 @@ as `Set-Cookie`, and look up the constant for a standard header name.
 strings match in any case:
 
 ```@repl headers
-using HttpTypes
+using HTTPTypes
 req = Request(; uri = "/", headers = ["Content-Type" => "application/json",
                                       "Accept" => "text/html", "Accept" => "application/json"]);
 h = headers(req);
@@ -98,8 +98,8 @@ Every constant in `header`. The constant for a name is its uppercase form with
 `-` replaced by `_`.
 
 ```@eval
-using HttpTypes, Markdown
-t = HttpTypes.STANDARD_HEADER_TABLE
+using HTTPTypes, Markdown
+t = HTTPTypes.STANDARD_HEADER_TABLE
 rows = ["| `header.$k` | `$s` |" for (k, s) in t]
 Markdown.parse("| Constant | Name |\n|:--|:--|\n" * join(rows, "\n"))
 ```
@@ -112,9 +112,9 @@ header
 @hn_str
 from_static
 from_lowercase
-HttpTypes.STANDARD_HEADER_TABLE
-HttpTypes.standard_header
-HttpTypes.standard_index
+HTTPTypes.STANDARD_HEADER_TABLE
+HTTPTypes.standard_header
+HTTPTypes.standard_index
 ```
 
 ## Reference: header values
@@ -125,7 +125,7 @@ HeaderValue
 to_str
 is_sensitive
 set_sensitive
-HttpTypes.unchecked
+HTTPTypes.unchecked
 ```
 
 `as_str` is documented on the [overview page](index.md#Text-forms).

@@ -84,21 +84,21 @@ struct HeaderName
 end
 
 """
-    HttpTypes.STANDARD_HEADER_TABLE
+    HTTPTypes.STANDARD_HEADER_TABLE
 
 The 81 standard header names as a tuple of `(constant::Symbol, name::String)`,
 in the order of their ids: entry `i` is the constant `header.<constant>` and
 its lowercase name. Not exported.
 
-[`HttpTypes.standard_header`](@ref) and [`HttpTypes.standard_index`](@ref)
+[`HTTPTypes.standard_header`](@ref) and [`HTTPTypes.standard_index`](@ref)
 convert between a name and its id.
 
 # Examples
 ```jldoctest
-julia> HttpTypes.STANDARD_HEADER_TABLE[1]
+julia> HTTPTypes.STANDARD_HEADER_TABLE[1]
 (:ACCEPT, "accept")
 
-julia> length(HttpTypes.STANDARD_HEADER_TABLE)
+julia> length(HTTPTypes.STANDARD_HEADER_TABLE)
 81
 ```
 """
@@ -189,11 +189,11 @@ const STANDARD_HEADER_TABLE = (
 """
     header
 
-The standard header names as [`HeaderName`](@ref HttpTypes.HeaderName) constants, named as in the
+The standard header names as [`HeaderName`](@ref HTTPTypes.HeaderName) constants, named as in the
 `http` crate: `header.ACCEPT`, `header.AUTHORIZATION`, `header.CACHE_CONTROL`,
 `header.CONTENT_LENGTH`, `header.CONTENT_TYPE`, `header.COOKIE`, `header.HOST`,
 `header.LOCATION`, `header.SET_COOKIE`, `header.USER_AGENT` and so on, 81 in
-all ([`HttpTypes.STANDARD_HEADER_TABLE`](@ref) lists them).
+all ([`HTTPTypes.STANDARD_HEADER_TABLE`](@ref) lists them).
 
 The constant for a name is its uppercase form with `-` replaced by `_`. The
 constants are not exported one by one; write `header.CONTENT_TYPE`. Names
@@ -217,35 +217,35 @@ const _H_STANDARD = [_h_name_unchecked(UInt16(i), s) for (i, (_, s)) in enumerat
 const _H_MAX_STANDARD_LEN = maximum(t -> sizeof(t[2]), STANDARD_HEADER_TABLE)
 
 """
-    HttpTypes.standard_header(i::Integer) -> HeaderName
+    HTTPTypes.standard_header(i::Integer) -> HeaderName
 
 The standard [`HeaderName`](@ref) with id `i`, its position in
-[`HttpTypes.STANDARD_HEADER_TABLE`](@ref). Not exported.
+[`HTTPTypes.STANDARD_HEADER_TABLE`](@ref). Not exported.
 
 `i` must be in `1:81`; anything else throws a `BoundsError`. A parser that has
 already matched a standard name may skip the check with `@inbounds`.
 
 # Examples
 ```jldoctest
-julia> HttpTypes.standard_header(1)
+julia> HTTPTypes.standard_header(1)
 hn"accept"
 ```
 """
 Base.@propagate_inbounds standard_header(i::Integer) = _H_STANDARD[i]
 
 """
-    HttpTypes.standard_index(name::HeaderName) -> Int
+    HTTPTypes.standard_index(name::HeaderName) -> Int
 
 The id of a standard [`HeaderName`](@ref) (its position in
-[`HttpTypes.STANDARD_HEADER_TABLE`](@ref)), or `0` for any other name.
+[`HTTPTypes.STANDARD_HEADER_TABLE`](@ref)), or `0` for any other name.
 Not exported.
 
 # Examples
 ```jldoctest
-julia> HttpTypes.standard_index(header.ACCEPT)
+julia> HTTPTypes.standard_index(header.ACCEPT)
 1
 
-julia> HttpTypes.standard_index(hn"x-request-id")
+julia> HTTPTypes.standard_index(hn"x-request-id")
 0
 ```
 """

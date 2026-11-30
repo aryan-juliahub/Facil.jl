@@ -8,7 +8,7 @@
  * count reaches zero, so a connection never outlives them. */
 typedef struct fjl_server_s fjl_server_s;
 
-/* Standard header names, in HttpTypes' order (ids 1..n). Call once. */
+/* Standard header names, in HTTPTypes' order (ids 1..n). Call once. */
 int fjl_http_init(const char *const *names, const uint8_t *lens, int n);
 
 /* `opts` is copied; `on_finish(settings)` runs once the listener and every
@@ -49,7 +49,7 @@ typedef struct {
 
 typedef struct {
   fjl_slice_s method, path, query, body; /* query.len < 0: no '?' */
-  int32_t version;                       /* 1..5 as HttpTypes' Versions, 0 unknown */
+  int32_t version;                       /* 1..5 as HTTPTypes' Versions, 0 unknown */
   int32_t nheaders;
   fjl_hdr_s *headers;
 } fjl_req_s;

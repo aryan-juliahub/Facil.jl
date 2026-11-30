@@ -1,5 +1,5 @@
 ```@meta
-CurrentModule = HttpTypes
+CurrentModule = HTTPTypes
 ```
 
 # Versions
@@ -13,7 +13,7 @@ every [`Request`](@ref) and [`Response`](@ref).
 so you can compare them:
 
 ```@repl versions
-using HttpTypes
+using HTTPTypes
 req = Request(Methods.GET, "/");
 version(req)
 version(req) >= Versions.HTTP_11
@@ -21,8 +21,8 @@ string(version(req))
 ```
 
 ```@eval
-using HttpTypes, Markdown
-rows = ["| `Versions.$k` | `$s` |" for (k, s) in HttpTypes._V_TABLE]
+using HTTPTypes, Markdown
+rows = ["| `Versions.$k` | `$s` |" for (k, s) in HTTPTypes._V_TABLE]
 Markdown.parse("| Constant | Text |\n|:--|:--|\n" * join(rows, "\n"))
 ```
 

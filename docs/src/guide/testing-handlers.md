@@ -24,7 +24,7 @@ Main.example("testing_handlers.jl", "app")
 
 A handler on a server always receives a `Request{String}`: the body is `""`
 when the client sent none. The `Request` constructor is more general (it comes
-from HttpTypes, which describes any HTTP message), so a request built by hand
+from HTTPTypes, which describes any HTTP message), so a request built by hand
 differs in three ways:
 
 | Built by hand | What the handler sees | On a server |

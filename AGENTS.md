@@ -6,7 +6,7 @@ in [`docs/src/`](docs/src/index.md); this file is the map and the rules.
 
 Facil.jl is an HTTP/1.1, WebSocket, SSE and TLS server for Julia. The sockets,
 event loop and parser are [facil.io](https://github.com/boazsegev/facil.io) 0.7
-(C, patched); request and response types come from HttpTypes (`lib/HttpTypes`, a
+(C, patched); request and response types come from HTTPTypes (`lib/HTTPTypes`, a
 pure-Julia port of the Rust `http` crate 1.5.0), which Facil re-exports.
 
 ---
@@ -23,7 +23,7 @@ natively stops with an error).
 In an app's project (on Julia 1.13 `Pkg.add(url="https://github.com/aryan-juliahub/Facil.jl")` alone is enough):
 
 ```sh
-julia --project=. -e 'using Pkg; Pkg.add([PackageSpec(url="https://github.com/aryan-juliahub/Facil.jl", subdir="lib/HttpTypes"), PackageSpec(url="https://github.com/aryan-juliahub/Facil.jl")])'
+julia --project=. -e 'using Pkg; Pkg.add([PackageSpec(url="https://github.com/aryan-juliahub/Facil.jl", subdir="lib/HTTPTypes"), PackageSpec(url="https://github.com/aryan-juliahub/Facil.jl")])'
 ```
 
 To work in a clone of this repository:
@@ -145,7 +145,7 @@ keyword throws an `ArgumentError` that names the closest valid one.
 |---|---|
 | Install, first server, tutorial | [`docs/src/getting-started/`](docs/src/getting-started/) |
 | One page per feature, each with a tested example | [`docs/src/guide/`](docs/src/guide/) (`handlers`, `requests`, `urls-and-forms`, `cookies`, `responses`, `bodies`, `routing`, `json`, `streaming`, `sse`, `websockets`, `pubsub`, `tls`, `static`, `compression`, `timers`, `errors`, `shutdown`, `security`, `performance`, `testing-handlers`, `testing`, `deployment`, `from-http-jl`, `from-node`) |
-| HttpTypes names, Rust to Julia | [`docs/src/api/httptypes/`](docs/src/api/httptypes/index.md) |
+| HTTPTypes names, Rust to Julia | [`docs/src/api/httptypes/`](docs/src/api/httptypes/index.md) |
 | Limits and what is not included | [`docs/src/reference/limits.md`](docs/src/reference/limits.md) |
 | Every keyword and its default | [`docs/src/reference/configuration.md`](docs/src/reference/configuration.md) |
 | API reference (docstrings) | [`docs/src/api/`](docs/src/api/index.md), or `?serve!` in the REPL |
@@ -174,7 +174,7 @@ keyword throws an `ArgumentError` that names the closest valid one.
 | `deps/shim/` | `fjl_*.c/h`: the C layer Julia calls (`fjl.h` holds `FJL_ABI`, currently 4). `fjl_async.c` also watches connections for `isconnected`. |
 | `deps/build_local.jl` | Builds `deps/usr/lib/libfacil_julia.{dylib,so}` from the patched copy plus the shim. `src/libfjl.jl` includes it and runs it when Facil is precompiled. |
 | `deps/build_tarballs.jl`, `deps/yggdrasil/` | Packaging for a future `facil_julia_jll`. |
-| `lib/HttpTypes/` | Separate package with its own `Project.toml` and tests. No dependencies; runs on Windows too. |
+| `lib/HTTPTypes/` | Separate package with its own `Project.toml` and tests. No dependencies; runs on Windows too. |
 | `test/*.jl` | Facil suite; `runtests.jl` lists the files. Real servers on fixed ports, checked with `curl` and Node clients. |
 | `test/patches/` | Suites that drive the patched facil.io objects directly, without Julia. |
 | `bench/scoreboard/` | The Node.js comparison: `rows.json`, `run.sh`, `RESULTS.md`, `chart.py`. |
@@ -202,7 +202,7 @@ place, so do not run two Julia versions against one checkout at once).
 
 The file is not named `deps/build.jl` on purpose: Pkg would run it through
 `Pkg.build`, whose sandbox fails on Julia 1.11 to 1.13 for a package with a
-`[sources]` path entry (HttpTypes here). The repository also has no git
+`[sources]` path entry (HTTPTypes here). The repository also has no git
 submodule, because `Pkg.add(url = ...)` cannot check out a tree that has one.
 
 If a shim change alters a struct or signature Julia mirrors, change both sides
@@ -233,7 +233,7 @@ Add a new patch on top rather than rewriting an earlier one.
 |---|---|---|
 | Facil, full suite | `julia -t 4 --project=. -e 'using Pkg; Pkg.test()'` | about 5 min |
 | One file | `julia -t 4 --project=. test/timers.jl` | seconds |
-| HttpTypes | `julia --project=lib/HttpTypes -e 'using Pkg; Pkg.test()'` | under 1 min |
+| HTTPTypes | `julia --project=lib/HTTPTypes -e 'using Pkg; Pkg.test()'` | under 1 min |
 | Patch suites, all | `test/patches/run.sh <scratch_dir>` | long |
 | Patch suites, some | `test/patches/run.sh <scratch_dir> robust upload ws tls fdreuse` | |
 | Hang check | `FDREUSE_RUNS=20 test/patches/run.sh <scratch_dir> fdreuse` | about 20 s for one run of each case |
@@ -244,11 +244,11 @@ Add a new patch on top rather than rewriting an earlier one.
   shown; they bind fixed ports between 3400 and 4049, so run one suite at a
   time per machine.
 - **Julia 1.10** ignores `[sources]` in `Project.toml`, so `--project=.` cannot
-  find HttpTypes. Develop both packages into a scratch environment, as CI does:
+  find HTTPTypes. Develop both packages into a scratch environment, as CI does:
 
   ```sh
   julia +1.10 --project=/tmp/ci110 -e 'using Pkg
-      Pkg.develop([PackageSpec(path="lib/HttpTypes"), PackageSpec(path=".")])'
+      Pkg.develop([PackageSpec(path="lib/HTTPTypes"), PackageSpec(path=".")])'
   julia +1.10 -t 4 --project=/tmp/ci110 -e 'using Pkg; Pkg.test("Facil")'
   ```
 
@@ -342,8 +342,8 @@ exception: do not add one to make a row stop failing. After new results, update
 
 | Job | Runs |
 |---|---|
-| `test` | Julia 1.10 and latest 1.x on `ubuntu-latest`, `macos-latest` (arm64) and `macos-15-intel`: build the library, HttpTypes tests, Facil tests with `-t 4`. The 1.10 legs use the developed environment above. |
-| `httptypes-windows` | HttpTypes tests on Windows; checks that building and loading Facil fail with the WSL2 message. |
+| `test` | Julia 1.10 and latest 1.x on `ubuntu-latest`, `macos-latest` (arm64) and `macos-15-intel`: build the library, HTTPTypes tests, Facil tests with `-t 4`. The 1.10 legs use the developed environment above. |
+| `httptypes-windows` | HTTPTypes tests on Windows; checks that building and loading Facil fail with the WSL2 message. |
 | `patches-linux` | `test/patches/run.sh` with `robust upload ws tls fdreuse`, then `write`: the only run of the epoll, `sendfile` and timerfd paths against the bare C library. |
 
 `BuildTarballs.yml` runs only when started by hand: it builds the
@@ -364,16 +364,16 @@ limit allow a wrong result (a sleep ending early, a lost message).
   history and no issue or PR numbers: those go in the commit message.
 - **Naming:** Julia functions and keywords in `snake_case`, types in
   `CamelCase`, C shim symbols `fjl_*`, patch files `NN-short-name.patch`.
-  HttpTypes keeps the Rust crate's names (`HeaderMap`, `as_str`, `StatusCodes.NOT_FOUND`).
+  HTTPTypes keeps the Rust crate's names (`HeaderMap`, `as_str`, `StatusCodes.NOT_FOUND`).
 - **Public API** is what `src/Facil.jl` exports plus documented `Facil.name`
   functions. Give every export a docstring and list it on a page under
   `docs/src/api/`; the docs build fails on an exported docstring that no page
   includes. A documented name that is not exported goes in the `public` list
-  in `src/Facil.jl` (HttpTypes has its own in `src/HttpTypes.jl`);
+  in `src/Facil.jl` (HTTPTypes has its own in `src/HTTPTypes.jl`);
   `test/names.jl` fails when the API pages, the exports and the `public`
   lists disagree.
-- **No new dependency without need.** Facil depends on HttpTypes, standard
-  libraries, a few JLLs and three small packages; HttpTypes depends on nothing.
+- **No new dependency without need.** Facil depends on HTTPTypes, standard
+  libraries, a few JLLs and three small packages; HTTPTypes depends on nothing.
   HTTP.jl is not a dependency and must not become one.
 - Check keyword arguments once, when the server starts, with an `ArgumentError`
   that names the keyword.

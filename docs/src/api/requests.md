@@ -1,9 +1,9 @@
 # [Request bodies](@id api-requests)
 
 This page documents how a server receives request bodies. A handler gets a
-[`Request`](@ref)`{String}`, a type from HttpTypes; its accessors
+[`Request`](@ref)`{String}`, a type from HTTPTypes; its accessors
 ([`method`](@ref), [`uri`](@ref), [`headers`](@ref), [`body`](@ref) and the
-rest) are on the [HttpTypes messages page](httptypes/messages.md). What is
+rest) are on the [HTTPTypes messages page](httptypes/messages.md). What is
 documented here is Facil's part: choosing, per request, where the body goes.
 
 The `before_body` keyword of [`serve!`](@ref) is a function that receives a

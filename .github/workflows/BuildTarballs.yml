@@ -129,7 +129,7 @@ jobs:
           julia --project=jllenv -e '
             using Pkg
             Pkg.develop([PackageSpec(path=joinpath(homedir(), ".julia", "dev", "facil_julia_jll")),
-                         PackageSpec(path="lib/HttpTypes"), PackageSpec(path=".")])
+                         PackageSpec(path="lib/HTTPTypes"), PackageSpec(path=".")])
             using Facil, Libdl
             lib = Libdl.dlpath(Facil.libfjl_handle[])
             println(lib, ": ", Facil.fjl_build_id())

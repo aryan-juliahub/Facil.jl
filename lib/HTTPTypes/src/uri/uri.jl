@@ -168,7 +168,7 @@ end
 Base.convert(::Type{Port}, n::Integer) = Port(n)
 
 """
-    HttpTypes.uri_from_target(path_ptr, path_len, query_ptr, query_len) -> Uri
+    HTTPTypes.uri_from_target(path_ptr, path_len, query_ptr, query_len) -> Uri
 
 Build a [`Uri`](@ref) from a request target that a parser has already split into
 path bytes and query bytes, with a single `String` allocation. Not exported.
@@ -186,10 +186,10 @@ path bytes and query bytes, with a single `String` allocation. Not exported.
 ```jldoctest
 julia> p, q = "/users", "page=2";
 
-julia> GC.@preserve p q HttpTypes.uri_from_target(pointer(p), sizeof(p), pointer(q), sizeof(q))
+julia> GC.@preserve p q HTTPTypes.uri_from_target(pointer(p), sizeof(p), pointer(q), sizeof(q))
 uri"/users?page=2"
 
-julia> GC.@preserve p HttpTypes.uri_from_target(pointer(p), sizeof(p), C_NULL, -1)
+julia> GC.@preserve p HTTPTypes.uri_from_target(pointer(p), sizeof(p), C_NULL, -1)
 uri"/users"
 ```
 """

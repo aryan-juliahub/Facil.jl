@@ -22,14 +22,14 @@ a few minutes, most of it Julia precompiling.
 
 ## 1. Add Facil to your project
 
-Facil depends on HttpTypes, which lives in the same repository, so add both:
+Facil depends on HTTPTypes, which lives in the same repository, so add both:
 
 ```sh
 mkdir myapp && cd myapp
-julia --project=. -e 'using Pkg; Pkg.add([PackageSpec(url="https://github.com/aryan-juliahub/Facil.jl", subdir="lib/HttpTypes"), PackageSpec(url="https://github.com/aryan-juliahub/Facil.jl")])'
+julia --project=. -e 'using Pkg; Pkg.add([PackageSpec(url="https://github.com/aryan-juliahub/Facil.jl", subdir="lib/HTTPTypes"), PackageSpec(url="https://github.com/aryan-juliahub/Facil.jl")])'
 ```
 
-On Julia 1.13 the short form is enough, because Pkg reads where HttpTypes
+On Julia 1.13 the short form is enough, because Pkg reads where HTTPTypes
 lives from Facil's own project file:
 
 ```sh
@@ -91,7 +91,7 @@ explains how to stop a server quietly.
 |:--|:--|
 | `[facil build] ... compile step(s) failed` while precompiling | The C compiler is missing or failed. Install one (see above), then run `using Facil` again. |
 | `checksum mismatch` or a download error while precompiling | The facil.io sources could not be fetched from GitHub. Check the network and run `using Facil` again. |
-| `Unsatisfiable requirements detected for package HttpTypes` | You used the short `Pkg.add(url = ...)` on Julia 1.10. Use the two-package command of step 1. |
+| `Unsatisfiable requirements detected for package HTTPTypes` | You used the short `Pkg.add(url = ...)` on Julia 1.10. Use the two-package command of step 1. |
 | `fatal error: 'zlib.h' file not found` | Install the zlib headers (`zlib1g-dev` on Debian and Ubuntu). |
 | `Facil.jl requires Linux or macOS` | You are on Windows outside WSL2. |
 | `Address already in use` | Another program holds port 8080. Pick another port, or see the [FAQ](../reference/faq.md). |

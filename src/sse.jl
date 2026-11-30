@@ -282,7 +282,7 @@ See the [server-sent events guide](@ref sse-guide).
 """
 function sse(f, req; headers = HeaderMap{HeaderValue}(), high_water::Integer = 1024 * 1024)
     high_water > 0 || throw(ArgumentError("high_water must be positive"))
-    v = get(HttpTypes.headers(req), LAST_EVENT_ID, nothing)
+    v = get(HTTPTypes.headers(req), LAST_EVENT_ID, nothing)
     Response(StatusCodes.OK, SSEBody(f, v === nothing ? nothing : as_str(v), Int(high_water)); headers)
 end
 

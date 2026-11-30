@@ -106,7 +106,7 @@ _route_methods(ms::Union{AbstractVector,Tuple}) = Tuple(Iterators.flatten(map(_r
 Call `handler(req)` for requests whose method is `method` and whose path
 matches `pattern` (see [`Router`](@ref) for the pattern rules).
 
-`method` is a string (`"GET"`), an [`HttpMethod`](@ref HttpTypes.HttpMethod)
+`method` is a string (`"GET"`), an [`HttpMethod`](@ref HTTPTypes.HttpMethod)
 (`Methods.GET`), a vector or tuple of them, or `"*"` for every method. The
 second form puts the handler first, for `do` syntax.
 
@@ -530,7 +530,7 @@ function cors(; origin = "*", methods = nothing, headers = nothing, expose = not
     allow_methods, allow_headers, expose_headers = list(methods), list(headers), list(expose)
     function (next)
         function (req)
-            h = HttpTypes.headers(req)
+            h = HTTPTypes.headers(req)
             o = get(h, "origin", nothing)
             o === nothing && return next(req)
             os = String(as_str(o))
@@ -551,7 +551,7 @@ function cors(; origin = "*", methods = nothing, headers = nothing, expose = not
             res = next(req)
             res isa AbstractString && (res = Response(StatusCodes.OK, String(res)))
             if res isa Response
-                rhs = HttpTypes.headers(res)
+                rhs = HTTPTypes.headers(res)
                 for (k, v) in out
                     append!(rhs, k, v)
                 end

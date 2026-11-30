@@ -1,4 +1,4 @@
-# HttpTypes.jl
+# HTTPTypes.jl
 
 Common HTTP types for Julia: methods, status codes, versions, header names and values,
 a header multimap, URIs, extensions, requests and responses. It is a pure-Julia port of
@@ -8,15 +8,15 @@ Linux, macOS and Windows.
 
 ## Install
 
-HttpTypes is not registered yet. It lives in `lib/HttpTypes` of the
+HTTPTypes is not registered yet. It lives in `lib/HTTPTypes` of the
 [Facil.jl](https://github.com/aryan-juliahub/Facil.jl) repository:
 
 ```julia
 using Pkg
-Pkg.develop(path = "lib/HttpTypes")   # from a Facil.jl checkout
+Pkg.develop(path = "lib/HTTPTypes")   # from a Facil.jl checkout
 ```
 
-Facil re-exports every HttpTypes name, so `using Facil` is enough when you use
+Facil re-exports every HTTPTypes name, so `using Facil` is enough when you use
 the server.
 
 ## Documentation
@@ -28,7 +28,7 @@ has a runnable example (`?HeaderMap` in the REPL shows the same text).
 ## Example
 
 ```julia
-using HttpTypes
+using HTTPTypes
 
 req = Request(; method = "POST", uri = "https://example.com/users?page=2",
               headers = ["Content-Type" => "application/json", "Accept" => "*/*"],
@@ -67,7 +67,7 @@ Rules that hold across the package:
 
 ## Rust to Julia
 
-| `http` crate | HttpTypes.jl |
+| `http` crate | HTTPTypes.jl |
 |---|---|
 | `Method`, `Method::GET` | `HttpMethod`, `Methods.GET` |
 | `StatusCode::NOT_FOUND`, `as_u16()` | `StatusCodes.NOT_FOUND`, `UInt16(s)` |
@@ -86,7 +86,7 @@ Rules that hold across the package:
 | `request::Parts`, `response::Parts` | `RequestParts`, `ResponseParts` |
 | `map(f)` | `map(f, r)` |
 | `Result<T, E>` | constructor that throws, plus `tryparse` |
-| `http::Error`, `err.get_ref()` | `HttpTypes.Error`, `HttpTypes.get_ref(err)` |
+| `http::Error`, `err.get_ref()` | `HTTPTypes.Error`, `HTTPTypes.get_ref(err)` |
 | `Bytes` | `String` |
 
 ## License

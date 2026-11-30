@@ -48,9 +48,9 @@ jobs:
         run: |
           julia --project=. -e 'using Pkg; Pkg.instantiate()'
           julia --project=. deps/build_local.jl --verbose
-      - name: Test HttpTypes
+      - name: Test HTTPTypes
         if: matrix.julia != '1.10'
-        run: julia --project=lib/HttpTypes -e 'using Pkg; Pkg.test()'
+        run: julia --project=lib/HTTPTypes -e 'using Pkg; Pkg.test()'
       - name: Test Facil
         if: matrix.julia != '1.10'
         run: julia -t 4 --project=. -e 'using Pkg; Pkg.test()'
@@ -62,8 +62,8 @@ jobs:
         run: |
           julia --project=ci110 -e '
             using Pkg
-            Pkg.develop([PackageSpec(path="lib/HttpTypes"), PackageSpec(path=".")])
-            Pkg.test("HttpTypes")
+            Pkg.develop([PackageSpec(path="lib/HTTPTypes"), PackageSpec(path=".")])
+            Pkg.test("HTTPTypes")
             using Facil
             println(Facil.fjl_build_id())'
           julia -t 4 --project=ci110 -e 'using Pkg; Pkg.test("Facil")'
@@ -79,10 +79,10 @@ jobs:
             ~/.julia/logs/
           if-no-files-found: ignore
 
-  # facil.io has no Windows port, so Windows tests HttpTypes alone and checks that
+  # facil.io has no Windows port, so Windows tests HTTPTypes alone and checks that
   # building or loading Facil stops with the WSL2 message.
   httptypes-windows:
-    name: HttpTypes - Julia ${{ matrix.julia }} - windows-latest
+    name: HTTPTypes - Julia ${{ matrix.julia }} - windows-latest
     runs-on: windows-latest
     timeout-minutes: 30
     strategy:
@@ -95,8 +95,8 @@ jobs:
         with:
           version: ${{ matrix.julia }}
       - uses: julia-actions/cache@v2
-      - name: Test HttpTypes
-        run: julia --project=lib/HttpTypes -e 'using Pkg; Pkg.test()'
+      - name: Test HTTPTypes
+        run: julia --project=lib/HTTPTypes -e 'using Pkg; Pkg.test()'
       - name: Facil fails with the WSL2 message
         if: matrix.julia != '1.10'
         shell: bash

@@ -104,15 +104,15 @@ end
     @test HeaderName(@view(Vector{UInt8}("hxoxsxtx")[1:2:8])) === header.HOST
     @test parse(HeaderName, "accept") === header.ACCEPT && tryparse(HeaderName, "a b") === nothing
     @test convert(HeaderName, "Vary") === header.VARY
-    @test HttpTypes.standard_index(header.ACCEPT) == 1 && HttpTypes.standard_index(hn"x-foo") == 0
-    @test all(HttpTypes.standard_header(HttpTypes.standard_index(getfield(header, k))) === getfield(header, k)
-              for (k, _) in HttpTypes.STANDARD_HEADER_TABLE)
-    @test length(HttpTypes.STANDARD_HEADER_TABLE) == 81
+    @test HTTPTypes.standard_index(header.ACCEPT) == 1 && HTTPTypes.standard_index(hn"x-foo") == 0
+    @test all(HTTPTypes.standard_header(HTTPTypes.standard_index(getfield(header, k))) === getfield(header, k)
+              for (k, _) in HTTPTypes.STANDARD_HEADER_TABLE)
+    @test length(HTTPTypes.STANDARD_HEADER_TABLE) == 81
     @test string(header.ACCEPT) == "accept" && repr(header.ACCEPT) == "hn\"accept\""
     @test hash(HeaderName("X-A")) == hash(hn"x-a") && length(Set([hn"x-a", HeaderName("X-A")])) == 1
     @test_throws InvalidHeaderName HeaderName("bad name")
-    @test_throws BoundsError HttpTypes.standard_header(0)
-    @test_throws BoundsError HttpTypes.standard_header(82)
+    @test_throws BoundsError HTTPTypes.standard_header(0)
+    @test_throws BoundsError HTTPTypes.standard_header(82)
     # Equal under isequal means equal hashes: `==` crosses types, isequal does not.
     @test hn"x-a" == "X-A" && "x-a" == hn"x-a" && !isequal(hn"x-a", "x-a") && !isequal("x-a", hn"x-a")
     @test hv"v" == "v" && hv"v" == b"v" && !isequal(hv"v", "v") && !isequal("v", hv"v") && !isequal(hv"v", b"v")
@@ -127,13 +127,13 @@ end
     @test string(HeaderValue("abc")) == "abc" && string(set_sensitive(hv"pw", true)) == "pw"
     @test HeaderValue(UInt16(8)) == "8" && convert(HeaderValue, 348) == "348"
     @test_throws MethodError HeaderValue(0x33)
-    @test HttpTypes.unchecked(HeaderValue, "a\nb") == "a\nb"
+    @test HTTPTypes.unchecked(HeaderValue, "a\nb") == "a\nb"
     @test isempty(hv"") && length(hv"abc") == 3 && hv"a" < hv"b"
     s = "Content-Length"
     GC.@preserve s begin
         @test HeaderName(pointer(s), sizeof(s)) === header.CONTENT_LENGTH
         @test HeaderValue(pointer(s), 7) == "Content"
-        @test HttpTypes.unchecked(HeaderValue, pointer(s), 7) == "Content"
+        @test HTTPTypes.unchecked(HeaderValue, pointer(s), 7) == "Content"
     end
 
     e = entry(h, "x-new")
@@ -220,11 +220,11 @@ end
 
 @testset "surface: public names" begin
     documented = [:Error, :get_ref, :STANDARD_HEADER_TABLE, :standard_header, :standard_index, :unchecked, :uri_from_target]
-    @test all(n -> isdefined(HttpTypes, n), documented)
+    @test all(n -> isdefined(HTTPTypes, n), documented)
     if isdefined(Base, :ispublic)
-        @test all(n -> Base.ispublic(HttpTypes, n) && !Base.isexported(HttpTypes, n), documented)
-        @test sort(filter(n -> !Base.isexported(HttpTypes, n), names(HttpTypes))) == sort(documented)
+        @test all(n -> Base.ispublic(HTTPTypes, n) && !Base.isexported(HTTPTypes, n), documented)
+        @test sort(filter(n -> !Base.isexported(HTTPTypes, n), names(HTTPTypes))) == sort(documented)
     else
-        @test isempty(intersect(names(HttpTypes), documented))
+        @test isempty(intersect(names(HTTPTypes), documented))
     end
 end

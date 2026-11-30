@@ -7,7 +7,7 @@ RUN julia --project=Facil.jl -e 'using Pkg; Pkg.instantiate(); using Facil'
 WORKDIR /srv/app
 COPY Project.toml server.jl ./
 RUN julia --project=. -e 'using Pkg; \
-    Pkg.develop([PackageSpec(path="/opt/Facil.jl/lib/HttpTypes"), PackageSpec(path="/opt/Facil.jl")]); \
+    Pkg.develop([PackageSpec(path="/opt/Facil.jl/lib/HTTPTypes"), PackageSpec(path="/opt/Facil.jl")]); \
     Pkg.instantiate(); Pkg.precompile()'
 
 FROM julia:1.11-bookworm

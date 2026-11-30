@@ -1,5 +1,5 @@
 ```@meta
-CurrentModule = HttpTypes
+CurrentModule = HTTPTypes
 ```
 
 # Extensions
@@ -15,7 +15,7 @@ An `Extensions` holds at most one value per type. The type is the key, so
 define a small struct for each kind of data:
 
 ```@repl ext
-using HttpTypes
+using HTTPTypes
 struct RequestId
     value::Int
 end

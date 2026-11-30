@@ -2,7 +2,7 @@
 Documenter = "e30172f5-a6a5-5a46-863b-614d45cd2de4"
 Downloads = "f43a241f-c20a-4ad4-852c-f6b1247861c6"
 Facil = "8f23c55f-9d0e-4d29-b780-45826f841142"
-HttpTypes = "b4415c9e-73f1-48a2-913c-7fe2498276e8"
+HTTPTypes = "b4415c9e-73f1-48a2-913c-7fe2498276e8"
 JSON = "682c06a0-de6a-54ab-a142-c8b1cf79cde6"
 SHA = "ea8e919c-243c-51af-8825-aaa63cd721ce"
 Sockets = "6462fe0b-24de-5631-8697-dd941f90decc"
@@ -11,7 +11,7 @@ URIs = "5c2747f8-b7ea-4ff2-ba2e-563bfd36b1d4"
 
 [sources]
 Facil = {path = ".."}
-HttpTypes = {path = "../lib/HttpTypes"}
+HTTPTypes = {path = "../lib/HTTPTypes"}
 
 [compat]
 Documenter = "1"

@@ -168,7 +168,7 @@ const _S_TABLE = (
 """
     StatusCodes
 
-The registered status codes as [`StatusCode`](@ref HttpTypes.StatusCode) constants, named as in the
+The registered status codes as [`StatusCode`](@ref HTTPTypes.StatusCode) constants, named as in the
 `http` crate: `StatusCodes.OK` (200), `StatusCodes.CREATED` (201),
 `StatusCodes.NO_CONTENT` (204), `StatusCodes.MOVED_PERMANENTLY` (301),
 `StatusCodes.FOUND` (302), `StatusCodes.NOT_MODIFIED` (304),

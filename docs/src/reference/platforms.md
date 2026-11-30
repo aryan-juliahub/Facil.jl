@@ -1,11 +1,11 @@
 # [Platform support](@id platforms)
 
-This page says where Facil and HttpTypes run, what is tested, and what to do
+This page says where Facil and HTTPTypes run, what is tested, and what to do
 on a platform that is not supported.
 
 ## Summary
 
-| | Facil | HttpTypes |
+| | Facil | HTTPTypes |
 |:--|:--|:--|
 | Linux x86_64 | supported, tested in CI | supported, tested in CI |
 | macOS arm64 (Apple silicon) | supported, tested in CI | supported, tested in CI |
@@ -45,7 +45,7 @@ Keep the project files inside the Linux file system (`~/...`), not under
 
 This path is described from how WSL2 works; the project's CI does not run it.
 
-**HttpTypes** is pure Julia with no dependencies and runs natively on
+**HTTPTypes** is pure Julia with no dependencies and runs natively on
 Windows, so code that only builds or inspects requests and responses can be
 developed and tested there.
 
@@ -53,9 +53,9 @@ developed and tested there.
 
 Every push runs, on GitHub Actions:
 
-- the Facil and HttpTypes test suites on Ubuntu (x86_64 and aarch64), macOS
+- the Facil and HTTPTypes test suites on Ubuntu (x86_64 and aarch64), macOS
   arm64 and macOS Intel, each with Julia 1.10 and the current release;
-- the HttpTypes suite on Windows, plus a check that Facil refuses to load
+- the HTTPTypes suite on Windows, plus a check that Facil refuses to load
   there with the WSL2 message;
 - facil.io's patch test suites on Linux, which exercise the epoll and
   `sendfile` paths directly;

@@ -12,7 +12,7 @@ it against the HTTP.jl version you use; every Facil example is run.
 ## What changes
 
 - **Types.** An HTTP.jl handler takes an `HTTP.Request` whose method and target
-  are strings and whose body is bytes. A Facil handler takes an HttpTypes
+  are strings and whose body is bytes. A Facil handler takes an HTTPTypes
   [`Request`](@ref)`{String}`: the method is an [`HttpMethod`](@ref), the
   target a parsed [`Uri`](@ref), headers a [`HeaderMap`](@ref), the body a
   `String`.
@@ -205,5 +205,5 @@ connection stays open for the next request. See
 ## See also
 
 - [Coming from Node.js and Express](from-node.md).
-- [HttpTypes reference](../api/httptypes/index.md).
+- [HTTPTypes reference](../api/httptypes/index.md).
 - [Handlers and concurrency](handlers.md).

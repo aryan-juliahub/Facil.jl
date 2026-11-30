@@ -19,9 +19,9 @@ First version. Nothing has been released or registered yet.
 
 - `serve` (blocking) and `serve!` (returns a `Server`), with `close`, `wait`,
   `isopen` and `port`. Port 0 picks a free port.
-- Handlers take an HttpTypes `Request{String}` and return a `Response` or a
+- Handlers take an HTTPTypes `Request{String}` and return a `Response` or a
   `String`. A handler that throws gives a 500; errors are logged once per type
-  every 10 seconds. Requests HttpTypes rejects get a 400.
+  every 10 seconds. Requests HTTPTypes rejects get a 400.
 - Task handlers by default (`inline = false`), inline handlers on the reactor
   thread with `inline = true`; handlers run inline when Julia has one thread.
 - `reactors = N` reactor threads, shared by every server in the process.
@@ -94,10 +94,10 @@ First version. Nothing has been released or registered yet.
 
 - Documented names that are not exported are declared `public` on Julia 1.11
   and later, in Facil (`Facil.sleep`, `Facil.Timer`, `Facil.is_upgrade`,
-  `Facil.json_bytes` and the others on the API pages) and in HttpTypes
-  (`HttpTypes.Error`, `get_ref`, `standard_header`, `standard_index`,
+  `Facil.json_bytes` and the others on the API pages) and in HTTPTypes
+  (`HTTPTypes.Error`, `get_ref`, `standard_header`, `standard_index`,
   `STANDARD_HEADER_TABLE`, `unchecked`, `uri_from_target`). Julia 1.10 loads
-  both packages as before. Facil re-exports only what HttpTypes exports.
+  both packages as before. Facil re-exports only what HTTPTypes exports.
 
 #### Routing
 
@@ -234,12 +234,15 @@ First version. Nothing has been released or registered yet.
     connection reused the descriptor and got the same facil.io id (it wraps
     after 128 reuses); that crashed the process.
 
-### HttpTypes
+### HTTPTypes
 
+- The package is named `HTTPTypes` (it was `HttpTypes`), in `lib/HTTPTypes`,
+  matching the acronym spelling of `HTTP.jl`. The UUID is unchanged. It was
+  never registered under the old name, so there is no alias.
 - `isequal` between a `HeaderName` or `HeaderValue` and a string (or bytes) is
   `false`, so that values that are `isequal` hash alike; `==` still compares
-  across types. `HttpTypes.standard_header(i)` checks its index.
-- Port of the Rust `http` crate 1.5.0 in `lib/HttpTypes`: `HttpMethod`,
+  across types. `HTTPTypes.standard_header(i)` checks its index.
+- Port of the Rust `http` crate 1.5.0 in `lib/HTTPTypes`: `HttpMethod`,
   `StatusCode`, `Version`, `HeaderName`, `HeaderValue`, `HeaderMap`, `Uri` and
   its parts, `Extensions`, `Request`, `Response`, and the crate's error types,
   with the crate's tests translated.

@@ -177,8 +177,8 @@ macro hv_str(s)
 end
 
 """
-    HttpTypes.unchecked(HeaderValue, ptr::Ptr{UInt8}, len::Integer) -> HeaderValue
-    HttpTypes.unchecked(HeaderValue, s::String) -> HeaderValue
+    HTTPTypes.unchecked(HeaderValue, ptr::Ptr{UInt8}, len::Integer) -> HeaderValue
+    HTTPTypes.unchecked(HeaderValue, s::String) -> HeaderValue
 
 A [`HeaderValue`](@ref) holding these bytes without validating them.
 Not exported.
@@ -191,7 +191,7 @@ shares the string.
 
 # Examples
 ```jldoctest
-julia> HttpTypes.unchecked(HeaderValue, "text/plain") == hv"text/plain"
+julia> HTTPTypes.unchecked(HeaderValue, "text/plain") == hv"text/plain"
 true
 ```
 """

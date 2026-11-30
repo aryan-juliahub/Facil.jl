@@ -27,7 +27,7 @@ nothing here is hidden elsewhere.
 | Time to send the request head | `header_timeout = 30 s` | `408` | closed |
 | Idle connection | `timeout = 40 s` | closed silently | closed |
 | `Host` header | required, for HTTP/1.0 too | `400` | kept |
-| Request target or header name that HttpTypes rejects | | `400` | kept |
+| Request target or header name that HTTPTypes rejects | | `400` | kept |
 | Distinct header names in a `HeaderMap` | 24,576 | [`MaxSizeReached`](@ref) | |
 
 The keyword limits are per server; see [Configuration](configuration.md).
@@ -45,7 +45,7 @@ The keyword limits are per server; see [Configuration](configuration.md).
 
 ## Response behaviour to know about
 
-- **Every status from 100 to 999 is sent as given**, with HttpTypes'
+- **Every status from 100 to 999 is sent as given**, with HTTPTypes'
   `canonical_reason` as the reason phrase, or `Unknown` for a code that has
   none (`299`, `599`).
 - **`1xx`, `204` and `304` responses are sent without a body** and without
@@ -149,7 +149,7 @@ See [Static files](../guide/static.md).
 - **No worker processes** (`fork`, `cluster`). Scale with threads.
 - **Pub/sub is local to the process.** facil.io's Redis engine is not wrapped.
 - **Existing HTTP.jl handlers and routers do not plug in.** They need porting
-  to HttpTypes; see [Coming from HTTP.jl](../guide/from-http-jl.md).
+  to HTTPTypes; see [Coming from HTTP.jl](../guide/from-http-jl.md).
 
 ## Where Facil is slower than Node.js
 

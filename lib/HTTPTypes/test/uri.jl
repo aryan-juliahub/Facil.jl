@@ -1,5 +1,5 @@
-using Test, HttpTypes
-using HttpTypes: as_str, InvalidUri, InvalidUriParts
+using Test, HTTPTypes
+using HTTPTypes: as_str, InvalidUri, InvalidUriParts
 
 const _MAX_LEN = 65534
 
@@ -30,7 +30,7 @@ end
 
 @testset "tests.rs" begin
     @testset "test_char_table" begin
-        for (i, v) in enumerate(HttpTypes._U_URI_CHARS)
+        for (i, v) in enumerate(HTTPTypes._U_URI_CHARS)
             v != 0 && @test i - 1 == v
         end
     end
@@ -478,9 +478,9 @@ end
     @test sprint(show, Schemes.HTTP) == "Schemes.HTTP" && repr(Scheme("ftp")) == "Scheme(\"ftp\")"
     @test sprint(show, Port("8")) == "Port(8)"
     s = "/p?q=1"
-    u = GC.@preserve s HttpTypes.uri_from_target(pointer(s), 2, pointer(s) + 3, 3)
+    u = GC.@preserve s HTTPTypes.uri_from_target(pointer(s), 2, pointer(s) + 3, 3)
     @test u == "/p?q=1" && query(u) == "q=1"
-    u = GC.@preserve s HttpTypes.uri_from_target(pointer(s), 2, C_NULL, -1)
+    u = GC.@preserve s HTTPTypes.uri_from_target(pointer(s), 2, C_NULL, -1)
     @test u == "/p" && query(u) === nothing
     @test GC.@preserve(s, Uri(pointer(s), 2)) == "/p"
 end

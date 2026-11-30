@@ -8,7 +8,7 @@ have their own page: [Request bodies and uploads](bodies.md).
 ## What a handler receives
 
 A handler is called with one argument, a [`Request`](@ref)`{String}` from
-HttpTypes. Facil builds it from the request head that facil.io parsed and, by
+HTTPTypes. Facil builds it from the request head that facil.io parsed and, by
 default, the whole body.
 
 | Accessor | Type | What it is |
@@ -91,7 +91,7 @@ path(u), query(u)
   the host from the `host` header.
 
 !!! warning "Nothing is percent-decoded"
-    Facil and HttpTypes hand you the path and query exactly as they were sent:
+    Facil and HTTPTypes hand you the path and query exactly as they were sent:
     `/caf%C3%A9` stays `/caf%C3%A9`, and `q=a%20b` stays `q=a%20b`. They are not
     split into parameters either. Decode what you use, after you have split it:
     decoding first would turn an encoded `/` (`%2F`) or `&` (`%26`) into a
@@ -224,7 +224,7 @@ Some requests never reach the handler. Facil or facil.io answers them and, with
 | Request | Answer | Connection |
 |---|---|---|
 | No `Host` header (HTTP/1.1 and HTTP/1.0 alike) | 400 | kept |
-| A target or header name that HttpTypes rejects | 400 | kept |
+| A target or header name that HTTPTypes rejects | 400 | kept |
 | Request head over `max_header_size` (32 KiB), one header line over about 8 KiB, or more than 128 headers | 431 | closed |
 | Declared body over `max_body_size` (50 MiB) | 413 | closed |
 | Buffered body over `body_in_memory` (16 MiB) | 413 | closed |

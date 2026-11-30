@@ -267,7 +267,7 @@ end
 """
     Schemes
 
-The standard URI schemes as [`Scheme`](@ref HttpTypes.Scheme) constants: `Schemes.HTTP` and
+The standard URI schemes as [`Scheme`](@ref HTTPTypes.Scheme) constants: `Schemes.HTTP` and
 `Schemes.HTTPS`.
 
 # Examples

@@ -88,7 +88,7 @@ it. See [Testing](../guide/testing.md).
 
 ## What a handler receives
 
-The request is an HttpTypes [`Request`](@ref). You read it with accessor
+The request is an HTTPTypes [`Request`](@ref). You read it with accessor
 functions:
 
 ```@eval

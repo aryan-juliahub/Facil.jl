@@ -1,5 +1,5 @@
 ```@meta
-CurrentModule = HttpTypes
+CurrentModule = HTTPTypes
 ```
 
 # Methods
@@ -14,7 +14,7 @@ need to know which methods count as safe or idempotent.
 string:
 
 ```@repl methods
-using HttpTypes
+using HTTPTypes
 req = Request(; method = "POST", uri = "/users");
 method(req) == Methods.POST
 method(req) == "POST"
@@ -38,8 +38,8 @@ HttpMethod("get") == Methods.GET
 The constants and their properties:
 
 ```@eval
-using HttpTypes, Markdown
-rows = ["| `Methods.$n` | `$n` | $(is_safe(getfield(Methods, Symbol(n))) ? "yes" : "no") | $(is_idempotent(getfield(Methods, Symbol(n))) ? "yes" : "no") |" for n in HttpTypes._M_NAMES]
+using HTTPTypes, Markdown
+rows = ["| `Methods.$n` | `$n` | $(is_safe(getfield(Methods, Symbol(n))) ? "yes" : "no") | $(is_idempotent(getfield(Methods, Symbol(n))) ? "yes" : "no") |" for n in HTTPTypes._M_NAMES]
 Markdown.parse("| Constant | Token | Safe | Idempotent |\n|:--|:--|:--|:--|\n" * join(rows, "\n"))
 ```
 

@@ -1,5 +1,5 @@
 ```@meta
-CurrentModule = HttpTypes
+CurrentModule = HTTPTypes
 ```
 
 # Status codes
@@ -13,7 +13,7 @@ build a code that has no constant, or to classify a code.
 Pass a constant to [`Response`](@ref):
 
 ```@repl status
-using HttpTypes
+using HTTPTypes
 res = Response(StatusCodes.NOT_FOUND, "no such user");
 status(res)
 status(res) == 404
@@ -44,8 +44,8 @@ is_success(StatusCodes.CREATED), is_client_error(StatusCodes.NOT_FOUND), is_serv
 ## All constants
 
 ```@eval
-using HttpTypes, Markdown
-rows = ["| $n | `StatusCodes.$k` | $r |" for (n, k, r) in HttpTypes._S_TABLE]
+using HTTPTypes, Markdown
+rows = ["| $n | `StatusCodes.$k` | $r |" for (n, k, r) in HTTPTypes._S_TABLE]
 Markdown.parse("| Code | Constant | Reason phrase |\n|:--|:--|:--|\n" * join(rows, "\n"))
 ```
 

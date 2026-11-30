@@ -1,8 +1,8 @@
 const SCRATCH_BUF_SIZE = 64
-const MAX_NAME = HttpTypes.MAX_HEADER_NAME_LEN
+const MAX_NAME = HTTPTypes.MAX_HEADER_NAME_LEN
 
 @testset "name::test_parse_standard_headers" begin
-    for (i, (k, s)) in enumerate(HttpTypes.STANDARD_HEADER_TABLE)
+    for (i, (k, s)) in enumerate(HTTPTypes.STANDARD_HEADER_TABLE)
         std = getfield(header, k)
         @test HeaderName(codeunits(s)) == std
         @test HeaderName(codeunits(s)) === std
@@ -11,7 +11,7 @@ const MAX_NAME = HttpTypes.MAX_HEADER_NAME_LEN
 end
 
 @testset "name::test_standard_headers_into_bytes" begin
-    for (k, s) in HttpTypes.STANDARD_HEADER_TABLE
+    for (k, s) in HTTPTypes.STANDARD_HEADER_TABLE
         std = getfield(header, k)
         @test as_str(HeaderName(codeunits(s))) == s
         @test HeaderName(codeunits(s)) == std

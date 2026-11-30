@@ -31,7 +31,7 @@ Main.example("responses_kinds.jl")
 
 ## Building a `Response`
 
-[`Response`](@ref) comes from HttpTypes. The forms you will use most:
+[`Response`](@ref) comes from HTTPTypes. The forms you will use most:
 
 ```@example responses
 using Facil

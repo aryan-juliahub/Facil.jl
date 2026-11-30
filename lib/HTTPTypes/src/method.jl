@@ -94,7 +94,7 @@ const _M_EXTENSION = 0x00
 """
     Methods
 
-The standard request methods as [`HttpMethod`](@ref HttpTypes.HttpMethod) constants:
+The standard request methods as [`HttpMethod`](@ref HTTPTypes.HttpMethod) constants:
 
 `Methods.OPTIONS`, `Methods.GET`, `Methods.POST`, `Methods.PUT`,
 `Methods.DELETE`, `Methods.HEAD`, `Methods.TRACE`, `Methods.CONNECT`,

@@ -14,7 +14,7 @@ on it. For every keyword in one table, see
 | [`close(server)`](@ref Base.close(::Server)) | stop it, optionally with a grace period |
 | [`wait(server)`](@ref Base.wait(::Server)) | block until it has stopped |
 | [`isopen(server)`](@ref Base.isopen(::Server)) | whether it still accepts connections |
-| [`port(server)`](@ref HttpTypes.port(::Server)) | the port it listens on |
+| [`port(server)`](@ref HTTPTypes.port(::Server)) | the port it listens on |
 | [`Facil.connections(server)`](@ref Facil.connections) | its open connections |
 
 ```@docs
@@ -35,7 +35,7 @@ Server
 Base.close(::Server)
 Base.wait(::Server)
 Base.isopen(::Server)
-HttpTypes.port(::Server)
+HTTPTypes.port(::Server)
 Facil.connections
 Facil.drain_server!
 ```

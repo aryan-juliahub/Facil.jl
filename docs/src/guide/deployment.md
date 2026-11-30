@@ -237,7 +237,7 @@ Facil does not run natively on Windows, because facil.io has no Windows port.
 Run it inside [WSL2](https://learn.microsoft.com/windows/wsl/install), where
 it is an ordinary Linux process: install Julia in the WSL distribution, follow
 [Install](../getting-started/install.md) there, and reach the server from
-Windows at `localhost`. HttpTypes works natively on Windows. See
+Windows at `localhost`. HTTPTypes works natively on Windows. See
 [Platform support](../reference/platforms.md).
 
 ## Checklist

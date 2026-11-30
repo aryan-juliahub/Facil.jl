@@ -17,7 +17,7 @@ end
 
 - **facil.io** (C) does the sockets, the event loop, HTTP/1.1 parsing, static files,
   WebSockets, server-sent events, pub/sub, timers and TLS.
-- **HttpTypes** (pure Julia, in `lib/HttpTypes`) supplies the request and response
+- **HTTPTypes** (pure Julia, in `lib/HTTPTypes`) supplies the request and response
   types. It is a port of the Rust [`http`](https://github.com/hyperium/http) crate,
   version 1.5.0, with the crate's validation rules and tests. Facil re-exports it.
 - Facil is the Julia layer between them: handlers, threads, request bodies,
@@ -42,7 +42,7 @@ published. Until then, installing needs a C compiler (`clang` or `gcc`): the fir
 From your own project (Julia 1.10 or later):
 
 ```sh
-julia --project=. -e 'using Pkg; Pkg.add([PackageSpec(url="https://github.com/aryan-juliahub/Facil.jl", subdir="lib/HttpTypes"), PackageSpec(url="https://github.com/aryan-juliahub/Facil.jl")])'
+julia --project=. -e 'using Pkg; Pkg.add([PackageSpec(url="https://github.com/aryan-juliahub/Facil.jl", subdir="lib/HTTPTypes"), PackageSpec(url="https://github.com/aryan-juliahub/Facil.jl")])'
 ```
 
 On Julia 1.13, `Pkg.add(url="https://github.com/aryan-juliahub/Facil.jl")` alone is enough.
@@ -56,7 +56,7 @@ julia --project=Facil.jl -e 'using Pkg; Pkg.instantiate(); using Facil'
 
 Julia 1.10 or later on Linux or macOS; CI tests Linux x86_64 and macOS (arm64 and
 x86_64). Windows is not supported (facil.io has no Windows port): on Windows, run
-Facil inside WSL2. HttpTypes (`lib/HttpTypes`) is pure Julia and works natively on
+Facil inside WSL2. HTTPTypes (`lib/HTTPTypes`) is pure Julia and works natively on
 Windows. The [install page](https://aryan-juliahub.github.io/Facil.jl/dev/getting-started/install/) covers what can go wrong.
 
 ## Quick start
@@ -237,11 +237,11 @@ prototype Facil server and `autocannon -c 100 -w 4`: empty reply 236,422 against
 
 ## Known limits
 
-- HTTP/1.1 only. Linux and macOS only; on Windows use WSL2 (HttpTypes alone runs
+- HTTP/1.1 only. Linux and macOS only; on Windows use WSL2 (HTTPTypes alone runs
   natively on Windows).
 - Not registered yet; installing is `Pkg.add` by URL and needs a C compiler.
 - No HTTP client, worker processes or Redis engine; the router is small (no
-  typed or regex parameters). HTTP.jl handlers need porting to HttpTypes.
+  typed or regex parameters). HTTP.jl handlers need porting to HTTPTypes.
 - facil.io limits: about 8 KiB per header line and 128 headers (431 above them);
   a `Host` header is required (400 without it).
 - On Julia 1.10 and 1.11 the SIGTERM drain cannot finish handlers that wait on
@@ -283,5 +283,5 @@ Contributors and coding agents: start with [AGENTS.md](AGENTS.md).
 
 - Facil.jl: MIT.
 - facil.io: MIT, Copyright (c) 2016-2019 Boaz Segev (text in `THIRD_PARTY_NOTICES.md`).
-- HttpTypes.jl: MIT or Apache-2.0, at your option, the same as the Rust `http`
-  crate it is ported from (`lib/HttpTypes/LICENSE-MIT`, `lib/HttpTypes/LICENSE-APACHE`).
+- HTTPTypes.jl: MIT or Apache-2.0, at your option, the same as the Rust `http`
+  crate it is ported from (`lib/HTTPTypes/LICENSE-MIT`, `lib/HTTPTypes/LICENSE-APACHE`).

@@ -75,9 +75,9 @@ pinned_bodies() = (lock(PIN_LOCK); n = length(PINNED); unlock(PIN_LOCK); n)
 
 const TEXT_PLAIN = "text/plain; charset=utf-8"
 const OCTET_STREAM = "application/octet-stream"
-const CT_ID = HttpTypes.standard_index(header.CONTENT_TYPE)
-const CL_ID = HttpTypes.standard_index(header.CONTENT_LENGTH)
-const TE_ID = HttpTypes.standard_index(header.TRANSFER_ENCODING)
+const CT_ID = HTTPTypes.standard_index(header.CONTENT_TYPE)
+const CL_ID = HTTPTypes.standard_index(header.CONTENT_LENGTH)
+const TE_ID = HTTPTypes.standard_index(header.TRANSFER_ENCODING)
 
 @inline set_header(h::Ptr{Cvoid}, id::Integer, name::String, value::String) =
     GC.@preserve name value @ccall LIBFJL.fjl_resp_header(h::Ptr{Cvoid}, Int32(id)::Int32, pointer(name)::Ptr{UInt8}, sizeof(name)::Csize_t,
@@ -88,7 +88,7 @@ const TE_ID = HttpTypes.standard_index(header.TRANSFER_ENCODING)
 function write_headers(h::Ptr{Cvoid}, hm::HeaderMap{HeaderValue})
     has_ct = false
     for (k, v) in hm
-        id = HttpTypes.standard_index(k)
+        id = HTTPTypes.standard_index(k)
         (id == CL_ID || id == TE_ID) && continue
         has_ct |= id == CT_ID
         set_header(h, id, as_str(k), as_str(v))

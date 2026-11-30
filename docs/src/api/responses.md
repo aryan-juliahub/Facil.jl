@@ -3,7 +3,7 @@
 This page documents the functions that build a response other than a plain
 [`Response`](@ref): JSON, streamed bodies, event streams, files, and compression.
 A plain response is `Response(status, body; headers)`, documented on the
-[HttpTypes messages page](httptypes/messages.md); what Facil does with it is
+[HTTPTypes messages page](httptypes/messages.md); what Facil does with it is
 described under [`serve!`](@ref) and in the [responses guide](../guide/responses.md).
 
 | A handler returns | The client gets |

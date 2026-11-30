@@ -42,7 +42,7 @@ const _V_TABLE = ((:HTTP_09, "HTTP/0.9"), (:HTTP_10, "HTTP/1.0"), (:HTTP_11, "HT
 """
     Versions
 
-The protocol versions as [`Version`](@ref HttpTypes.Version) constants: `Versions.HTTP_09`,
+The protocol versions as [`Version`](@ref HTTPTypes.Version) constants: `Versions.HTTP_09`,
 `Versions.HTTP_10`, `Versions.HTTP_11`, `Versions.HTTP_2`, `Versions.HTTP_3`.
 
 # Examples

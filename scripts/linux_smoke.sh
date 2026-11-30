@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # usage: scripts/linux_smoke.sh [--patches] [--julia110 <julia-1.10 binary>]
 # Builds libfacil_julia on a Linux box or container and runs the Facil and
-# HttpTypes suites, then (with --patches) the facil.io patch suites robust,
+# HTTPTypes suites, then (with --patches) the facil.io patch suites robust,
 # upload, ws, tls and fdreuse. Needs: a C compiler, zlib headers, julia on PATH; for
 # --patches also clang, node + npm, curl, lsof, python3 and openssl.
 # Example (Debian/Ubuntu container, repo mounted at /src):
@@ -38,8 +38,8 @@ julia --project=. -e 'using Pkg; Pkg.instantiate()'
 julia --project=. deps/build_local.jl --verbose
 julia --project=. -e 'using Facil; println(Facil.LIBFJL); println(Facil.fjl_build_id())'
 
-step "HttpTypes tests"
-julia --project=lib/HttpTypes -e 'using Pkg; Pkg.test()' 2>&1 | tee "$WORK/httptypes.log"
+step "HTTPTypes tests"
+julia --project=lib/HTTPTypes -e 'using Pkg; Pkg.test()' 2>&1 | tee "$WORK/httptypes.log"
 
 step "Facil tests (-t 4)"
 julia -t 4 --project=. -e 'using Pkg; Pkg.test()' 2>&1 | tee "$WORK/facil.log"
@@ -49,7 +49,7 @@ if [ -n "$JULIA110" ]; then
   rm -rf "$WORK/env110"
   "$JULIA110" --project="$WORK/env110" -e '
     using Pkg
-    Pkg.develop([PackageSpec(path="lib/HttpTypes"), PackageSpec(path=".")])
+    Pkg.develop([PackageSpec(path="lib/HTTPTypes"), PackageSpec(path=".")])
     Pkg.test("Facil"; julia_args=["-t", "4"])' 2>&1 | tee "$WORK/facil110.log"
 fi
 

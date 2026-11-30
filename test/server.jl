@@ -142,7 +142,7 @@ function app(req)
         join(("$k=$v" for (k, v) in headers(req)), "\n")
     elseif p == "/hcount"
         h = headers(req)
-        string(length(h), " ", F.HttpTypes.keys_len(h), " ", join(get_all(h, "x-dup"), ","), " ", get(h, "x-many-77", "-"))
+        string(length(h), " ", F.HTTPTypes.keys_len(h), " ", join(get_all(h, "x-dup"), ","), " ", get(h, "x-many-77", "-"))
     elseif p == "/info"
         string(method(req), " ", uri(req), " ", version(req), " ", something(query(uri(req)), "-"))
     elseif p == "/cookies"
