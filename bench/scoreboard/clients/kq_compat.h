@@ -84,12 +84,11 @@ static inline int kevent(int ep, const struct kevent *ch, int nch, struct kevent
   return k;
 }
 
-#ifndef CLOCK_MONOTONIC_RAW
-#define CLOCK_MONOTONIC_RAW CLOCK_MONOTONIC
-#endif
+/* CLOCK_MONOTONIC on Linux: the servers stamp messages with it (Julia time_ns, Node hrtime). */
 static inline uint64_t clock_gettime_nsec_np(clockid_t c) {
   struct timespec t;
-  clock_gettime(c, &t);
+  (void)c;
+  clock_gettime(CLOCK_MONOTONIC, &t);
   return (uint64_t)t.tv_sec * 1000000000ull + (uint64_t)t.tv_nsec;
 }
 #endif

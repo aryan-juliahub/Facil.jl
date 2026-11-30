@@ -14,6 +14,9 @@ on:
       side:
         description: 'node, facil or both'
         default: 'both'
+      set:
+        description: 'Space-separated row parameter overrides, e.g. 26.rate=300'
+        default: ''
 
 permissions:
   contents: read
@@ -45,9 +48,12 @@ jobs:
           ROWS: ${{ inputs.rows }}
           RUNS: ${{ inputs.runs }}
           SIDE: ${{ inputs.side }}
+          SETS: ${{ inputs.set }}
         run: |
           ulimit -n "$(ulimit -Hn)"
-          bench/scoreboard/run.sh ${ROWS:+--rows "$ROWS"} --runs "$RUNS" --side "$SIDE" --idle-min 80
+          sets=()
+          for kv in $SETS; do sets+=(--set "$kv"); done
+          bench/scoreboard/run.sh ${ROWS:+--rows "$ROWS"} --runs "$RUNS" --side "$SIDE" --idle-min 80 "${sets[@]}"
       - name: Record the machine
         if: always()
         run: |

@@ -795,7 +795,8 @@ def write_table(rows, results, facil_state, path):
     lines = [f'# Facil.jl vs Node.js scoreboard — {RUN_ID}', '',
              f'runs per cell: {ARGS.runs}{"; QUICK (short runs, client capped at 3 procs/threads: indicative only)" if ARGS.quick else ""}; sides: {ARGS.side}; '
              f'machine: {os.cpu_count()} cores; node {sh("node", "--version").stdout.strip()}'
-             f'; facil env: {" ".join(f"{k}={v}" for k, v in sorted(FACIL_ENV_VARS.items()))}', '',
+             f'; facil env: {" ".join(f"{k}={v}" for k, v in sorted(FACIL_ENV_VARS.items()))}'
+             + (f'; overrides: {" ".join(ARGS.set)}' if ARGS.set else ''), '',
              'Cells: median (min–max). ratio = facil/node for higher-is-better metrics, node/facil for lower-is-better, so >1 favours facil.',
              'Flags: client = load client reached 90% of its cores (number is a lower bound); busy = machine under the idle bar before a run '
              '(verdict NOISY); errors = non-2xx/reset/stuck responses seen.', '',
@@ -848,8 +849,16 @@ def main():
     ap.add_argument('--facil-env', action='append', default=[], metavar='KEY=VAL',
                     help='environment variable for every Facil server (repeatable; default JULIA_NUM_GC_THREADS=4, '
                          'which this overrides by key); recorded in the table header')
+    ap.add_argument('--set', action='append', default=[], metavar='ROW.KEY=VAL',
+                    help="override one client parameter of a row, e.g. 26.rate=300 (repeatable); recorded in the table header")
     ARGS = ap.parse_args()
     rows = json.load(open(os.path.join(S, 'rows.json')))['rows']
+    for kv in ARGS.set:
+        k, v = kv.split('=', 1)
+        rid, key = k.rsplit('.', 1)
+        for r in rows:
+            if r['id'] == rid:
+                r['params'][key] = int(v) if re.fullmatch(r'-?\d+', v) else float(v) if re.fullmatch(r'-?[\d.]+', v) else v
     FACIL_ENV_VARS = {**FACIL_ENV_DEFAULTS, **dict(kv.split('=', 1) for kv in ARGS.facil_env)}
     cli = dict(kv.split('=', 1) for kv in ARGS.facil_env)
     for r in rows:
