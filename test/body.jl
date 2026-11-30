@@ -410,7 +410,8 @@ end
             end
         end
         @test bad[] == 0
-        @test slowest[] < 10
+        # Shared CI runners are several times slower; a reader never woken still fails.
+        @test slowest[] < (get(ENV, "CI", "") == "true" ? 40 : 10)
         @test post(p, "/sticky", 2 << 20; piece = 50_000) == (200, string(2 << 20))
         # A second reader is refused instead of being left waiting for ever.
         s = Sockets.connect("127.0.0.1", p)
