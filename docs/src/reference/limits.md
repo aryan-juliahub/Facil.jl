@@ -163,15 +163,12 @@ exceptions (2026-11-25):
 | 12, 12-sysimg, 12-json, 13, 13-sysimg, 13-json | Start-up and first request | Julia start-up and compilation: 0.71 s to first response, 0.27 s for a first request |
 | 25 | 1 MB upload streamed through a task | 0.98× since 30 November (0.21× before). The reactor's socket reads are about two thirds of the server's CPU, and each chunk is still handed to a worker thread; `Stream(on_chunk)` avoids the hand-offs |
 | 31-p99, 31-cpu | Task handler at a light 10,000 req/s | Two thread crossings per request; `inline = true` avoids them |
-| 7-c10 | WebSocket echo of 256 KB messages, 10 connections | macOS kernel networking; to be rechecked on Linux |
+| 7-c10 | WebSocket echo of 256 KB messages, 10 connections | macOS kernel networking; to be rechecked on Linux. Passes since 30 November (1.03×) |
 | 26 | WebSocket broadcast to 10,000 subscribers | macOS socket memory; to be rechecked on Linux |
 | 21a-p99, 21a-p999, 32 | Tail latency and longest pause at 10,000 req/s | Julia GC pauses |
 
-Six more rows fail: two latency tails, at a light load and with 10 KB of
-garbage per request (0.80×, 0.55×), 256 KB WebSocket echo with 100 connections (0.98×, behind in
-every run, bound by the kernel), and three rows level with Node that flip on
-noise: the same echo with 1,000 connections (0.97×) and a new connection per
-request with 100 and 10 clients (0.996×, 0.98×). They are listed on the
+Two more rows fail: two latency tails, at a light load and with 10 KB of
+garbage per request (0.80×, 0.55×). They are listed on the
 [benchmarks](benchmarks.md#Failing-rows) page. Row A17 (10,000 keep-alive
 connections) passes but is unstable on macOS, from loopback stalls that a
 minimal C server shows too. All numbers were measured

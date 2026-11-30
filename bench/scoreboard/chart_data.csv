@@ -38,8 +38,8 @@ A22,Fixed 100k req/s: p99,p99_ms,lower,0.0588,0.0555,0.0602,0.091,0.0903,0.0911,
 A24,JSON parse 1 KB POST,rps,higher,135959,135638,136514,110912,110362,111367,node:http,1.226,PASS,,20261129-033504,
 A25a,Float sum handler (1e5 floats),rps,higher,87466,87457,87628,15479,15386,15566,node:http,5.651,PASS,,20261129-033504,
 A25b,FNV-1a over 4 KB handler,rps,higher,128470,128045,128544,102126,101322,102214,node:http,1.258,PASS,,20261129-033504,
-A26,"Task-based tiny handler, 4 Julia threads",rps,higher,191106,191076,193309,167171,165264,167175,node:http,1.143,PASS,,20261129-090223,
-A27,"HTTPS JSON, keep-alive",rps,higher,139099,138507,139552,123682,123087,124291,node:https,1.125,PASS,,20261129-090223,"HTTPS JSON, keep-alive"
+A26,"Task-based tiny handler, 4 Julia threads",rps,higher,195346,194416,196060,169071,168223,169189,node:http,1.155,PASS,,20261130-171520,
+A27,"HTTPS JSON, keep-alive",rps,higher,143687,142277,145387,125001,124751,125034,node:https,1.149,PASS,,20261130-171520,"HTTPS JSON, keep-alive"
 A28,"Memory per idle WebSocket (10,000 open)",bytes_per_conn,lower,351,310,360,639,632,644,uWebSockets.js,1.821,PASS,,20261129-090223,
 A29,"WebSocket echo 64 B, 100 connections",msgs_per_s,higher,270300,268102,275038,264963,261535,270780,uWebSockets.js,1.02,PASS,,20261129-090223,WebSocket echo 64 B (uWS)
 A30,"WebSocket echo 64 B, 100 connections, vs ws",msgs_per_s,higher,270300,268102,275038,210840,209472,212777,ws,1.282,PASS,,20261129-090223,
@@ -52,12 +52,12 @@ A30,"WebSocket echo 64 B, 100 connections, vs ws",msgs_per_s,higher,270300,26810
 6a,"Paced streaming from a Julia task, 10 x 1 KB, 1 ms apart",rps,higher,19141,19088,19144,8230,8134,8356,node:http,2.326,PASS,facil:client,20261129-033504,
 6b,"Paced streaming from a Julia task, 100 x 16 KB, 1 ms apart",rps,higher,1878,1871,1885,833,825,833,node:http,2.255,PASS,facil:client,20261129-033504,
 6c,"Paced streaming from a Julia task, 1000 x 1 KB, 1 ms apart",rps,higher,183,183,183,66.7,66.7,66.7,node:http,2.744,PASS,,20261129-033504,
-7-c10,"WebSocket echo 256 KB, 10 connections",msgs_per_s,higher,36143,35671,36280,36719,36515,36937,uWebSockets.js,0.9843,EXCEPTION,,20261129-090910,"WebSocket echo 256 KB, 10 conns (uWS)"
-7-c100,"WebSocket echo 256 KB, 100 connections",msgs_per_s,higher,28656,28650,28775,29296,29270,29337,uWebSockets.js,0.9782,FAIL,,20261129-090910,"WebSocket echo 256 KB, 100 conns (uWS)"
-7-c1000,"WebSocket echo 256 KB, 1000 connections",msgs_per_s,higher,19282,19246,19352,19909,19324,19941,uWebSockets.js,0.9685,FAIL,,20261129-090910,
-7b-64,"WebSocket echo 64 B, 10 connections",msgs_per_s,higher,247750,247548,248151,242809,241761,242986,uWebSockets.js,1.02,PASS,,20261129-090910,
-7b-1k,"WebSocket echo 1 KB, 10 connections",msgs_per_s,higher,245573,244844,246872,239543,239041,240043,uWebSockets.js,1.025,PASS,,20261129-090910,
-7b-16k,"WebSocket echo 16 KB, 10 connections",msgs_per_s,higher,188226,187751,189565,184649,183657,185185,uWebSockets.js,1.019,PASS,,20261129-090910,
+7-c10,"WebSocket echo 256 KB, 10 connections",msgs_per_s,higher,36844,36793,37015,35683,35451,36114,uWebSockets.js,1.033,PASS,,20261130-171520,"WebSocket echo 256 KB, 10 conns (uWS)"
+7-c100,"WebSocket echo 256 KB, 100 connections",msgs_per_s,higher,30404,30399,30452,29625,29573,29894,uWebSockets.js,1.026,PASS,,20261130-171520,"WebSocket echo 256 KB, 100 conns (uWS)"
+7-c1000,"WebSocket echo 256 KB, 1000 connections",msgs_per_s,higher,20263,17701,20293,20033,19889,20439,uWebSockets.js,1.011,PASS,,20261130-171520,
+7b-64,"WebSocket echo 64 B, 10 connections",msgs_per_s,higher,250765,250345,251205,244935,244017,245350,uWebSockets.js,1.024,PASS,,20261130-171520,
+7b-1k,"WebSocket echo 1 KB, 10 connections",msgs_per_s,higher,249650,248070,251584,242462,241330,242764,uWebSockets.js,1.03,PASS,,20261130-171520,
+7b-16k,"WebSocket echo 16 KB, 10 connections",msgs_per_s,higher,192527,192165,193756,186524,185895,187132,uWebSockets.js,1.032,PASS,,20261130-171520,
 8,"WebSocket permessage-deflate, 4 KB JSON echo, 100 connections",msgs_per_s,higher,58944,58770,59292,54721,54619,54814,uWebSockets.js,1.077,PASS,,20261129-090910,
 9,"10 MB chunked upload, buffered",rps,higher,718,713,734,490,489,495,node:http,1.465,PASS,,20261129-033504,
 10,"Memory, idle",rss_mb,lower,373,373,374,50.8,50.7,51,node:http,0.1362,EXCEPTION,,20261129-033504,
@@ -89,7 +89,7 @@ A30,"WebSocket echo 64 B, 100 connections, vs ws",msgs_per_s,higher,270300,26810
 24a,"Upload 10 MB, default body handling (no spooling)",rps,higher,1004,1000,1007,702,696,707,node:http,1.43,PASS,,20261129-033504,
 24b,"Upload 100 MB, default body handling (no spooling)",rps,higher,121,121,122,74.8,74.7,75.1,node:http,1.618,PASS,,20261129-033504,
 25,Upload 1 MB streamed through a task: requests per server CPU-second,req_per_cpu_s,higher,10345,10258,10695,10570,9945,10646,node:http,0.9787,EXCEPTION,,20261130-142021,
-26,"WebSocket broadcast, 10,000 subscribers x 100 Hz",deliveries_per_s,higher,207619,117388,210447,254589,155343,269491,uWebSockets.js,0.8155,EXCEPTION,"facil:errors, node:errors",20261129-090910,
+26,"WebSocket broadcast, 10,000 subscribers x 100 Hz",deliveries_per_s,higher,201868,168948,204151,229232,227072,271900,uWebSockets.js,0.8806,EXCEPTION,"facil:errors, node:errors",20261130-171520,
 27,Streamed gzip of 100 KB JSON,rps,higher,11093,11052,11108,6932,6731,6965,node:http,1.6,PASS,,20261129-033504,"Streamed gzip, 100 KB JSON"
 28a,Whole response 32 KB (gather-write),rps,higher,150656,150357,151467,106656,106357,106656,node:http,1.413,PASS,facil:client,20261129-033504,
 28b,Whole response 100 KB (gather-write),rps,higher,87904,87872,88160,72085,71904,72768,node:http,1.219,PASS,facil:client,20261129-054437,

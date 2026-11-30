@@ -159,21 +159,20 @@ cell on a machine checked idle before each run, Facil servers with
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/src/assets/bench-throughput-dark.svg">
-  <img alt="Dumbbell chart of requests per second for Facil.jl and Node.js on 23 scoreboard rows. Facil is ahead on 21, from 1.01× to 1.60×; behind on 256 KB WebSocket echo with 10 connections (0.98×, approved exception) and with 100 connections (0.98×)." src="docs/src/assets/bench-throughput-light.svg" width="830">
+  <img alt="Dumbbell chart of requests per second for Facil.jl and Node.js on 23 scoreboard rows. Facil is ahead on all 23, from 1.01× to 1.60×." src="docs/src/assets/bench-throughput-light.svg" width="830">
 </picture>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/src/assets/bench-ratio-dark.svg">
-  <img alt="Facil ÷ Node ratio for all 100 scoreboard rows, sorted, log scale: 79 rows at or above 1.0×, 4 failing rows (2 within 5% of Node, the worst 0.55×), and 17 approved exceptions, the lowest being start-up (0.041×) and first request (0.0073×)." src="docs/src/assets/bench-ratio-light.svg" width="830">
+  <img alt="Facil ÷ Node ratio for all 100 scoreboard rows, sorted, log scale: 82 rows at or above 1.0×, 2 failing rows (0.80× and 0.55×), and 16 approved exceptions, the lowest being start-up (0.041×) and first request (0.0073×)." src="docs/src/assets/bench-ratio-light.svg" width="830">
 </picture>
 
-**79 pass, 4 fail, 17 approved exceptions.** Two failing rows are latency
+**82 pass, 2 fail, 16 approved exceptions.** The two failing rows are latency
 tails (22 0.80×, 21c 0.55×), where Julia's GC pauses show; 21b-p99 passes
 (2.00×) with the server started with `--heap-target-increment=64M`.
-7-c100 (256 KB WebSocket echo, 100 connections, 0.98×) is bound by the
-kernel's socket copies like the server it is compared with. 7-c1000 (0.97×)
-is level with Node and flips on noise, as do four rows that pass (A6, A7,
-A15c, 29). A new connection per request (23a 1.04×, 23b 1.08×) passes since
+The 256 KB WebSocket echo rows (7-c10, 7-c100, 7-c1000) pass at 1.03×, 1.03×
+and 1.01× since facil.io patch 29 unmasks on aligned addresses; 7-c1000 is
+still close to Node, as are four other rows that pass (A6, A7, A15c, 29). A new connection per request (23a 1.04×, 23b 1.08×) passes since
 facil.io patch 30 sends a closing reply and its FIN in one segment. A17 (10,000 keep-alive connections) passes
 at 1.46× but is unstable on macOS (1.67×, 0.66×, 0.94× and 1.46× in four
 sessions), from loopback stalls that a minimal C server shows too. Memory per
@@ -181,7 +180,7 @@ idle WebSocket (A28) is 351 bytes against Node's 639: the 1,653 measured
 earlier was garbage from the upgrades not yet collected, and the row now
 samples after a full collection on both sides. The exceptions are Julia
 start-up, memory and first-request compile time, GC tail latency, task
-hand-offs and two macOS WebSocket rows (7-c10, and 26 at 0.82×). See Known limits below.
+hand-offs and the macOS WebSocket broadcast row (26 at 0.88×). See Known limits below.
 
 | Row | Facil | Node | Ratio | Verdict |
 |---|---|---|---|---|
