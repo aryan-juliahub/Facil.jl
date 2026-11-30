@@ -1,7 +1,7 @@
 export HeaderName, InvalidHeaderName, header, as_str, from_lowercase, from_static, @hn_str
 
 """
-    InvalidHeaderName <: HttpError
+    InvalidHeaderName <: HTTPError
 
 Thrown by [`HeaderName`](@ref), and by every [`HeaderMap`](@ref) function that
 has to build a name from a string, when the source is not a valid header field
@@ -18,7 +18,7 @@ julia> tryparse(HeaderName, "") === nothing
 true
 ```
 """
-struct InvalidHeaderName <: HttpError end
+struct InvalidHeaderName <: HTTPError end
 Base.showerror(io::IO, ::InvalidHeaderName) = print(io, "invalid HTTP header name")
 
 const MAX_HEADER_NAME_LEN = (1 << 16) - 1

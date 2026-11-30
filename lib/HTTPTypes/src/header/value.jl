@@ -1,7 +1,7 @@
 export HeaderValue, InvalidHeaderValue, ToStrError, to_str, is_sensitive, set_sensitive, @hv_str
 
 """
-    InvalidHeaderValue <: HttpError
+    InvalidHeaderValue <: HTTPError
 
 Thrown by [`HeaderValue`](@ref), and by every [`HeaderMap`](@ref) function that
 converts a value, when the source holds a forbidden byte: a control byte other
@@ -16,11 +16,11 @@ ERROR: failed to parse header value
 [...]
 ```
 """
-struct InvalidHeaderValue <: HttpError end
+struct InvalidHeaderValue <: HTTPError end
 Base.showerror(io::IO, ::InvalidHeaderValue) = print(io, "failed to parse header value")
 
 """
-    ToStrError <: HttpError
+    ToStrError <: HTTPError
 
 Thrown by [`to_str`](@ref) when a [`HeaderValue`](@ref) holds a byte outside
 visible ASCII (and tab). The message is `failed to convert header to a str`.
@@ -32,7 +32,7 @@ ERROR: failed to convert header to a str
 [...]
 ```
 """
-struct ToStrError <: HttpError end
+struct ToStrError <: HTTPError end
 Base.showerror(io::IO, ::ToStrError) = print(io, "failed to convert header to a str")
 
 """

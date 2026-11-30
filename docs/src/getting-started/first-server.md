@@ -106,7 +106,7 @@ body:   10 bytes
 
 | Accessor | Gives | Type |
 |:--|:--|:--|
-| [`method`](@ref)`(req)` | the request method; compare with `Methods.GET`, `Methods.POST`, ... | [`HttpMethod`](@ref) |
+| [`method`](@ref)`(req)` | the request method; compare with `Methods.GET`, `Methods.POST`, ... | [`HTTPMethod`](@ref) |
 | [`uri`](@ref)`(req)` | the request target | [`Uri`](@ref) |
 | [`path`](@ref)`(uri(req))` | the path, as sent (not percent-decoded) | `String` |
 | [`query`](@ref)`(uri(req))` | the query string after `?`, or `nothing` | `String` or `nothing` |

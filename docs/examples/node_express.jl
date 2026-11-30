@@ -6,13 +6,13 @@ json(data; status = StatusCodes.OK) =                       # res.status(s).json
     Response(status, JSON.json(data); headers = [header.CONTENT_TYPE => "application/json"])
 
 struct Route
-    method::HttpMethod
+    method::HTTPMethod
     segments::Vector{String}                                # "/users/:id" -> ["users", ":id"]
     handler::Function
 end
 
 const ROUTES = Route[]
-route(handler, m::HttpMethod, pattern::String) =            # app.get(pattern, handler)
+route(handler, m::HTTPMethod, pattern::String) =            # app.get(pattern, handler)
     push!(ROUTES, Route(m, split(pattern, '/'; keepempty = false), handler))
 
 function match_route(r::Route, segments)

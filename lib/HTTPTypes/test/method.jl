@@ -6,14 +6,14 @@
 end
 
 @testset "method::test_invalid_method" begin
-    @test_throws InvalidMethod HttpMethod("")
-    @test_throws InvalidMethod HttpMethod(UInt8[])
-    @test_throws InvalidMethod HttpMethod([0xc0])
-    @test_throws InvalidMethod HttpMethod([0x10])
-    @test tryparse(HttpMethod, "") === nothing
-    @test tryparse(HttpMethod, UInt8[]) === nothing
-    @test tryparse(HttpMethod, [0xc0]) === nothing
-    @test tryparse(HttpMethod, [0x10]) === nothing
+    @test_throws InvalidMethod HTTPMethod("")
+    @test_throws InvalidMethod HTTPMethod(UInt8[])
+    @test_throws InvalidMethod HTTPMethod([0xc0])
+    @test_throws InvalidMethod HTTPMethod([0x10])
+    @test tryparse(HTTPMethod, "") === nothing
+    @test tryparse(HTTPMethod, UInt8[]) === nothing
+    @test tryparse(HTTPMethod, [0xc0]) === nothing
+    @test tryparse(HTTPMethod, [0x10]) === nothing
 end
 
 @testset "method::test_is_idempotent" begin
@@ -26,22 +26,22 @@ end
 end
 
 @testset "method::test_extension_method" begin
-    @test HttpMethod("WOW") == "WOW"
-    @test HttpMethod("wOw!!") == "wOw!!"
+    @test HTTPMethod("WOW") == "WOW"
+    @test HTTPMethod("wOw!!") == "wOw!!"
     long = "This_is_a_very_long_method.It_is_valid_but_unlikely."
-    @test HttpMethod(long) == long
-    @test HttpMethod(fill(UInt8('A'), 15)) == HttpMethod("A"^15)
-    @test HttpMethod(fill(UInt8('A'), 16)) == HttpMethod("A"^16)
+    @test HTTPMethod(long) == long
+    @test HTTPMethod(fill(UInt8('A'), 15)) == HTTPMethod("A"^15)
+    @test HTTPMethod(fill(UInt8('A'), 16)) == HTTPMethod("A"^16)
 end
 
 @testset "method::test_extension_method_chars" begin
     for c in "!#\$%&'*+-.^_`|~0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
-        @test HttpMethod(string(c)) == string(c)
+        @test HTTPMethod(string(c)) == string(c)
     end
 end
 
 @testset "method::doc examples" begin
-    @test Methods.GET == HttpMethod(b"GET")
+    @test Methods.GET == HTTPMethod(b"GET")
     @test is_idempotent(Methods.GET)
     @test as_str(Methods.POST) == "POST"
 end

@@ -13,7 +13,7 @@ default, the whole body.
 
 | Accessor | Type | What it is |
 |---|---|---|
-| [`method`](@ref)`(req)` | [`HttpMethod`](@ref) | `Methods.GET`, `Methods.POST`, ... or an extension method |
+| [`method`](@ref)`(req)` | [`HTTPMethod`](@ref) | `Methods.GET`, `Methods.POST`, ... or an extension method |
 | [`uri`](@ref)`(req)` | [`Uri`](@ref) | the request target: [`path`](@ref)`(uri(req))` and [`query`](@ref)`(uri(req))` |
 | [`version`](@ref)`(req)` | [`Version`](@ref) | `Versions.HTTP_11` or `Versions.HTTP_10` |
 | [`headers`](@ref)`(req)` | [`HeaderMap`](@ref) | every header line, names lowercased |
@@ -45,7 +45,7 @@ body bytes: 5
 
 ## Method
 
-`method(req)` is an [`HttpMethod`](@ref). Compare it with the constants in
+`method(req)` is an [`HTTPMethod`](@ref). Compare it with the constants in
 [`Methods`](@ref) or with a string:
 
 ```@example requests

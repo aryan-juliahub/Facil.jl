@@ -6,12 +6,12 @@ end
 
 @testset "patterns::method_constants" begin
     for name in ("GET", "POST", "CUSTOM")
-        m = HttpMethod(codeunits(name))
+        m = HTTPMethod(codeunits(name))
         @test _pattern_method(m) == name
         @test get(Dict(Methods.GET => "GET", Methods.POST => "POST"), m, "CUSTOM") == name
     end
     @test Methods.GET === Methods.GET
-    @test HttpMethod("CUSTOM") === HttpMethod("CUSTOM")
+    @test HTTPMethod("CUSTOM") === HTTPMethod("CUSTOM")
 end
 
 @testset "patterns::status_code_constants" begin

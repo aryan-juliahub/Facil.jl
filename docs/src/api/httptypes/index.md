@@ -27,13 +27,13 @@ using HTTPTypes
 | Page | What it covers |
 |:--|:--|
 | [Requests and responses](messages.md) | [`Request`](@ref), [`Response`](@ref), their parts and accessors |
-| [Methods](methods.md) | [`HttpMethod`](@ref), `Methods.GET` and friends |
+| [Methods](methods.md) | [`HTTPMethod`](@ref), `Methods.GET` and friends |
 | [Status codes](status.md) | [`StatusCode`](@ref), every `StatusCodes` constant |
 | [Versions](versions.md) | [`Version`](@ref), `Versions.HTTP_11` |
 | [Headers](headers.md) | [`HeaderName`](@ref), [`HeaderValue`](@ref), [`HeaderMap`](@ref), every `header` constant |
 | [URIs](uri.md) | [`Uri`](@ref) and its components |
 | [Extensions](extensions.md) | [`Extensions`](@ref), typed data attached to a message |
-| [Errors](errors.md) | [`HttpError`](@ref) and its subtypes |
+| [Errors](errors.md) | [`HTTPError`](@ref) and its subtypes |
 
 ## A first look
 
@@ -54,10 +54,10 @@ These rules hold across the package.
 
 **Constructors validate and throw; `tryparse` returns `nothing`.** Every type
 that can be built from text has both forms. The errors are all subtypes of
-[`HttpError`](@ref).
+[`HTTPError`](@ref).
 
 ```@repl index
-tryparse(HttpMethod, "G T")
+tryparse(HTTPMethod, "G T")
 tryparse(Uri, "/has space")
 try
     HeaderName("bad name")
@@ -110,7 +110,7 @@ as_str
 
 | Rust `http` crate | HTTPTypes |
 |:--|:--|
-| `http::Method`, `Method::GET` | [`HttpMethod`](@ref), `Methods.GET` |
+| `http::Method`, `Method::GET` | [`HTTPMethod`](@ref), `Methods.GET` |
 | `StatusCode::NOT_FOUND`, `.as_u16()` | `StatusCodes.NOT_FOUND`, `UInt16(s)` |
 | `Version::HTTP_11` | `Versions.HTTP_11` |
 | `header::CONTENT_TYPE` | `header.CONTENT_TYPE` |
@@ -135,7 +135,7 @@ as_str
 | `http::Error`, `err.get_ref()` | [`HTTPTypes.Error`](@ref), [`HTTPTypes.get_ref`](@ref)`(err)` |
 | `Bytes` | `String` |
 
-`Method` is spelled `HttpMethod` because `Method` is taken by `Base.Method`.
+`Method` is spelled `HTTPMethod` because `Method` is taken by `Base.Method`.
 
 ## All names
 
@@ -148,7 +148,7 @@ HTTPTypes
 [`status`](@ref), [`version`](@ref), [`headers`](@ref), [`extensions`](@ref),
 [`body`](@ref)
 
-**Methods:** [`HttpMethod`](@ref), [`Methods`](@ref), [`is_safe`](@ref),
+**Methods:** [`HTTPMethod`](@ref), [`Methods`](@ref), [`is_safe`](@ref),
 [`is_idempotent`](@ref)
 
 **Status codes:** [`StatusCode`](@ref), [`StatusCodes`](@ref),
@@ -177,7 +177,7 @@ HTTPTypes
 
 **Extensions:** [`Extensions`](@ref)
 
-**Errors:** [`HttpError`](@ref), [`InvalidMethod`](@ref),
+**Errors:** [`HTTPError`](@ref), [`InvalidMethod`](@ref),
 [`InvalidStatusCode`](@ref), [`InvalidHeaderName`](@ref),
 [`InvalidHeaderValue`](@ref), [`ToStrError`](@ref), [`MaxSizeReached`](@ref),
 [`InvalidUri`](@ref), [`InvalidUriParts`](@ref)

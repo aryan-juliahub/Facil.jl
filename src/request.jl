@@ -67,7 +67,7 @@ without a body.
 """
 @noinline function read_request(h::Ptr{Cvoid})
     r = unsafe_load(@ccall LIBFJL.fjl_req_read(h::Ptr{Cvoid})::Ptr{CRequest})
-    m = HttpMethod(r.method.ptr, r.method.len)
+    m = HTTPMethod(r.method.ptr, r.method.len)
     u = HTTPTypes.uri_from_target(r.path.ptr, r.path.len, r.query.ptr, r.query.len)
     v = 1 <= r.version <= 5 ? @inbounds(VERSIONS[r.version]) : Versions.HTTP_11
     hm = read_headers(r)

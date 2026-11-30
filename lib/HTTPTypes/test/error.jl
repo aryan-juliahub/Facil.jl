@@ -10,7 +10,7 @@
     ie = HTTPTypes.get_ref(err)
     @test !(ie isa InvalidHeaderValue)
     @test ie isa InvalidStatusCode
-    @test err isa HttpError
+    @test err isa HTTPError
 end
 
 @testset "error: wrapper behaviour" begin

@@ -226,7 +226,7 @@ julia> close(server)
 ```
 """
 struct RequestHead
-    method::HttpMethod
+    method::HTTPMethod
     uri::Uri
     version::Version
     headers::HeaderMap{HeaderValue}
@@ -620,7 +620,7 @@ pending_bodies() = sum(i -> (lock(PENDING_LOCKS[i]); n = length(PENDING[i]); unl
 
 function read_head(h::Ptr{Cvoid}, content_length::Integer)
     r = unsafe_load(@ccall LIBFJL.fjl_req_read(h::Ptr{Cvoid})::Ptr{CRequest})
-    m = HttpMethod(r.method.ptr, r.method.len)
+    m = HTTPMethod(r.method.ptr, r.method.len)
     u = HTTPTypes.uri_from_target(r.path.ptr, r.path.len, r.query.ptr, r.query.len)
     v = 1 <= r.version <= 5 ? @inbounds(VERSIONS[r.version]) : Versions.HTTP_11
     RequestHead(m, u, v, read_headers(r), Int(content_length))

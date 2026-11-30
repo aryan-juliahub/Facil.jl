@@ -116,7 +116,7 @@ keyword throws an `ArgumentError` that names the closest valid one.
 - **Constants live in submodules:** `Methods.GET`, `StatusCodes.OK`,
   `Versions.HTTP_11`, `header.CONTENT_TYPE` (lower-case `header`). There is no
   bare `GET` or `OK`.
-- **The method type is `HttpMethod`.** `Method` is Julia's own reflection type.
+- **The method type is `HTTPMethod`.** `Method` is Julia's own reflection type.
 - **Never mutate a body after returning it,** or a byte vector after writing it
   to a stream. Bodies are sent without a copy and may still be in flight.
 - **Do not block on the reactor:** not in an `inline = true` handler, a WebSocket

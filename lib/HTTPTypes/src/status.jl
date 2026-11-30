@@ -2,7 +2,7 @@ export StatusCode, StatusCodes, InvalidStatusCode, canonical_reason,
     is_informational, is_success, is_redirection, is_client_error, is_server_error
 
 """
-    InvalidStatusCode <: HttpError
+    InvalidStatusCode <: HTTPError
 
 Thrown by [`StatusCode`](@ref) (and by anything that converts to one, such as
 `Response(; status = ...)`) for an integer outside `100:999`, or for text that
@@ -19,7 +19,7 @@ julia> tryparse(StatusCode, 1000) === nothing
 true
 ```
 """
-struct InvalidStatusCode <: HttpError end
+struct InvalidStatusCode <: HTTPError end
 Base.showerror(io::IO, ::InvalidStatusCode) = print(io, "invalid status code")
 
 """

@@ -1,5 +1,5 @@
 """
-    HttpError <: Exception
+    HTTPError <: Exception
 
 Supertype of every error this package throws.
 
@@ -16,7 +16,7 @@ Supertype of every error this package throws.
 
 [`HTTPTypes.Error`](@ref) wraps any of them in one concrete type.
 
-Catch `HttpError` to handle every validation failure in one place. Lookups that
+Catch `HTTPError` to handle every validation failure in one place. Lookups that
 miss throw the usual Base errors instead (`KeyError`), and passing a value of the
 wrong type is a `MethodError` or `ArgumentError`.
 
@@ -25,25 +25,25 @@ wrong type is a `MethodError` or `ArgumentError`.
 julia> try
            Request(; method = "G T")
        catch e
-           e isa HttpError, sprint(showerror, e)
+           e isa HTTPError, sprint(showerror, e)
        end
 (true, "invalid HTTP method")
 ```
 """
-abstract type HttpError <: Exception end
-export HttpError
+abstract type HTTPError <: Exception end
+export HTTPError
 
 """
-    HTTPTypes.Error(err::HttpError)
+    HTTPTypes.Error(err::HTTPError)
 
-One concrete error type that wraps any [`HttpError`](@ref) (the crate's general
+One concrete error type that wraps any [`HTTPError`](@ref) (the crate's general
 `http::Error`). Not exported.
 
 Nothing in this package throws an `Error`; it exists for code that wants to store
 or return a single error type.
 
 # Arguments
-- `err::HttpError`: the error to wrap. An `Error` is returned unchanged, so errors
+- `err::HTTPError`: the error to wrap. An `Error` is returned unchanged, so errors
   never nest.
 
 # Returns
@@ -66,13 +66,13 @@ julia> sprint(showerror, err)
 "invalid HTTP method"
 ```
 """
-struct Error <: HttpError
-    inner::HttpError
-    Error(e::HttpError) = e isa Error ? e : new(e)
+struct Error <: HTTPError
+    inner::HTTPError
+    Error(e::HTTPError) = e isa Error ? e : new(e)
 end
 
 """
-    HTTPTypes.get_ref(e::HTTPTypes.Error) -> HttpError
+    HTTPTypes.get_ref(e::HTTPTypes.Error) -> HTTPError
 
 The specific error wrapped by an [`HTTPTypes.Error`](@ref). Not exported.
 
@@ -86,7 +86,7 @@ InvalidStatusCode()
 """
 get_ref(e::Error) = getfield(e, :inner)
 
-Base.convert(::Type{Error}, e::HttpError) = Error(e)
+Base.convert(::Type{Error}, e::HTTPError) = Error(e)
 Base.showerror(io::IO, e::Error) = showerror(io, get_ref(e))
 function Base.show(io::IO, e::Error)
     print(io, "HTTPTypes.Error(")

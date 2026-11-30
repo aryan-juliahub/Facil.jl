@@ -21,7 +21,7 @@ const _UE_EMPTY = 0x0b
 const _UE_SCHEME_TOO_LONG = 0x0c
 
 """
-    InvalidUri <: HttpError
+    InvalidUri <: HTTPError
 
 Thrown when text does not parse as a [`Uri`](@ref) or as one of its components
 ([`Scheme`](@ref), [`Authority`](@ref), [`PathAndQuery`](@ref), [`Port`](@ref)).
@@ -61,12 +61,12 @@ julia> try
 :Empty
 ```
 """
-struct InvalidUri <: HttpError
+struct InvalidUri <: HTTPError
     kind::Symbol
 end
 
 """
-    InvalidUriParts <: HttpError
+    InvalidUriParts <: HTTPError
 
 Thrown by `Uri(parts::UriParts)` and by the keyword form `Uri(; scheme,
 authority, path_and_query)` when the components given do not make a URI: a
@@ -91,7 +91,7 @@ julia> try
 (true, :SchemeMissing)
 ```
 """
-struct InvalidUriParts <: HttpError
+struct InvalidUriParts <: HTTPError
     err::InvalidUri
 end
 

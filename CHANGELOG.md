@@ -239,10 +239,13 @@ First version. Nothing has been released or registered yet.
 - The package is named `HTTPTypes` (it was `HttpTypes`), in `lib/HTTPTypes`,
   matching the acronym spelling of `HTTP.jl`. The UUID is unchanged. It was
   never registered under the old name, so there is no alias.
+- The method type is `HTTPMethod` (it was `HttpMethod`) and the error supertype
+  is `HTTPError` (it was `HttpError`), with the same acronym spelling. There
+  are no aliases.
 - `isequal` between a `HeaderName` or `HeaderValue` and a string (or bytes) is
   `false`, so that values that are `isequal` hash alike; `==` still compares
   across types. `HTTPTypes.standard_header(i)` checks its index.
-- Port of the Rust `http` crate 1.5.0 in `lib/HTTPTypes`: `HttpMethod`,
+- Port of the Rust `http` crate 1.5.0 in `lib/HTTPTypes`: `HTTPMethod`,
   `StatusCode`, `Version`, `HeaderName`, `HeaderValue`, `HeaderMap`, `Uri` and
   its parts, `Extensions`, `Request`, `Response`, and the crate's error types,
   with the crate's tests translated.

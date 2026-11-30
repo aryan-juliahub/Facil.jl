@@ -49,14 +49,14 @@ Response(StatusCodes.NOT_FOUND)       # status 404, body nothing
 Response(404, "not found")            # an integer status works next to a body
 lens = map(length, res)               # Response{Int} with body 2
 
-tryparse(HttpMethod, "G T")           # nothing
+tryparse(HTTPMethod, "G T")           # nothing
 # Request(; method = "G T")           # throws InvalidMethod
 # Response(404)                       # throws ArgumentError: status or body?
 ```
 
 Rules that hold across the package:
 
-- Constructors validate and throw a subtype of `HttpError`; `tryparse(T, src)`
+- Constructors validate and throw a subtype of `HTTPError`; `tryparse(T, src)`
   returns `nothing` instead.
 - Strings convert wherever a typed value is expected (`req.method = "PUT"`,
   `headers[name] = "value"`).
@@ -69,7 +69,7 @@ Rules that hold across the package:
 
 | `http` crate | HTTPTypes.jl |
 |---|---|
-| `Method`, `Method::GET` | `HttpMethod`, `Methods.GET` |
+| `Method`, `Method::GET` | `HTTPMethod`, `Methods.GET` |
 | `StatusCode::NOT_FOUND`, `as_u16()` | `StatusCodes.NOT_FOUND`, `UInt16(s)` |
 | `Version::HTTP_11` | `Versions.HTTP_11` |
 | `header::CONTENT_TYPE` | `header.CONTENT_TYPE` |

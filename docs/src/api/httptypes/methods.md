@@ -4,13 +4,13 @@ CurrentModule = HTTPTypes
 
 # Methods
 
-This page documents [`HttpMethod`](@ref), the type of a request's method, and
+This page documents [`HTTPMethod`](@ref), the type of a request's method, and
 the `Methods` constants. Use it when you branch on the method of a request or
 need to know which methods count as safe or idempotent.
 
 ## Using methods
 
-`method(req)` returns an `HttpMethod`. Compare it with a constant or with a
+`method(req)` returns an `HTTPMethod`. Compare it with a constant or with a
 string:
 
 ```@repl methods
@@ -24,7 +24,7 @@ The ten standard methods are constants. Any other valid token is an extension
 method and works the same way:
 
 ```@repl methods
-purge = HttpMethod("PURGE")
+purge = HTTPMethod("PURGE")
 purge == "PURGE", is_safe(purge)
 ```
 
@@ -32,7 +32,7 @@ Methods are case-sensitive, as HTTP requires. `"get"` is a valid token, but it
 is not `GET`:
 
 ```@repl methods
-HttpMethod("get") == Methods.GET
+HTTPMethod("get") == Methods.GET
 ```
 
 The constants and their properties:
@@ -46,7 +46,7 @@ Markdown.parse("| Constant | Token | Safe | Idempotent |\n|:--|:--|:--|:--|\n" *
 ## Reference
 
 ```@docs
-HttpMethod
+HTTPMethod
 Methods
 is_safe
 is_idempotent

@@ -78,7 +78,7 @@ function test_request(method, target, body = ""; headers = HeaderMap{HeaderValue
                       route_params = (), version::Version = Versions.HTTP_11)
     hm = headers isa HeaderMap{HeaderValue} ? copy(headers) : HeaderMap{HeaderValue}(headers)
     isempty(cookies) || append!(hm, header.COOKIE, HeaderValue(join((string(k, "=", v) for (k, v) in cookies), "; ")))
-    req = Request(HttpMethod(method), Uri(target), version, hm, Extensions(), request_body(body))
+    req = Request(HTTPMethod(method), Uri(target), version, hm, Extensions(), request_body(body))
     isempty(route_params) || insert!(extensions(req), test_route_params(route_params))
     req
 end

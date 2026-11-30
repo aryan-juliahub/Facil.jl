@@ -13,7 +13,7 @@ it against the HTTP.jl version you use; every Facil example is run.
 
 - **Types.** An HTTP.jl handler takes an `HTTP.Request` whose method and target
   are strings and whose body is bytes. A Facil handler takes an HTTPTypes
-  [`Request`](@ref)`{String}`: the method is an [`HttpMethod`](@ref), the
+  [`Request`](@ref)`{String}`: the method is an [`HTTPMethod`](@ref), the
   target a parsed [`Uri`](@ref), headers a [`HeaderMap`](@ref), the body a
   `String`.
 - **One handler style.** HTTP.jl has request handlers (`HTTP.serve`) and stream

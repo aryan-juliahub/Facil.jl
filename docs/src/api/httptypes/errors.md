@@ -9,7 +9,7 @@ decide what to catch around code that builds HTTP values from untrusted text.
 
 ## Handling errors
 
-All of them are subtypes of [`HttpError`](@ref), so one `catch` covers every
+All of them are subtypes of [`HTTPError`](@ref), so one `catch` covers every
 validation failure:
 
 ```@repl errors
@@ -18,7 +18,7 @@ function parse_target(text)
     try
         Uri(text)
     catch e
-        e isa HttpError || rethrow()
+        e isa HTTPError || rethrow()
         "rejected: " * sprint(showerror, e)
     end
 end
@@ -35,7 +35,7 @@ tryparse(HeaderValue, "line\nbreak") === nothing
 
 | Error | Message | Thrown by |
 |:--|:--|:--|
-| [`InvalidMethod`](@ref) | `invalid HTTP method` | [`HttpMethod`](@ref), `Request(; method)` |
+| [`InvalidMethod`](@ref) | `invalid HTTP method` | [`HTTPMethod`](@ref), `Request(; method)` |
 | [`InvalidStatusCode`](@ref) | `invalid status code` | [`StatusCode`](@ref), `Response(; status)` |
 | [`InvalidHeaderName`](@ref) | `invalid HTTP header name` | [`HeaderName`](@ref), [`HeaderMap`](@ref) writes, [`entry`](@ref) |
 | [`InvalidHeaderValue`](@ref) | `failed to parse header value` | [`HeaderValue`](@ref), [`HeaderMap`](@ref) writes |
@@ -44,13 +44,13 @@ tryparse(HeaderValue, "line\nbreak") === nothing
 | [`InvalidUri`](@ref) | depends on `kind` | [`Uri`](@ref), [`Scheme`](@ref), [`Authority`](@ref), [`PathAndQuery`](@ref), [`Port`](@ref) |
 | [`InvalidUriParts`](@ref) | depends on the cause | `Uri(parts)`, `Uri(; scheme, authority, path_and_query)` |
 
-Lookups that miss are not `HttpError`s: `headers[name]` and `extensions[T]`
+Lookups that miss are not `HTTPError`s: `headers[name]` and `extensions[T]`
 throw `KeyError`, like a `Dict`.
 
 ## Reference
 
 ```@docs
-HttpError
+HTTPError
 InvalidMethod
 InvalidStatusCode
 InvalidHeaderName

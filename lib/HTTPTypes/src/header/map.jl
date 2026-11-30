@@ -3,7 +3,7 @@ export HeaderMap, MaxSizeReached, get_all, keys_len, remove!, drain!, extend!, r
     insert_mult!, remove_entry!, remove_entry_mult!
 
 """
-    MaxSizeReached <: HttpError
+    MaxSizeReached <: HTTPError
 
 Thrown when a [`HeaderMap`](@ref) would grow past its limit: more than 24,576
 distinct names, or a capacity above that asked of `HeaderMap{T}(capacity)`,
@@ -16,7 +16,7 @@ ERROR: max size reached
 [...]
 ```
 """
-struct MaxSizeReached <: HttpError end
+struct MaxSizeReached <: HTTPError end
 Base.showerror(io::IO, ::MaxSizeReached) = print(io, "max size reached")
 
 const _H_MAX_SIZE = 1 << 15

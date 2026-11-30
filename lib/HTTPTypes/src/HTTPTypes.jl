@@ -8,13 +8,13 @@ port of the Rust `http` crate, version 1.5.0, with the crate's validation rules.
 The package only describes HTTP messages; it does no I/O. Values are validated
 when they are built, so a `Request` or `Response` you hold is always well formed.
 
-- [`HttpMethod`](@ref) and `Methods`, [`StatusCode`](@ref) and `StatusCodes`,
+- [`HTTPMethod`](@ref) and `Methods`, [`StatusCode`](@ref) and `StatusCodes`,
   [`Version`](@ref) and `Versions`
 - [`HeaderName`](@ref) and `header`, [`HeaderValue`](@ref), [`HeaderMap`](@ref)
 - [`Uri`](@ref) with [`Scheme`](@ref), [`Authority`](@ref), [`PathAndQuery`](@ref),
   [`Port`](@ref)
 - [`Request`](@ref), [`Response`](@ref), [`Extensions`](@ref)
-- every error is an [`HttpError`](@ref)
+- every error is an [`HTTPError`](@ref)
 
 Constructors throw on invalid input; `tryparse(T, src)` returns `nothing` instead.
 `show` prints Julia that reads back (`Methods.GET`, `hn"accept"`, `uri"/a"`);

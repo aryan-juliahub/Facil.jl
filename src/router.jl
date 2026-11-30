@@ -1,5 +1,5 @@
 mutable struct RouteEntry
-    method::Union{HttpMethod,Nothing}
+    method::Union{HTTPMethod,Nothing}
     handler::Any
     names::Vector{String}
 end
@@ -76,7 +76,7 @@ See also the [routing guide](@ref routing-guide).
 """
 mutable struct Router
     root::RouteNode
-    routes::Vector{Tuple{Union{HttpMethod,Nothing},String,Any}}
+    routes::Vector{Tuple{Union{HTTPMethod,Nothing},String,Any}}
     middleware::Vector{Any}
     app::Any
     not_found::Any
@@ -84,7 +84,7 @@ mutable struct Router
 end
 
 Router(; not_found = nothing, options::Bool = true) =
-    Router(RouteNode(), Tuple{Union{HttpMethod,Nothing},String,Any}[], Any[], nothing, not_found, options)
+    Router(RouteNode(), Tuple{Union{HTTPMethod,Nothing},String,Any}[], Any[], nothing, not_found, options)
 
 function Base.show(io::IO, r::Router)
     n, m = length(r.routes), length(r.middleware)
@@ -93,10 +93,10 @@ function Base.show(io::IO, r::Router)
     print(io, ")")
 end
 
-const RouteMethods = Union{AbstractString,HttpMethod,AbstractVector,Tuple}
+const RouteMethods = Union{AbstractString,HTTPMethod,AbstractVector,Tuple}
 
-_route_methods(m::HttpMethod) = (m,)
-_route_methods(m::AbstractString) = m == "*" ? (nothing,) : (HttpMethod(m),)
+_route_methods(m::HTTPMethod) = (m,)
+_route_methods(m::AbstractString) = m == "*" ? (nothing,) : (HTTPMethod(m),)
 _route_methods(ms::Union{AbstractVector,Tuple}) = Tuple(Iterators.flatten(map(_route_methods, ms)))
 
 """
@@ -106,7 +106,7 @@ _route_methods(ms::Union{AbstractVector,Tuple}) = Tuple(Iterators.flatten(map(_r
 Call `handler(req)` for requests whose method is `method` and whose path
 matches `pattern` (see [`Router`](@ref) for the pattern rules).
 
-`method` is a string (`"GET"`), an [`HttpMethod`](@ref HTTPTypes.HttpMethod)
+`method` is a string (`"GET"`), an [`HTTPMethod`](@ref HTTPTypes.HTTPMethod)
 (`Methods.GET`), a vector or tuple of them, or `"*"` for every method. The
 second form puts the handler first, for `do` syntax.
 
@@ -290,7 +290,7 @@ mount!(r::Router, prefix::AbstractString, handler) = route!(r, "*", rstrip(Strin
 
 const _RouteCaps = Union{Nothing,Vector{UnitRange{Int}}}
 
-@inline function _route_entry(node::RouteNode, m::HttpMethod)
+@inline function _route_entry(node::RouteNode, m::HTTPMethod)
     any = nothing
     for e in node.entries
         em = e.method
@@ -316,7 +316,7 @@ end
 # The entry for method `m` of the best pattern matching the path from byte `i`
 # (just after a '/'). When `caps` is a vector, the byte ranges the pattern
 # captured are pushed to it, deepest first.
-function _route_find(node::RouteNode, cu, i::Int, n::Int, m::HttpMethod, caps::_RouteCaps)::Union{Nothing,RouteEntry}
+function _route_find(node::RouteNode, cu, i::Int, n::Int, m::HTTPMethod, caps::_RouteCaps)::Union{Nothing,RouteEntry}
     if i > n
         e = _route_entry(node, m)
         e === nothing || return e
@@ -397,14 +397,14 @@ function _dispatch(r::Router, req::Request)
     e.handler(req)
 end
 
-@noinline function _route_capture!(r::Router, req::Request, s, cu, n::Int, m::HttpMethod, e::RouteEntry)
+@noinline function _route_capture!(r::Router, req::Request, s, cu, n::Int, m::HTTPMethod, e::RouteEntry)
     caps = UnitRange{Int}[]
     _route_find(r.root, cu, 2, n, m, caps)
     insert!(extensions(req), RouteParams(s, e.names, reverse!(caps)))
     nothing
 end
 
-@noinline function _route_miss(r::Router, req::Request, cu, n::Int, m::HttpMethod)
+@noinline function _route_miss(r::Router, req::Request, cu, n::Int, m::HTTPMethod)
     found = unique!(_route_allowed!(String[], r.root, cu, 2, n))
     isempty(found) && return _route_not_found(r, req)
     "GET" in found && !("HEAD" in found) && push!(found, "HEAD")
@@ -597,4 +597,4 @@ function access_log(io::IO = stderr)
 end
 
 precompile(_dispatch, (Router, Request{String}))
-precompile(_route_miss, (Router, Request{String}, Base.CodeUnits{UInt8,SubString{String}}, Int, HttpMethod))
+precompile(_route_miss, (Router, Request{String}, Base.CodeUnits{UInt8,SubString{String}}, Int, HTTPMethod))

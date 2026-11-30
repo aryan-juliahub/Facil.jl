@@ -7,13 +7,13 @@ export Request, RequestParts, parts, method, uri, version, headers, extensions, 
     Request(body)
     Request(parts::RequestParts, body)
     Request{T}(; method, uri, version, headers, extensions, body)
-    Request(method::HttpMethod, uri::Uri, version::Version, headers::HeaderMap{HeaderValue}, extensions::Extensions, body)
+    Request(method::HTTPMethod, uri::Uri, version::Version, headers::HeaderMap{HeaderValue}, extensions::Extensions, body)
 
 An HTTP request: a method, a target URI, a protocol version, headers, extensions
 and a body of type `T`.
 
 # Arguments
-- `method`: an [`HttpMethod`](@ref), or a string or bytes to parse as one.
+- `method`: an [`HTTPMethod`](@ref), or a string or bytes to parse as one.
 - `uri`: a [`Uri`](@ref), or a string or bytes to parse as one.
 - `version`: a [`Version`](@ref).
 - `headers`: a [`HeaderMap`](@ref) (used as is, not copied) or any iterable of
@@ -74,7 +74,7 @@ Request{Nothing}(method=Methods.GET, uri=uri"/health", version=Versions.HTTP_11,
 ```
 """
 mutable struct Request{T}
-    method::HttpMethod
+    method::HTTPMethod
     uri::Uri
     version::Version
     headers::HeaderMap{HeaderValue}
@@ -106,7 +106,7 @@ true
 ```
 """
 mutable struct RequestParts
-    method::HttpMethod
+    method::HTTPMethod
     uri::Uri
     version::Version
     headers::HeaderMap{HeaderValue}
@@ -130,14 +130,14 @@ _r_default(::Type{T}) where {T<:Number} = zero(T)
 
 function Request(; method=Methods.GET, uri=_U_DEFAULT, version=Versions.HTTP_11,
                  headers=HeaderMap{HeaderValue}(), extensions=Extensions(), body=nothing)
-    return Request(HttpMethod(method), Uri(uri), _r_version(version), _r_headers(headers),
+    return Request(HTTPMethod(method), Uri(uri), _r_version(version), _r_headers(headers),
         _r_extensions(extensions), body)
 end
 
 function Request{T}(; method=Methods.GET, uri=_U_DEFAULT, version=Versions.HTTP_11,
                     headers=HeaderMap{HeaderValue}(), extensions=Extensions(),
                     body=_r_default(T)) where {T}
-    return Request{T}(HttpMethod(method), Uri(uri), _r_version(version), _r_headers(headers),
+    return Request{T}(HTTPMethod(method), Uri(uri), _r_version(version), _r_headers(headers),
         _r_extensions(extensions), body)
 end
 
@@ -147,7 +147,7 @@ Request(p::RequestParts, body) = Request(p.method, p.uri, p.version, p.headers, 
 
 RequestParts(; method=Methods.GET, uri=_U_DEFAULT, version=Versions.HTTP_11,
              headers=HeaderMap{HeaderValue}(), extensions=Extensions()) =
-    RequestParts(HttpMethod(method), Uri(uri), _r_version(version), _r_headers(headers),
+    RequestParts(HTTPMethod(method), Uri(uri), _r_version(version), _r_headers(headers),
         _r_extensions(extensions))
 
 """
@@ -189,7 +189,7 @@ Base.setproperty!(r::Request, f::Symbol, v) = _r_setfield!(r, f, v)
 Base.setproperty!(p::RequestParts, f::Symbol, v) = _r_setfield!(p, f, v)
 
 """
-    method(r::Union{Request,RequestParts}) -> HttpMethod
+    method(r::Union{Request,RequestParts}) -> HTTPMethod
 
 The request method. Compare it with a constant (`method(req) == Methods.POST`)
 or with a string (`method(req) == "POST"`). Same as `r.method`.

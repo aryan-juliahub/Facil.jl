@@ -1,32 +1,32 @@
-export HttpMethod, Methods, InvalidMethod, is_safe, is_idempotent, as_str
+export HTTPMethod, Methods, InvalidMethod, is_safe, is_idempotent, as_str
 
 """
-    InvalidMethod <: HttpError
+    InvalidMethod <: HTTPError
 
-Thrown by [`HttpMethod`](@ref) (and by anything that converts to one, such as
+Thrown by [`HTTPMethod`](@ref) (and by anything that converts to one, such as
 `Request(; method = ...)`) when the source is empty or holds a byte that is not
 an RFC 9110 token character. The message is `invalid HTTP method`.
 
 # Examples
 ```jldoctest
-julia> HttpMethod("G T")
+julia> HTTPMethod("G T")
 ERROR: invalid HTTP method
 [...]
 
-julia> tryparse(HttpMethod, "G T") === nothing
+julia> tryparse(HTTPMethod, "G T") === nothing
 true
 ```
 """
-struct InvalidMethod <: HttpError end
+struct InvalidMethod <: HTTPError end
 Base.showerror(io::IO, ::InvalidMethod) = print(io, "invalid HTTP method")
 
 """
-    HttpMethod(src)
-    HttpMethod(ptr::Ptr{UInt8}, len::Integer)
-    HttpMethod()
-    tryparse(HttpMethod, src)
-    tryparse(HttpMethod, ptr, len)
-    parse(HttpMethod, src)
+    HTTPMethod(src)
+    HTTPMethod(ptr::Ptr{UInt8}, len::Integer)
+    HTTPMethod()
+    tryparse(HTTPMethod, src)
+    tryparse(HTTPMethod, ptr, len)
+    parse(HTTPMethod, src)
 
 A request method: `GET`, `POST`, or any other RFC 9110 token.
 
@@ -36,12 +36,12 @@ an extension method that keeps its text.
 
 # Arguments
 - `src`: an `AbstractString` or `AbstractVector{UInt8}` holding the method name, or
-  an `HttpMethod` (returned as is).
+  an `HTTPMethod` (returned as is).
 - `ptr`, `len`: a pointer to `len` bytes holding the name; the bytes are copied
   only for an extension method.
 
 # Returns
-An `HttpMethod`. `HttpMethod()` is `Methods.GET`. The `tryparse` forms return
+An `HTTPMethod`. `HTTPMethod()` is `Methods.GET`. The `tryparse` forms return
 `nothing` instead of throwing.
 
 # Throws
@@ -50,39 +50,39 @@ An `HttpMethod`. `HttpMethod()` is `Methods.GET`. The `tryparse` forms return
   no spaces, control bytes or non-ASCII bytes).
 
 # Notes
-- Methods are case-sensitive: `HttpMethod("get")` is an extension method, not
+- Methods are case-sensitive: `HTTPMethod("get")` is an extension method, not
   `Methods.GET`.
 - `m == "GET"` compares with a string. Two extension methods are equal when
   their text is equal. Methods order (`isless`) and hash by their text.
 - `string(m)`, `String(m)`, `print` and [`as_str`](@ref) give the token; `show`
-  prints `Methods.GET` or `HttpMethod("PURGE")`.
-- `convert(HttpMethod, src)` accepts strings and bytes, so a field or argument
-  typed `HttpMethod` can be assigned a string.
+  prints `Methods.GET` or `HTTPMethod("PURGE")`.
+- `convert(HTTPMethod, src)` accepts strings and bytes, so a field or argument
+  typed `HTTPMethod` can be assigned a string.
 
 # Examples
 ```jldoctest
-julia> HttpMethod("POST")
+julia> HTTPMethod("POST")
 Methods.POST
 
-julia> HttpMethod("POST") === Methods.POST
+julia> HTTPMethod("POST") === Methods.POST
 true
 
-julia> m = HttpMethod("PURGE")
-HttpMethod("PURGE")
+julia> m = HTTPMethod("PURGE")
+HTTPMethod("PURGE")
 
 julia> m == "PURGE", string(m)
 (true, "PURGE")
 
-julia> HttpMethod("get") == Methods.GET
+julia> HTTPMethod("get") == Methods.GET
 false
 
-julia> tryparse(HttpMethod, "not a method") === nothing
+julia> tryparse(HTTPMethod, "not a method") === nothing
 true
 ```
 
 See also [`is_safe`](@ref), [`is_idempotent`](@ref).
 """
-struct HttpMethod
+struct HTTPMethod
     tag::UInt8
     name::String
     global _m_unchecked(tag::UInt8, name::String) = new(tag, name)
@@ -94,7 +94,7 @@ const _M_EXTENSION = 0x00
 """
     Methods
 
-The standard request methods as [`HttpMethod`](@ref HTTPTypes.HttpMethod) constants:
+The standard request methods as [`HTTPMethod`](@ref HTTPTypes.HTTPMethod) constants:
 
 `Methods.OPTIONS`, `Methods.GET`, `Methods.POST`, `Methods.PUT`,
 `Methods.DELETE`, `Methods.HEAD`, `Methods.TRACE`, `Methods.CONNECT`,
@@ -121,7 +121,7 @@ end
 
 const _M_BYTES = map(n -> Tuple(codeunits(n)), _M_NAMES)
 
-@inline function _tryparse_method(p::Ptr{UInt8}, n::Int)::Union{HttpMethod,Nothing}
+@inline function _tryparse_method(p::Ptr{UInt8}, n::Int)::Union{HTTPMethod,Nothing}
     if n == 3
         _m_is(p, _M_BYTES[2]) && return Methods.GET
         _m_is(p, _M_BYTES[4]) && return Methods.PUT
@@ -143,7 +143,7 @@ const _M_BYTES = map(n -> Tuple(codeunits(n)), _M_NAMES)
     return _m_extension(p, n)
 end
 
-function _m_extension(p::Ptr{UInt8}, n::Int)::Union{HttpMethod,Nothing}
+function _m_extension(p::Ptr{UInt8}, n::Int)::Union{HTTPMethod,Nothing}
     bad = false
     for i in 1:n
         bad |= @inbounds(TCHAR[unsafe_load(p, i)+1]) == 0x00
@@ -152,45 +152,45 @@ function _m_extension(p::Ptr{UInt8}, n::Int)::Union{HttpMethod,Nothing}
     return _m_unchecked(_M_EXTENSION, unsafe_string(p, n))
 end
 
-Base.tryparse(::Type{HttpMethod}, p::Ptr{UInt8}, n::Integer) = _tryparse_method(p, Int(n))
-@inline Base.tryparse(::Type{HttpMethod}, src::BytesLike) =
+Base.tryparse(::Type{HTTPMethod}, p::Ptr{UInt8}, n::Integer) = _tryparse_method(p, Int(n))
+@inline Base.tryparse(::Type{HTTPMethod}, src::BytesLike) =
     GC.@preserve src _tryparse_method(_ptr(src), _nbytes(src))
-Base.tryparse(::Type{HttpMethod}, src::AbstractString) = tryparse(HttpMethod, String(src))
-Base.tryparse(::Type{HttpMethod}, src::AbstractVector{UInt8}) = tryparse(HttpMethod, Vector{UInt8}(src))
+Base.tryparse(::Type{HTTPMethod}, src::AbstractString) = tryparse(HTTPMethod, String(src))
+Base.tryparse(::Type{HTTPMethod}, src::AbstractVector{UInt8}) = tryparse(HTTPMethod, Vector{UInt8}(src))
 
 @noinline _m_throw() = throw(InvalidMethod())
 
-@inline function HttpMethod(src::Union{AbstractString,AbstractVector{UInt8}})
-    m = tryparse(HttpMethod, src)
+@inline function HTTPMethod(src::Union{AbstractString,AbstractVector{UInt8}})
+    m = tryparse(HTTPMethod, src)
     m === nothing && _m_throw()
     return m
 end
-@inline function HttpMethod(p::Ptr{UInt8}, n::Integer)
+@inline function HTTPMethod(p::Ptr{UInt8}, n::Integer)
     m = _tryparse_method(p, Int(n))
     m === nothing && _m_throw()
     return m
 end
-HttpMethod(m::HttpMethod) = m
-HttpMethod() = Methods.GET
-Base.parse(::Type{HttpMethod}, src::AbstractString) = HttpMethod(src)
-Base.convert(::Type{HttpMethod}, src::Union{AbstractString,AbstractVector{UInt8}}) = HttpMethod(src)
+HTTPMethod(m::HTTPMethod) = m
+HTTPMethod() = Methods.GET
+Base.parse(::Type{HTTPMethod}, src::AbstractString) = HTTPMethod(src)
+Base.convert(::Type{HTTPMethod}, src::Union{AbstractString,AbstractVector{UInt8}}) = HTTPMethod(src)
 
 """
-    is_safe(m::HttpMethod) -> Bool
+    is_safe(m::HTTPMethod) -> Bool
 
 Whether the method is safe, that is read-only (RFC 9110 §9.2.1): `GET`, `HEAD`,
 `OPTIONS`, `TRACE` and `QUERY`. Extension methods are never safe.
 
 # Examples
 ```jldoctest
-julia> is_safe(Methods.GET), is_safe(Methods.POST), is_safe(HttpMethod("PURGE"))
+julia> is_safe(Methods.GET), is_safe(Methods.POST), is_safe(HTTPMethod("PURGE"))
 (true, false, false)
 ```
 """
-is_safe(m::HttpMethod) = m.tag in (0x01, 0x02, 0x06, 0x07, 0x0a)
+is_safe(m::HTTPMethod) = m.tag in (0x01, 0x02, 0x06, 0x07, 0x0a)
 
 """
-    is_idempotent(m::HttpMethod) -> Bool
+    is_idempotent(m::HTTPMethod) -> Bool
 
 Whether repeating the request has the same effect as sending it once
 (RFC 9110 §9.2.2): the safe methods (see [`is_safe`](@ref)) plus `PUT` and
@@ -202,7 +202,7 @@ julia> is_idempotent(Methods.PUT), is_idempotent(Methods.POST)
 (true, false)
 ```
 """
-is_idempotent(m::HttpMethod) = m.tag == 0x04 || m.tag == 0x05 || is_safe(m)
+is_idempotent(m::HTTPMethod) = m.tag == 0x04 || m.tag == 0x05 || is_safe(m)
 
 """
     as_str(x) -> AbstractString
@@ -211,7 +211,7 @@ The text of `x` as it appears in an HTTP message, without allocating.
 
 | `x` | Result | Example |
 |:--|:--|:--|
-| [`HttpMethod`](@ref) | the method token | `"GET"` |
+| [`HTTPMethod`](@ref) | the method token | `"GET"` |
 | [`StatusCode`](@ref) | the three digits | `"404"` |
 | [`Version`](@ref) | the version string | `"HTTP/1.1"` |
 | [`HeaderName`](@ref) | the lowercase name | `"content-type"` |
@@ -242,20 +242,20 @@ julia> as_str(Port("+80")), as_str(PathAndQuery("/a?x=1"))
 ("+80", "/a?x=1")
 ```
 """
-as_str(m::HttpMethod) = getfield(m, :name)
+as_str(m::HTTPMethod) = getfield(m, :name)
 
-Base.String(m::HttpMethod) = as_str(m)
-Base.string(m::HttpMethod) = as_str(m)
-Base.print(io::IO, m::HttpMethod) = print(io, as_str(m))
-function Base.show(io::IO, m::HttpMethod)
+Base.String(m::HTTPMethod) = as_str(m)
+Base.string(m::HTTPMethod) = as_str(m)
+Base.print(io::IO, m::HTTPMethod) = print(io, as_str(m))
+function Base.show(io::IO, m::HTTPMethod)
     m.tag == _M_EXTENSION || return print(io, "Methods.", as_str(m))
-    print(io, "HttpMethod(")
+    print(io, "HTTPMethod(")
     show(io, as_str(m))
     print(io, ')')
 end
 
-Base.:(==)(a::HttpMethod, b::HttpMethod) = a.tag == b.tag && (a.tag != _M_EXTENSION || a.name == b.name)
-Base.:(==)(a::HttpMethod, b::AbstractString) = as_str(a) == b
-Base.:(==)(a::AbstractString, b::HttpMethod) = a == as_str(b)
-Base.isless(a::HttpMethod, b::HttpMethod) = isless(as_str(a), as_str(b))
-Base.hash(m::HttpMethod, h::UInt) = hash(as_str(m), h)
+Base.:(==)(a::HTTPMethod, b::HTTPMethod) = a.tag == b.tag && (a.tag != _M_EXTENSION || a.name == b.name)
+Base.:(==)(a::HTTPMethod, b::AbstractString) = as_str(a) == b
+Base.:(==)(a::AbstractString, b::HTTPMethod) = a == as_str(b)
+Base.isless(a::HTTPMethod, b::HTTPMethod) = isless(as_str(a), as_str(b))
+Base.hash(m::HTTPMethod, h::UInt) = hash(as_str(m), h)

@@ -1,35 +1,35 @@
 @testset "surface: method/status/version/extensions" begin
-    @test Methods.GET === HttpMethod("GET")
-    @test HttpMethod(b"POST") === Methods.POST
-    @test HttpMethod(SubString("xGETx", 2, 4)) === Methods.GET
-    @test HttpMethod(view(Vector{UInt8}("xPUTx"), 2:4)) === Methods.PUT
-    @test HttpMethod(@view(Vector{UInt8}("xHEADx")[2:2:6])) == "HAx"
+    @test Methods.GET === HTTPMethod("GET")
+    @test HTTPMethod(b"POST") === Methods.POST
+    @test HTTPMethod(SubString("xGETx", 2, 4)) === Methods.GET
+    @test HTTPMethod(view(Vector{UInt8}("xPUTx"), 2:4)) === Methods.PUT
+    @test HTTPMethod(@view(Vector{UInt8}("xHEADx")[2:2:6])) == "HAx"
     s = "OPTIONS PURGE"
     GC.@preserve s begin
-        @test HttpMethod(pointer(s), 7) === Methods.OPTIONS
-        @test HttpMethod(pointer(s) + 8, 5) == "PURGE"
-        @test tryparse(HttpMethod, pointer(s), 8) === nothing
+        @test HTTPMethod(pointer(s), 7) === Methods.OPTIONS
+        @test HTTPMethod(pointer(s) + 8, 5) == "PURGE"
+        @test tryparse(HTTPMethod, pointer(s), 8) === nothing
         @test StatusCode(pointer("404"), 3) === StatusCodes.NOT_FOUND
     end
-    @test HttpMethod() === Methods.GET
-    @test HttpMethod(Methods.PATCH) === Methods.PATCH
-    @test parse(HttpMethod, "DELETE") === Methods.DELETE
-    @test HttpMethod("PURGE") == "PURGE"
-    @test HttpMethod("PURGE") == HttpMethod("PURGE") && HttpMethod("PURGE") != HttpMethod("PURGa")
-    @test HttpMethod("GET") == HttpMethod(b"GET") && HttpMethod("get") != Methods.GET
-    @test_throws InvalidMethod HttpMethod("GE T")
-    @test InvalidMethod <: HttpError && InvalidStatusCode <: HttpError
+    @test HTTPMethod() === Methods.GET
+    @test HTTPMethod(Methods.PATCH) === Methods.PATCH
+    @test parse(HTTPMethod, "DELETE") === Methods.DELETE
+    @test HTTPMethod("PURGE") == "PURGE"
+    @test HTTPMethod("PURGE") == HTTPMethod("PURGE") && HTTPMethod("PURGE") != HTTPMethod("PURGa")
+    @test HTTPMethod("GET") == HTTPMethod(b"GET") && HTTPMethod("get") != Methods.GET
+    @test_throws InvalidMethod HTTPMethod("GE T")
+    @test InvalidMethod <: HTTPError && InvalidStatusCode <: HTTPError
     @test sprint(showerror, InvalidMethod()) == "invalid HTTP method"
     @test sprint(showerror, InvalidStatusCode()) == "invalid status code"
-    @test is_safe(Methods.GET) && !is_safe(Methods.POST) && !is_safe(HttpMethod("PURGE"))
+    @test is_safe(Methods.GET) && !is_safe(Methods.POST) && !is_safe(HTTPMethod("PURGE"))
     @test all(is_safe, (Methods.HEAD, Methods.OPTIONS, Methods.TRACE, Methods.QUERY))
-    @test !is_idempotent(HttpMethod("PURGE"))
+    @test !is_idempotent(HTTPMethod("PURGE"))
     @test String(Methods.GET) == "GET" && string(Methods.GET) == "GET" && repr(Methods.GET) == "Methods.GET"
-    @test sort([Methods.POST, Methods.GET, HttpMethod("ACL")]) == [HttpMethod("ACL"), Methods.GET, Methods.POST]
-    @test hash(HttpMethod("PURGE")) == hash(HttpMethod(b"PURGE")) && hash(Methods.GET) == hash("GET")
-    @test length(Set([Methods.GET, HttpMethod("GET"), Methods.POST])) == 2
+    @test sort([Methods.POST, Methods.GET, HTTPMethod("ACL")]) == [HTTPMethod("ACL"), Methods.GET, Methods.POST]
+    @test hash(HTTPMethod("PURGE")) == hash(HTTPMethod(b"PURGE")) && hash(Methods.GET) == hash("GET")
+    @test length(Set([Methods.GET, HTTPMethod("GET"), Methods.POST])) == 2
     @test :GET in names(Methods; all=true) && :QUERY in names(Methods; all=true)
-    @test HttpMethod("GET") isa HttpMethod && !(HttpMethod === Base.Method)
+    @test HTTPMethod("GET") isa HTTPMethod && !(HTTPMethod === Base.Method)
 
     @test StatusCodes.OK === StatusCode(200) === StatusCode("200") === StatusCode(UInt16(200))
     @test StatusCodes.IM_A_TEAPOT == 418 && StatusCodes.NETWORK_AUTHENTICATION_REQUIRED == 511
@@ -48,8 +48,8 @@
 end
 
 @testset "surface: headers" begin
-    @test InvalidHeaderName <: HttpError && InvalidHeaderValue <: HttpError
-    @test ToStrError <: HttpError && MaxSizeReached <: HttpError
+    @test InvalidHeaderName <: HTTPError && InvalidHeaderValue <: HTTPError
+    @test ToStrError <: HTTPError && MaxSizeReached <: HTTPError
 
     h = HeaderMap()
     @test insert!(h, header.CONTENT_TYPE, "application/json") === nothing
@@ -162,7 +162,7 @@ end
 end
 
 @testset "julia surface: uniform parse, convert and show" begin
-    cases = (HttpMethod => ("GET", "G T"), StatusCode => ("404", "4x4"), HeaderName => ("Accept", "a b"),
+    cases = (HTTPMethod => ("GET", "G T"), StatusCode => ("404", "4x4"), HeaderName => ("Accept", "a b"),
         HeaderValue => ("v", "\0"), Scheme => ("ftp", "f/p"), Authority => ("h:80", "h/x"),
         PathAndQuery => ("/a?b", "a"), Port => ("+80", "70000"), Uri => ("/a?b", "a b"))
     for (T, (good, bad)) in cases
@@ -176,9 +176,9 @@ end
         @test tryparse(T, bad) === nothing && tryparse(T, Vector{UInt8}(bad)) === nothing
         c = Vector{UInt8}(bad)
         @test GC.@preserve(c, tryparse(T, pointer(c), length(c))) === nothing
-        @test_throws HttpError T(bad)
-        @test_throws HttpError GC.@preserve(c, T(pointer(c), length(c)))
-        @test_throws HttpError convert(T, bad)
+        @test_throws HTTPError T(bad)
+        @test_throws HTTPError GC.@preserve(c, T(pointer(c), length(c)))
+        @test_throws HTTPError convert(T, bad)
         @test string(want) isa String
         @test eval(Meta.parse(repr(want))) == want
     end
@@ -204,7 +204,7 @@ end
     @test status(res) === StatusCodes.CREATED
     @test_throws InvalidStatusCode (res.status = 6666)
 
-    shows = (Methods.GET => "Methods.GET", HttpMethod("PURGE") => "HttpMethod(\"PURGE\")",
+    shows = (Methods.GET => "Methods.GET", HTTPMethod("PURGE") => "HTTPMethod(\"PURGE\")",
         StatusCodes.NOT_FOUND => "StatusCodes.NOT_FOUND", StatusCode(599) => "StatusCode(599)",
         Versions.HTTP_11 => "Versions.HTTP_11", header.CONTENT_TYPE => "hn\"content-type\"",
         hv"text/plain" => "hv\"text/plain\"", Schemes.HTTPS => "Schemes.HTTPS",
