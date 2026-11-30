@@ -88,7 +88,7 @@ A30,"WebSocket echo 64 B, 100 connections, vs ws",msgs_per_s,higher,270300,26810
 23b,"New connection per request, 10 clients",rps,higher,38697,37981,39089,35884,35489,36814,node:http,1.0784,PASS,,20261130-125127,
 24a,"Upload 10 MB, default body handling (no spooling)",rps,higher,1004,1000,1007,702,696,707,node:http,1.43,PASS,,20261129-033504,
 24b,"Upload 100 MB, default body handling (no spooling)",rps,higher,121,121,122,74.8,74.7,75.1,node:http,1.618,PASS,,20261129-033504,
-25,Upload 1 MB streamed through a task: requests per server CPU-second,req_per_cpu_s,higher,2540,2540,2546,12209,12184,12250,node:http,0.208,EXCEPTION,,20261129-033504,
+25,Upload 1 MB streamed through a task: requests per server CPU-second,req_per_cpu_s,higher,10345,10258,10695,10570,9945,10646,node:http,0.9787,EXCEPTION,,20261130-142021,
 26,"WebSocket broadcast, 10,000 subscribers x 100 Hz",deliveries_per_s,higher,207619,117388,210447,254589,155343,269491,uWebSockets.js,0.8155,EXCEPTION,"facil:errors, node:errors",20261129-090910,
 27,Streamed gzip of 100 KB JSON,rps,higher,11093,11052,11108,6932,6731,6965,node:http,1.6,PASS,,20261129-033504,"Streamed gzip, 100 KB JSON"
 28a,Whole response 32 KB (gather-write),rps,higher,150656,150357,151467,106656,106357,106656,node:http,1.413,PASS,facil:client,20261129-033504,
@@ -96,6 +96,6 @@ A30,"WebSocket echo 64 B, 100 connections, vs ws",msgs_per_s,higher,270300,26810
 29,Whole response 1 MB (gather-write),rps,higher,6476,6453,6583,6394,6380,6436,node:http,1.013,PASS,"facil:client, node:client",20261129-054437,
 30a,"Brotli level 4, 100 KB JSON, on the event loop",rps,higher,3119,3114,3239,3047,2915,3053,node:http,1.024,PASS,,20261129-033504,
 30b,"zstd level 3, 100 KB JSON, on the event loop",rps,higher,9183,9176,9189,8342,8325,8347,node:http,1.101,PASS,,20261129-054437,
-31-p99,Task handler at 10k req/s: p99,p99_ms,lower,0.169,0.168,0.17,0.141,0.141,0.141,node:http,0.8343,EXCEPTION,,20261129-054437,
-31-cpu,Task handler at 10k req/s: server cores used,server_cores,lower,0.182,0.179,0.185,0.15,0.148,0.152,node:http,0.8242,EXCEPTION,,20261129-033504,
+31-p99,Task handler at 10k req/s: p99,p99_ms,lower,0.17,0.17,0.172,0.142,0.141,0.143,node:http,0.8353,EXCEPTION,,20261130-142021,
+31-cpu,Task handler at 10k req/s: server cores used,server_cores,lower,0.18,0.18,0.182,0.148,0.147,0.151,node:http,0.8222,EXCEPTION,,20261130-142021,
 32,"Longest single pause at 10k req/s, no garbage",max_ms,lower,5.36,3.94,5.6,0.567,0.538,0.7,node:http,0.1058,EXCEPTION,,20261129-054437,

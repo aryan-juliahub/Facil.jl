@@ -180,8 +180,9 @@ So:
   for the difference above.
 - **Both kinds in one service:** two servers on two ports, as in the first
   example, or keep the default everywhere.
-- **Uploads:** reading a streamed body in a task handler pays the hand-off for
-  every chunk. Use [`Stream`](@ref)`(on_chunk)` when the work per chunk does
+- **Uploads:** reading a streamed body in a task handler pays a hand-off to a
+  worker thread for every chunk (about 0.98× Node's requests per CPU-second on
+  1 MB uploads). Use [`Stream`](@ref)`(on_chunk)` when the work per chunk does
   not block; see [Request bodies and uploads](bodies.md).
 
 ## Shared state

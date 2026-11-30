@@ -193,11 +193,12 @@ other stalls.
 - The default (`Buffer()`) is the fastest way to receive a body that fits in
   memory: 1 MB uploads run at 11,904 req/s against Node's 9,644 (row A12c).
 - Reading a streamed body in a task handler (`Stream()` with
-  [`body_chunks`](@ref)) pays a thread crossing per chunk, about eight for a
-  1 MB upload: 2,431 requests per CPU-second against Node's 11,585 (row 25).
-  Most of that CPU is Julia's idle threads spinning between chunks; the next
-  section has the setting that stops it. When the work per chunk does not
-  block (hashing, counting, appending to a buffer), use
+  [`body_chunks`](@ref)) pays a thread crossing per chunk: each chunk is
+  handed to a waiting pool worker, which runs the reading task. A body with a
+  `Content-Length` is read into the chunks themselves, up to 512 KiB per read:
+  10,345 requests per CPU-second against Node's 10,570 in the same session
+  (row 25, 0.98×; 2,246 before these changes). When the work per chunk does
+  not block (hashing, counting, appending to a buffer), use
   [`Stream`](@ref)`(on_chunk)`, which runs on the reactor without a crossing.
 
 See [Request bodies and uploads](bodies.md).
@@ -206,11 +207,13 @@ See [Request bodies and uploads](bodies.md).
 
 A Julia thread with nothing to run does not sleep at once: it spins for
 100 µs first, looking for work, and waking one task through Julia's scheduler
-wakes every idle thread. A plain task handler does not go that way (Facil's
-pool workers wait in C), but a handler that waits again and again while it
-runs does: each chunk of a streamed request body wakes its reader through the
-scheduler. Under a steady stream of such wake-ups the idle threads never get
-to sleep and burn CPU without doing anything.
+wakes an idle thread that then spins. A plain task handler does not go that
+way (Facil's pool workers wait in C), and since 30 November neither does the
+reader of a streamed request body: each chunk is handed to a pool worker. A
+handler of your own that waits again and again (on a `Channel`, a lock,
+`Base.sleep`) still goes through the scheduler. Under a steady stream of such
+wake-ups the idle threads never get to sleep and burn CPU without doing
+anything.
 
 Julia reads the spin time from the environment when it starts, in
 nanoseconds. Zero makes an idle thread sleep at once:
@@ -222,7 +225,8 @@ JULIA_THREAD_SLEEP_THRESHOLD=0 julia -t 4 --project=. server.jl
 This is a supported Julia setting, and the only way to change it: Facil does
 not touch it. Set it when a task-handler server shows more CPU than its work
 explains (`top -H`: Julia threads near 100% while requests are light). What it
-does on the scoreboard, Facil side, three runs each on 28 and 29 November:
+did on the scoreboard, Facil side, three runs each on 28 and 29 November,
+before streamed bodies used the worker pool (row 25 is 10,345 now without it):
 
 | Row | Default | `JULIA_THREAD_SLEEP_THRESHOLD=0` |
 |:--|:--|:--|
@@ -235,8 +239,8 @@ does on the scoreboard, Facil side, three runs each on 28 and 29 November:
 | A11: gzip of 100 KB per request, req/s | 12,276 | 11,835 |
 | 27: streamed gzip of 100 KB, req/s | 11,076 | 10,813 |
 
-It helps where threads are woken often and find little to do (row 25: 3.7
-times the requests per CPU-second, 0.78× of Node instead of 0.21×), does
+It helped where threads are woken often and find little to do (row 25 then:
+3.7 times the requests per CPU-second), does
 nothing for a plain task handler (rows 31, A26, 4), and costs 2 to 4% of
 throughput where each hand-off carries real work (the gzip rows A11 and 27),
 because a sleeping thread takes longer to pick a task up than a spinning one.

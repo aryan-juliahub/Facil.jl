@@ -50,6 +50,10 @@ The four rows with 100 KB of garbage per request (21a-p99, 21a-p999, 21b,
 [Tuning the collector](@ref perf-gc-increment). Rows 23a and 23b were rerun the
 same day after facil.io patch 30 [11].
 
+Rows 25, 31-p99 and 31-cpu were rerun on 30 November after the streamed-body
+changes [12]. Row 25 went from 0.21× to 0.98× (2,246 requests per CPU-second
+on the previous `main` in the same session, 10,345 now); rows 31 did not move.
+
 ## Scoreboard
 
 79 rows pass, 4 fail and 17 are approved exceptions.
@@ -145,7 +149,7 @@ same day after facil.io patch 30 [11].
 | 23b | New connection per request, 10 clients | rps (↑) | 38,697 (37,981–39,089) | 35,884 (35,489–36,814) | node:http | 1.08× | PASS |  | [11] |
 | 24a | Upload 10 MB, default body handling (no spooling) | rps (↑) | 1,004 (1,000–1,007) | 702 (696–707) | node:http | 1.43× | PASS |  | [1] |
 | 24b | Upload 100 MB, default body handling (no spooling) | rps (↑) | 121 (121–122) | 74.8 (74.7–75.1) | node:http | 1.62× | PASS |  | [1] |
-| 25 | Upload 1 MB streamed through a task: requests per server CPU-second | req_per_cpu_s (↑) | 2,540 (2,540–2,546) | 12,209 (12,184–12,250) | node:http | 0.208× | EXCEPTION |  | [1] |
+| 25 | Upload 1 MB streamed through a task: requests per server CPU-second | req_per_cpu_s (↑) | 10,345 (10,258–10,695) | 10,570 (9,945–10,646) | node:http | 0.979× | EXCEPTION |  | [12] |
 | 26 | WebSocket broadcast, 10,000 subscribers x 100 Hz | deliveries_per_s (↑) | 207,619 (117,388–210,447) | 254,589 (155,343–269,491) | uWebSockets.js | 0.816× | EXCEPTION | facil:errors, node:errors | [6] |
 | 27 | Streamed gzip of 100 KB JSON | rps (↑) | 11,093 (11,052–11,108) | 6,932 (6,731–6,965) | node:http | 1.60× | PASS |  | [1] |
 | 28a | Whole response 32 KB (gather-write) | rps (↑) | 150,656 (150,357–151,467) | 106,656 (106,357–106,656) | node:http | 1.41× | PASS | facil:client | [1] |
@@ -153,8 +157,8 @@ same day after facil.io patch 30 [11].
 | 29 | Whole response 1 MB (gather-write) | rps (↑) | 6,476 (6,453–6,583) | 6,394 (6,380–6,436) | node:http | 1.01× | PASS | facil:client, node:client | [2] |
 | 30a | Brotli level 4, 100 KB JSON, on the event loop | rps (↑) | 3,119 (3,114–3,239) | 3,047 (2,915–3,053) | node:http | 1.02× | PASS |  | [1] |
 | 30b | zstd level 3, 100 KB JSON, on the event loop | rps (↑) | 9,183 (9,176–9,189) | 8,342 (8,325–8,347) | node:http | 1.10× | PASS |  | [2] |
-| 31-p99 | Task handler at 10k req/s: p99 | p99_ms (↓) | 0.169 (0.168–0.17) | 0.141 (0.141–0.141) | node:http | 0.832× | EXCEPTION |  | [2] |
-| 31-cpu | Task handler at 10k req/s: server cores used | server_cores (↓) | 0.182 (0.179–0.185) | 0.15 (0.148–0.152) | node:http | 0.821× | EXCEPTION |  | [1] |
+| 31-p99 | Task handler at 10k req/s: p99 | p99_ms (↓) | 0.17 (0.17–0.172) | 0.142 (0.141–0.143) | node:http | 0.832× | EXCEPTION |  | [12] |
+| 31-cpu | Task handler at 10k req/s: server cores used | server_cores (↓) | 0.18 (0.18–0.182) | 0.148 (0.147–0.151) | node:http | 0.819× | EXCEPTION |  | [12] |
 | 32 | Longest single pause at 10k req/s, no garbage | max_ms (↓) | 5.36 (3.94–5.60) | 0.567 (0.538–0.7) | node:http | 0.106× | EXCEPTION |  | [2] |
 
 ### Failing rows
@@ -214,7 +218,7 @@ the scoreboard reports them as EXCEPTION, not FAIL, when they are under target.
 |---|---|---|
 | 10, 10-sysimg, 11 | Memory, idle and with 10,000 connections | Julia runtime start-up and memory cost |
 | 12, 12-sysimg, 12-json, 13, 13-sysimg, 13-json | Start-up to first response, first request | Julia runtime start-up and first-request (compilation) cost |
-| 25 | 1 MB upload streamed through a task, per CPU-second | Task handlers pay two cross-thread hand-offs per chunk, and Julia's idle worker threads spin between them (`JULIA_THREAD_SLEEP_THRESHOLD=0` gives 0.78×); `Stream(on_chunk)` beats Node |
+| 25 | 1 MB upload streamed through a task, per CPU-second | 0.98× since 30 November: each chunk is still handed from the reactor to a worker thread; `Stream(on_chunk)` beats Node |
 | 31-p99, 31-cpu | Task handler at a light 10k req/s: p99, CPU | Two cross-thread hand-offs per request; `inline = true` beats Node |
 | 7-c10 | WebSocket echo 256 KB, 10 connections | macOS kernel networking limit (bound by `writev`); recheck on Linux |
 | 26 | WebSocket broadcast to 10,000 subscribers | macOS socket-memory exhaustion and retransmits; recheck on Linux |
@@ -255,7 +259,7 @@ The scoreboard starts every Facil server with `JULIA_NUM_GC_THREADS=4`
   0.70× and 1.12×; with JSON.jl on the same named tuples 0.68× and 1.12×; with
   JSON3.jl on structs 0.77× and 1.11×. A1 and A2, rerun alongside as a check,
   were 1.44× and 1.51×.
-- Row 25 fell from 0.74× to 0.21× since 25 November: at the same request rate
+- Row 25 (30 November: 0.98×, see above) fell from 0.74× to 0.21× between 25 and 29 November: at the same request rate
   the Facil server uses about 4.6 cores where it used 1.6. The 25 November
   number came from code that set Julia's idle-thread spin to zero for
   task-handler servers, removed before the first release commit. With Julia's
@@ -354,4 +358,5 @@ as printed by the driver and what changed since 26 November.
 9. `bench/scoreboard/results/20261130-120101/table.md`: 21a-p99, 21a-p999, 21b, 21b-p99 with `--heap-target-increment=64M` for the Facil server (Facil at `e667e0a`, otherwise the same settings)
 10. Validation run, not in the repository: `v3_speed/results/table.txt` in the planning session's scratch directory (rows `tiny`, `json`, `json12h`, `large`, client `c100w4`; Facil column `facil-c`).
 11. `bench/scoreboard/results/20261130-125127/table.md`: 23a, 23b (and A14, A16, A17, A18, 8 as a check, not used) after facil.io patch 30 (same settings)
+12. `bench/scoreboard/results/20261130-142021/table.md`: 25, 31-p99, 31-cpu after streamed bodies moved to the worker pool and to reads into the chunks (facil.io patch 32), same settings
 

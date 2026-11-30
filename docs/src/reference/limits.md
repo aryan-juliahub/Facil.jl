@@ -161,7 +161,7 @@ exceptions (2026-11-25):
 |:--|:--|:--|
 | 10, 10-sysimg, 11 | Memory, idle and with 10,000 connections | The Julia runtime: about 370 MB idle against Node's 50 MB |
 | 12, 12-sysimg, 12-json, 13, 13-sysimg, 13-json | Start-up and first request | Julia start-up and compilation: 0.71 s to first response, 0.27 s for a first request |
-| 25 | 1 MB upload streamed through a task | Julia's idle worker threads spin (100 µs each) between chunk hand-offs and use the CPU. `JULIA_THREAD_SLEEP_THRESHOLD=0` at launch gives 0.78× ([Performance tuning](@ref perf-sleep-threshold)); `Stream(on_chunk)` avoids the hand-offs |
+| 25 | 1 MB upload streamed through a task | 0.98× since 30 November (0.21× before). The reactor's socket reads are about two thirds of the server's CPU, and each chunk is still handed to a worker thread; `Stream(on_chunk)` avoids the hand-offs |
 | 31-p99, 31-cpu | Task handler at a light 10,000 req/s | Two thread crossings per request; `inline = true` avoids them |
 | 7-c10 | WebSocket echo of 256 KB messages, 10 connections | macOS kernel networking; to be rechecked on Linux |
 | 26 | WebSocket broadcast to 10,000 subscribers | macOS socket memory; to be rechecked on Linux |

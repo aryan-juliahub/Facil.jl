@@ -9,7 +9,8 @@ approved exception).
 1.08×) since facil.io patch 30 sends a closing reply and its FIN in one segment, see
 [Rows 23a and 23b and patch 30](#rows-23a-and-23b-and-patch-30-30-november). Rows 21a-p99, 21a-p999, 21b and 21b-p99 (100 KB of garbage
 per request) come from [9], run with `--heap-target-increment=64M`; 21b-p99 passes (2.00×, and 1.47× against the
-29 November Node number), see [GC tails, 30 November](#gc-tails-30-november). Otherwise every row comes from the full run at `d685ea7` and its
+29 November Node number), see [GC tails, 30 November](#gc-tails-30-november). Rows 25, 31-p99 and 31-cpu come from [12]: row 25 is
+0.98× (0.21× before), see [Rows 25 and 31, 30 November](#rows-25-and-31-30-november). Otherwise every row comes from the full run at `d685ea7` and its
 reruns, except 19 rows rerun later the same day after the A28 measurement change and facil.io patch 28 ([5] to
 [8], see [A28, A17 and patch 28](#a28-a17-and-patch-28-29-november)). A28 passes again (1.82×): its 1,653
 bytes was uncollected garbage, not memory per connection. A17 passes (1.46×) but is still unstable: its Facil
@@ -47,6 +48,9 @@ Sources:
 10. `20261130-125127`: 23a and 23b after facil.io patch 30 (`7c2ca27` plus the patch), with A14, A16, A17, A18
     and 8 as a check, same settings. Only 23a and 23b are taken from it.
 11. `20261130-130215`: the same rows again, same tree and settings (a second session; not used in the totals).
+12. `20261130-142021`: 25, 31-p99 and 31-cpu, both sides, 3 runs, after the streamed-body changes in
+   [Rows 25 and 31, 30 November](#rows-25-and-31-30-november); `main` at `d7dd1ae` in the same session, Facil
+   side: 2,246 / 0.202 ms / 0.181 cores (`20261130-142320`).
 
 Machine: Apple M5 Pro, 15 cores, macOS, on AC power, nothing else heavy running (machine lock held for all four
 runs, idle checked before each run). Julia 1.13.0, Node v22.23.2. The Facil sysimage for the `*-sysimg` rows was
@@ -146,7 +150,7 @@ driver's per-row watchdog never fired.
 | 23b | New connection per request, 10 clients | rps (↑) | 38,697 (37,981–39,089) | 35,884 (35,489–36,814) | node:http | 1.08× | PASS |  | [10] |
 | 24a | Upload 10 MB, default body handling (no spooling) | rps (↑) | 1,004 (1,000–1,007) | 702 (696–707) | node:http | 1.43× | PASS |  | [1] |
 | 24b | Upload 100 MB, default body handling (no spooling) | rps (↑) | 121 (121–122) | 74.8 (74.7–75.1) | node:http | 1.62× | PASS |  | [1] |
-| 25 | Upload 1 MB streamed through a task: requests per server CPU-second | req_per_cpu_s (↑) | 2,540 (2,540–2,546) | 12,209 (12,184–12,250) | node:http | 0.208× | EXCEPTION |  | [1] |
+| 25 | Upload 1 MB streamed through a task: requests per server CPU-second | req_per_cpu_s (↑) | 10,345 (10,258–10,695) | 10,570 (9,945–10,646) | node:http | 0.979× | EXCEPTION |  | [12] |
 | 26 | WebSocket broadcast, 10,000 subscribers x 100 Hz | deliveries_per_s (↑) | 207,619 (117,388–210,447) | 254,589 (155,343–269,491) | uWebSockets.js | 0.816× | EXCEPTION | facil:errors, node:errors | [6] |
 | 27 | Streamed gzip of 100 KB JSON | rps (↑) | 11,093 (11,052–11,108) | 6,932 (6,731–6,965) | node:http | 1.60× | PASS |  | [1] |
 | 28a | Whole response 32 KB (gather-write) | rps (↑) | 150,656 (150,357–151,467) | 106,656 (106,357–106,656) | node:http | 1.41× | PASS | facil:client | [1] |
@@ -154,8 +158,8 @@ driver's per-row watchdog never fired.
 | 29 | Whole response 1 MB (gather-write) | rps (↑) | 6,476 (6,453–6,583) | 6,394 (6,380–6,436) | node:http | 1.01× | PASS | facil:client, node:client | [2] |
 | 30a | Brotli level 4, 100 KB JSON, on the event loop | rps (↑) | 3,119 (3,114–3,239) | 3,047 (2,915–3,053) | node:http | 1.02× | PASS |  | [1] |
 | 30b | zstd level 3, 100 KB JSON, on the event loop | rps (↑) | 9,183 (9,176–9,189) | 8,342 (8,325–8,347) | node:http | 1.10× | PASS |  | [2] |
-| 31-p99 | Task handler at 10k req/s: p99 | p99_ms (↓) | 0.169 (0.168–0.17) | 0.141 (0.141–0.141) | node:http | 0.832× | EXCEPTION |  | [2] |
-| 31-cpu | Task handler at 10k req/s: server cores used | server_cores (↓) | 0.182 (0.179–0.185) | 0.15 (0.148–0.152) | node:http | 0.821× | EXCEPTION |  | [1] |
+| 31-p99 | Task handler at 10k req/s: p99 | p99_ms (↓) | 0.17 (0.17–0.172) | 0.142 (0.141–0.143) | node:http | 0.832× | EXCEPTION |  | [12] |
+| 31-cpu | Task handler at 10k req/s: server cores used | server_cores (↓) | 0.18 (0.18–0.182) | 0.148 (0.147–0.151) | node:http | 0.819× | EXCEPTION |  | [12] |
 | 32 | Longest single pause at 10k req/s, no garbage | max_ms (↓) | 5.36 (3.94–5.60) | 0.567 (0.538–0.7) | node:http | 0.106× | EXCEPTION |  | [2] |
 
 ## Linux (GitHub Actions), 30 November
@@ -391,6 +395,61 @@ close path; the two 23 rows are level with Node and move with it.
 | 23b New connection per request, 10 clients | 35,572 (35,238–36,270) | 35,574 (35,130–36,367) | 1× | FAIL | [7] |
 | 23a New connection per request, 100 clients | 35,971 (35,317–36,443) | 36,109 (33,807–37,675) | 0.996× | FAIL | [8] |
 | 23b New connection per request, 10 clients | 35,639 (35,389–35,825) | 36,257 (35,260–36,660) | 0.983× | FAIL | [8] |
+
+## Rows 25 and 31, 30 November
+
+**Row 25 (1 MB upload streamed through a task): 0.21× to 0.98×.** Both sides in one session
+(`20261130-142021`): Facil 10,345 (10,258–10,695) requests per CPU-second, Node 10,570 (9,945–10,646). The
+previous `main` (`d7dd1ae`) in the same session, Facil side: 2,246 (2,181–2,250). Three changes:
+
+- The handler task of a streamed body, and its reader each time a chunk arrives, are jobs for Facil's worker
+  pool: one waiting worker is woken in C and runs the task on its thread. Before, each chunk woke the reader
+  through Julia's scheduler, which woke idle Julia threads that then spun for 100 µs.
+- facil.io patch 32: a body with a `content-length` is read straight into a pooled block Julia lends for each
+  read, which becomes the chunk; no copy out of a read buffer, and no 256 KiB read buffer per body. Reads ask
+  for up to 512 KiB. In one session (Facil side, 2 runs each) 256 KiB reads gave 8,817 and 9,633, 512 KiB
+  9,943 and 10,246, 1 MiB 9,549 and 9,801 (the 64 MiB pool holds only 64 blocks of 1 MiB, so it ran dry and the
+  collector ran four times as long). 64 KiB reads with the copy: 4,770.
+- While more than three quarters of the chunk pool is out, it asks for a young collection after every 8 MiB
+  handed out (below).
+
+The published cells are from that session. The landed code differs only in when the chunk pool asks for a
+collection (below); rerun with it (`20261130-153201`, both sides, 3 runs, a noisier session with 92–96%
+idle before runs): Facil 9,965 (8,945–10,774), Node 9,043 (8,894–9,233), 1.10×; 31-p99 0.177 against
+0.226 (Node 0.144–0.254) and 31-cpu 0.192 against 0.164. Not used for the verdicts.
+
+Other task-handler and upload rows, both sides, 3 runs, on the same code (`20261130-150534`,
+`20261130-151449`): A26 1.13×, 4 1.38×, 6a 1.93×, 17a 1.41×, 18a 1.28×, 20 1.39×, A11 1.58×, A12c 1.53×,
+24a 1.45×, 27 1.67×, all PASS with the Facil side at its published level; 32 0.79× and 21a-p99 0.57× (the
+latter without `--heap-target-increment`; both inline rows that these changes do not touch).
+
+What is left: per-thread CPU (`ps -M`) of the Facil server under the row's load is two thirds the reactor
+thread, almost all of it kernel time in `read` and `kevent`, and the rest the four Julia threads (each chunk
+is still one wake-up of a worker) and the three GC threads. The reactor alone uses about as much CPU per
+request as the whole Node process; in a profile of Node under the same load `read` is about 31 µs per
+request and Facil's about 37 µs.
+
+Tried and not kept (Facil side, A/B in one session, within the noise or worse): resuming a finished request
+on the worker's thread instead of the reactor (only 14 of 2,000 requests at 1,000 req/s went through the
+resume queue at all: the handler finishes before the reactor's pause task, which then answers on the
+reactor); waking the reactor through a kqueue `EVFILT_USER` event instead of the pipe; `__ulock` instead of a
+condition variable for idle workers; the `USER_INTERACTIVE` QoS class for the reactor and the workers (row 31
+p99 up to 0.264 ms).
+
+**Rows 31-p99 and 31-cpu (task handler at 10,000 req/s): unchanged**, 0.17 ms and 0.18 cores against Node's
+0.142 ms and 0.148 (0.83×, 0.82×); the previous `main` in the same session 0.202 ms and 0.181 cores. Per-thread
+CPU: the reactor uses 14.5 µs per request with task handlers and 8.4 µs inline, the extra mostly kernel time
+of handing the request to a sleeping worker (a condition-variable signal) and of the pause and resume tasks;
+the workers add about 3 µs. At 10,000 req/s the workers sleep between requests, so every request pays a
+wake-up; workers that spin instead would cost more CPU than the wake-up.
+
+**Julia 1.10 memory (`test/body.jl`, a 200 MB upload read slowly, resident growth must stay under 150 MB).**
+Pooled chunk blocks are `malloc`ed and invisible to the collector. During the upload only one collection ran:
+the 64 MiB pool was out within the first quarter and the rest of the chunks were plain 256 KiB arrays, all
+garbage, until 1.10's collection interval came: 129 to 141 MB of growth on `main` (6 runs of a diagnostic
+copy of the test), and with the pool hand-off alone 136 to 158 MB (PF1), over the limit in 3 of 8 runs. The
+pool now asks for a young collection before it runs dry (see above): 118, 118, 119, 120, 122, 123, 128 and
+135 MB in 8 runs of `test/body.jl` on Julia 1.10, with all of its tests passing.
 
 ## GC tails, 30 November
 

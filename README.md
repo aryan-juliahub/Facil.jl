@@ -203,7 +203,7 @@ hand-offs and two macOS WebSocket rows (7-c10, and 26 at 0.82×). See Known limi
 | A17 Keep-alive, 10,000 connections (unstable on macOS) | 173,886 | 118,918 | 1.46× | PASS |
 | A28 Memory per idle WebSocket, 10,000 open (bytes, lower is better) | 351 | 639 | 1.82× | PASS |
 | 21c p99.9 at 10k req/s, 10 KB garbage per request (ms, lower is better) | 0.288 | 0.157 | 0.55× | FAIL |
-| 25 1 MB upload streamed through a task (requests per CPU-second) | 2,540 | 12,209 | 0.21× | EXCEPTION |
+| 25 1 MB upload streamed through a task (requests per CPU-second) | 10,345 | 10,570 | 0.98× | EXCEPTION |
 | 12 Start-up to first response (ms, lower is better) | 705 | 29.1 | 0.041× | EXCEPTION |
 | 10 Memory, idle (MB, lower is better) | 373 | 50.8 | 0.14× | EXCEPTION |
 
@@ -216,9 +216,10 @@ A17, A18, A26 to A30, 7-c*, 7b-*, 8, 23a, 23b, 26); 23a and 23b again on
 30 November after facil.io patch 30. Rows 19 and 19a
 pass since `json_response` (they were 0.19× and 0.53× with a JSON package on
 `Dict`s), and A19d since request headers stopped being looked up one by one
-(0.98× to 2.21×). Row 25 is 0.21× because Julia's idle worker threads spin
-between chunks; starting Julia with `JULIA_THREAD_SLEEP_THRESHOLD=0` gave
-8,996 requests per CPU-second (0.78×) on 29 November.
+(0.98× to 2.21×). Row 25 (30 November, both sides in one session) went from
+0.21× to 0.98×: a streamed body's chunks are now read straight into the
+chunk's memory, 512 KiB at a time, and each is handed to a waiting pool worker
+instead of Julia's scheduler, whose idle threads spun between chunks.
 
 On Apple silicon Julia 1.12 and 1.13 can crash in GC marking with more than one
 GC thread, so the [deployment guide](docs/src/guide/deployment.md) recommends
