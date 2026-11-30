@@ -170,8 +170,8 @@ keyword throws an `ArgumentError` that names the closest valid one.
 | `src/url.jl`, `cookies.jl` | Query, path and form decoding (`query_param`, `decoded_path`, `parse_form`, `percent_decode`); cookie parsing and `set_cookie!`. Pure Julia. |
 | `src/precompile.jl` | PrecompileTools workload, including `serve!`'s keyword path. |
 | `deps/facil.io` | facil.io at commit `51287473`, unpacked by `deps/fetch_facil.sh`. Not in git (ignored). Never edited. |
-| `deps/patches/` | 29 patches, applied in the order of `series` by `apply.sh` to a copy. `README.md` has one row per patch. |
-| `deps/shim/` | `fjl_*.c/h`: the C layer Julia calls (`fjl.h` holds `FJL_ABI`, currently 4). `fjl_async.c` also watches connections for `isconnected`. |
+| `deps/patches/` | 30 patches, applied in the order of `series` by `apply.sh` to a copy. `README.md` has one row per patch. |
+| `deps/shim/` | `fjl_*.c/h`: the C layer Julia calls (`fjl.h` holds `FJL_ABI`, currently 5). `fjl_async.c` also watches connections for `isconnected`. |
 | `deps/build_local.jl` | Builds `deps/usr/lib/libfacil_julia.{dylib,so}` from the patched copy plus the shim. `src/libfjl.jl` includes it and runs it when Facil is precompiled. |
 | `deps/build_tarballs.jl`, `deps/yggdrasil/` | Packaging for a future `facil_julia_jll`. |
 | `lib/HTTPTypes/` | Separate package with its own `Project.toml` and tests. No dependencies; runs on Windows too. |
@@ -306,6 +306,9 @@ Julia threads                          C threads (pthreads the shim creates)
   in `POSTED`. Use `GC.@preserve` around pointers passed to C.
 - **Task handlers run on a small worker pool** (`src/async.jl`) whose idle
   workers wait in C. Do not replace it with a bare `Threads.@spawn` per request.
+  A streamed body's handler task, and its reader each time a chunk arrives,
+  are handed to that pool too (`submit_quiet`), so a chunk wakes one waiting
+  worker rather than Julia's scheduler.
 
 ## Benchmarks
 

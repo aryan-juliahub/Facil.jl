@@ -60,6 +60,7 @@ struct BodyConfig
     on_abort::Ptr{Cvoid}
     mem_limit::Csize_t
     read_chunk::Csize_t
+    stream_buf::Ptr{Cvoid}
 end
 struct BodyPlan
     mode::Int32
@@ -138,6 +139,7 @@ mutable struct StreamState
     uuid::Int
     task::Union{Nothing,Task}
     peak::Int
+    lend::Union{Nothing,Vector{UInt8}}
 end
 const STREAMS = Dict{UInt,StreamState}()
 const ABORTS = Threads.Atomic{Int}(0)
@@ -192,7 +194,7 @@ function headers_cb(h::Ptr{Cvoid}, clen::Int64, planp::Ptr{BodyPlan})::Cvoid
         id = new_id()
         st = StreamState(op, 0, 0, 0x00, op == 2 ? SHA.SHA2_256_CTX() : nothing, nothing,
                          Threads.Atomic{Int}(0), Threads.Atomic{Bool}(false),
-                         ccall((:http1_body_uuid, LIB), Int, (Ptr{Cvoid},), h), nothing, 0)
+                         ccall((:http1_body_uuid, LIB), Int, (Ptr{Cvoid},), h), nothing, 0, nothing)
         if mode == 't'
             st.ch = Channel{Vector{UInt8}}(Inf)
             st.task = Threads.@spawn consume($st)
@@ -212,14 +214,33 @@ function headers_cb(h::Ptr{Cvoid}, clen::Int64, planp::Ptr{BodyPlan})::Cvoid
     return nothing
 end
 
+# direct=1: socket reads of a streamed body with a content-length land in a
+# vector lent here; a task stream keeps it as the chunk, an inline one reuses it.
+const DIRECT = opt("direct", 0) == 1
+const DIRECT_READS = Threads.Atomic{Int}(0)
+function stream_buf_cb(id::UInt, want::Csize_t, capp::Ptr{Csize_t})::Ptr{UInt8}
+    lock(state_lock); st = get(STREAMS, id, nothing); unlock(state_lock)
+    st === nothing && return C_NULL
+    (st.lend === nothing || length(st.lend) < want) && (st.lend = Vector{UInt8}(undef, want))
+    unsafe_store!(capp, length(st.lend))
+    return pointer(st.lend)
+end
+
 function data_cb(h::Ptr{Cvoid}, id::UInt, p::Ptr{UInt8}, len::Csize_t)::Cint
     lock(state_lock); st = STREAMS[id]; unlock(state_lock)
+    lent = st.lend !== nothing && p == pointer(st.lend)
+    lent && Threads.atomic_add!(DIRECT_READS, 1)
     if st.ch === nothing
         feed!(st, p, Int(len))
         return 0
     end
-    chunk = Vector{UInt8}(undef, len)
-    unsafe_copyto!(pointer(chunk), p, len)
+    if lent
+        chunk = resize!(st.lend, len)
+        st.lend = nothing
+    else
+        chunk = Vector{UInt8}(undef, len)
+        unsafe_copyto!(pointer(chunk), p, len)
+    end
     q = Threads.atomic_add!(st.queued, Int(len)) + Int(len)
     q > PEAK_QUEUED[] && (PEAK_QUEUED[] = q)
     pause = q > HIGH_WATER
@@ -324,7 +345,7 @@ function on_request(h::Ptr{Cvoid})::Cvoid
         GC.gc(); GC.gc()
         lock(state_lock)
         s = string("roots=", length(ROOTS), " streams=", length(STREAMS), " work=", length(WORK),
-                   " aborts=", ABORTS[], " pauses=", PAUSES[], " peak_queued=", PEAK_QUEUED[], " rss_kb=", rss_kb())
+                   " aborts=", ABORTS[], " pauses=", PAUSES[], " peak_queued=", PEAK_QUEUED[], " direct_reads=", DIRECT_READS[], " rss_kb=", rss_kb())
         unlock(state_lock)
         return respond(h, 200, s)
     end
@@ -344,7 +365,7 @@ function on_request(h::Ptr{Cvoid})::Cvoid
     elseif (mode == 's' || mode == 't') && info.mode != 0
         # The body was complete before the headers hook could run: one piece.
         st = StreamState(op, 0, 0, 0x00, op == 2 ? SHA.SHA2_256_CTX() : nothing, nothing,
-                         Threads.Atomic{Int}(0), Threads.Atomic{Bool}(false), 0, nothing, 0)
+                         Threads.Atomic{Int}(0), Threads.Atomic{Bool}(false), 0, nothing, 0, nothing)
         feed!(st, info.data, Int(info.len))
         return respond(h, 200, result(st))
     elseif op == 4
@@ -375,7 +396,8 @@ function main()
         cfg = BodyConfig(@cfunction(headers_cb, Cvoid, (Ptr{Cvoid}, Int64, Ptr{BodyPlan})),
                          @cfunction(data_cb, Cint, (Ptr{Cvoid}, UInt, Ptr{UInt8}, Csize_t)),
                          @cfunction(abort_cb, Cvoid, (UInt, Int32)),
-                         MEMLIMIT, opt("chunk", 0))
+                         MEMLIMIT, opt("chunk", 0),
+                         DIRECT ? @cfunction(stream_buf_cb, Ptr{UInt8}, (UInt, Csize_t, Ptr{Csize_t})) : C_NULL)
         ccall((:http1_body_configure, LIB), Cvoid, (BodyConfig,), cfg)
     end
     settings = HttpSettings(cb, C_NULL, C_NULL, C_NULL, C_NULL, C_NULL,

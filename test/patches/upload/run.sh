@@ -2,7 +2,7 @@
 # usage: run.sh <build_dir> <work_dir>
 # Request-body path (patch 08 with 06): every body mode, chunked framing,
 # 100-continue, limits, stalls, disconnect churn, GC pressure, 1 GiB streams.
-# Ports 3404-3406. GROUPS_ONLY=main,async,... runs a subset.
+# Ports 3404-3406. GROUPS_ONLY=main,async,... runs a subset. direct: patch 32.
 set -uo pipefail
 S=$(cd "$(dirname "$0")" && pwd)
 T=$(cd "$S/.." && pwd)
@@ -35,5 +35,7 @@ want churn  && run "churn C-malloc 4t async" 3406 "alloc=c threads=4 async=1 tim
 want gc     && run "gc 1t C inline" 3404 "alloc=c gcloop=1" gc "" GC_SECS=15
 want gc     && run "gc 4t C async" 3405 "alloc=c threads=4 async=1 gcloop=1" gc "" GC_SECS=15
 want gc     && run "gc 4t jl inline" 3406 "alloc=jl threads=4 gcloop=1" gc "" GC_SECS=15
+want direct && run "direct 4t" 3405 "alloc=jl threads=4 direct=1" sizes,pipeline,splits,direct st
+want direct && run "direct 1t paused" 3406 "direct=1 highwater=65536 timeout=3" sizes,stall,direct st
 want big1g  && run "1 GiB streamed" 3404 "maxbody=2147483648" big1g st
 exit 0

@@ -52,6 +52,8 @@ const JOBS_LOCK = Threads.SpinLock()
 const WORKER_WAIT_MS = 20
 
 work_offer() = @ccall LIBFJL.fjl_work_offer()::Cint
+work_offer_quiet() = @ccall LIBFJL.fjl_work_offer_quiet()::Cint
+work_queued() = Int(@ccall LIBFJL.fjl_work_queued()::Cint)
 work_wait(max_idle::Integer) =
     @gcsafe_ccall LIBFJL.fjl_work_wait(max_idle::Cint, WORKER_WAIT_MS::Cint)::Cint
 fjl_work_idle() = Int(@ccall LIBFJL.fjl_work_idle()::Cint)
@@ -88,6 +90,50 @@ function spawn_runner()
 end
 
 jobs_waiting() = (lock_sigatomic(JOBS_LOCK); n = !isempty(JOBS); unlock_sigatomic(JOBS_LOCK); n)
+# True while more jobs are queued than workers are on their way to take.
+jobs_uncovered() = (lock_sigatomic(JOBS_LOCK); n = length(JOBS); unlock_sigatomic(JOBS_LOCK); n > work_queued())
+
+# A task to run or a reader to resume is short, so the jobs behind it need a
+# runner only when there are more of them than workers on their way.
+quick_job(@nospecialize(f)) = false
+quick_job(::Task) = true
+
+run_job(@nospecialize(f)) = Base.invokelatest(f)
+run_job(t::Task) = run_here(t)
+
+# Runs `t`, a new task or one suspended in `wait()`, on this thread now, ahead
+# of the caller. A task that cannot be taken (still switching away on another
+# thread, sticky elsewhere, another thread pool) goes to Julia's scheduler.
+function run_here(t::Task)
+    tid = Threads.threadid()
+    ct = current_task()
+    if t.queue === nothing && Threads.threadpool(t) === Threads.threadpool(ct) &&
+       ccall(:jl_set_task_tid, Cint, (Any, Cint), t, tid - 1) != 0
+        push!(Base.workqueue_for(tid), t)
+        was = ct.sticky
+        ct.sticky = true
+        try
+            yield()
+        finally
+            ct.sticky = was
+        end
+    else
+        schedule(t)
+    end
+    nothing
+end
+
+# Queues `job` (a task to run, or a stream whose reader waits) like `submit`,
+# but the hand-off does not count towards the offer rate that makes idle
+# workers spin. False, with nothing queued, when there is no worker pool.
+function submit_quiet(job)
+    max_workers() >= 1 || return false
+    lock_sigatomic(JOBS_LOCK)
+    push!(JOBS, job)
+    unlock_sigatomic(JOBS_LOCK)
+    work_offer_quiet() == 1 || spawn_runner()
+    true
+end
 
 # Runs `f()` on an idle worker, else on whichever runner or worker is free
 # first. `f` catches its own errors.
@@ -122,8 +168,8 @@ function run_jobs()
     while true
         f = take_job()
         f === nothing && return true
-        jobs_waiting() && spawn_runner()
-        Base.invokelatest(f)
+        (quick_job(f) ? jobs_uncovered() : jobs_waiting()) && spawn_runner()
+        run_job(f)
         others_waiting() && (jobs_waiting() && spawn_runner(); return false)
     end
 end
@@ -148,7 +194,7 @@ function worker_loop()
         r < 0 && return nothing
         r == 0 && continue
         f = take_job()
-        f === nothing || Base.invokelatest(f)
+        f === nothing || run_job(f)
     end
     nothing
 end

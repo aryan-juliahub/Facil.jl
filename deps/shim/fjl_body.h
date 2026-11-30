@@ -11,7 +11,9 @@ int fjl_body_configure(void (*on_headers)(http_s *h, int64_t content_length,
                        int (*on_data)(http_s *h, void *udata,
                                       const uint8_t *data, size_t len),
                        void (*on_abort)(void *udata, int32_t mode),
-                       size_t mem_limit, size_t read_chunk);
+                       size_t mem_limit, size_t read_chunk,
+                       uint8_t *(*stream_buf)(void *udata, size_t want,
+                                              size_t *cap));
 /* Any thread: resumes reading a body whose on_data returned 1. */
 void fjl_body_resume(intptr_t uuid);
 /* Answers with `status` and closes the connection after the reply. */

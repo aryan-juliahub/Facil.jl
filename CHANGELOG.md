@@ -150,6 +150,20 @@ First version. Nothing has been released or registered yet.
   `inline = true`, and for streamed uploads `Stream(on_chunk)`; or start Julia
   with `JULIA_THREAD_SLEEP_THRESHOLD=0` (row 25: 2.5k to 8.8k requests per
   CPU-second).
+- Streamed request bodies on task handlers: the handler task, and its reader
+  each time a chunk arrives, are handed to a waiting pool worker instead of
+  Julia's scheduler (whose idle threads spun between chunks), and a body with a
+  `content-length` is read straight into the chunks, up to 512 KiB per read
+  (facil.io patch 32). Row 25 (1 MB upload streamed through a task) went from
+  2,246 to 10,345 requests per CPU-second, 0.98× of Node in the same session.
+- Pooled chunk memory is invisible to the collector, so chunks that were
+  garbage could hold the whole pool while no collection came, and later chunks
+  became plain arrays on top. While more than three quarters of the pool is
+  out, a young collection is asked for after every 8 MiB handed out. On Julia
+  1.10 the streamed-upload memory test (200 MB, growth must stay under 150 MB)
+  grew by 118 to 135 MB in 8 runs, against 131 to 144 MB before.
+- A second task waiting on the same `BodyStream` gets an error instead of
+  waiting for ever.
 - A request's headers are copied into its `HeaderMap` without a lookup per
   header (facil.io already holds one entry per name). A request with 100
   headers went from 34,173 to 69,445 req/s (row A19d).
@@ -252,7 +266,7 @@ First version. Nothing has been released or registered yet.
 
 ### C library
 
-- facil.io pinned at `51287473` with 29 patches (`deps/patches`): temp-file
+- facil.io pinned at `51287473` with 30 patches (`deps/patches`): temp-file
   cleanup, exact timers, gather-write send path, close races, TLS layer,
   HTTP robustness, file-descriptor capacity, request bodies, WebSocket fixes and
   controls, TLS write buffer, WebSocket performance, kqueue re-arm batching,
@@ -261,6 +275,11 @@ First version. Nothing has been released or registered yet.
   would block, HTTP conformance, WebSocket shutdown, half-closed clients,
   peer info, static files, pipelined requests, file dates, the WebSocket ping
   interval, a reset found by a write, and final replies sent with their FIN.
+- Patch 32 (`stream-body-direct`): a streamed body with a `content-length`
+  is read straight into memory Facil lends for each read (a pooled block), so
+  the bytes are not copied again and no read buffer is allocated per body.
+  Shim ABI 5 (`fjl_body_configure` takes the lending callback;
+  `fjl_work_offer_quiet`, `fjl_work_queued`).
 - Patch 30 (`final-reply-with-fin`): a whole reply that ends its connection
   (`connection: close`, HTTP/1.0) leaves in one segment with the FIN instead of
   two. A new connection per request went from 35.6k to 38.7k req/s (row 23b).

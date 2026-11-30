@@ -282,10 +282,13 @@ and `EOFError` when asked for more bytes than the body has.
 - [`body_chunks(req)`](@ref) iterates the same data piece by piece without
   copying it into a buffer of your own.
 - When the handler returns, whatever it did not read is discarded.
-- Read it from one task at a time.
+- Read it from one task at a time: a task that waits for data while another
+  task already does gets an error.
 """
 mutable struct BodyStream <: IO
-    const cond::Base.GenericCondition{Threads.SpinLock}
+    const lock::Threads.SpinLock
+    waiter::Union{Nothing,Task}
+    wake::Int
     const queue::Vector{Vector{UInt8}}
     head::Int
     queued::Int
@@ -302,15 +305,67 @@ mutable struct BodyStream <: IO
 end
 
 BodyStream(; pausable::Bool = false, high_water::Int = 4 << 20, uuid::Int = -1) =
-    BodyStream(Base.GenericCondition(Threads.SpinLock()), Vector{UInt8}[], 1, 0, 0, false, false, false,
+    BodyStream(Threads.SpinLock(), nothing, WAKE_NONE, Vector{UInt8}[], 1, 0, 0, false, false, false,
                false, pausable, high_water, uuid, UInt8[], 1)
+
+# The reading task waits in `waiter`. A wake-up moves `wake` from WAKE_WAITING
+# to WAKE_SENT (a job for a worker is queued) to WAKE_DONE (the task is
+# runnable); every change is made under `lock`.
+const WAKE_NONE, WAKE_WAITING, WAKE_SENT, WAKE_DONE = 0, 1, 2, 3
+
+# Lock held. True when the caller must call `send_wake` after unlocking.
+@inline function claim_wake!(s::BodyStream)
+    s.wake == WAKE_WAITING || return false
+    s.wake = WAKE_SENT
+    true
+end
+
+# Hands the reader to a worker that waits in C, so no other thread is woken;
+# without one it is scheduled as any task.
+function send_wake(s::BodyStream)
+    submit_quiet(s) && return nothing
+    lock(s.lock)
+    t = s.wake == WAKE_SENT ? s.waiter : nothing
+    t === nothing || (s.wake = WAKE_DONE)
+    unlock(s.lock)
+    t === nothing || schedule(t)
+    nothing
+end
+
+quick_job(::BodyStream) = true
+
+function run_job(s::BodyStream)
+    lock(s.lock)
+    t = s.wake == WAKE_SENT ? s.waiter : nothing
+    t === nothing || (s.wake = WAKE_DONE)
+    unlock(s.lock)
+    t === nothing || run_here(t)
+    nothing
+end
+
+# Lock held on entry and on return. Suspends the reading task until a wake-up.
+function wait_reader!(s::BodyStream)
+    t = current_task()
+    s.waiter === nothing || error("a request body is read by one task at a time")
+    s.waiter = t
+    s.wake = WAKE_WAITING
+    unlock(s.lock)
+    try
+        wait()
+    finally
+        lock(s.lock)
+        s.waiter = nothing
+        s.wake = WAKE_NONE
+    end
+    nothing
+end
 
 body_resume(uuid::Int) = @ccall LIBFJL.fjl_body_resume(uuid::Int)::Cvoid
 
 # Reactor side. Returns 1 when reading should pause.
 function push_chunk!(s::BodyStream, chunk::Vector{UInt8})
-    pause = false
-    lock(s.cond)
+    pause = wake = false
+    lock(s.lock)
     try
         s.received += length(chunk)
         if !s.discard
@@ -318,34 +373,37 @@ function push_chunk!(s::BodyStream, chunk::Vector{UInt8})
             s.queued += length(chunk)
             pause = s.pausable && s.queued > s.high_water
             s.paused |= pause
-            notify(s.cond)
+            wake = claim_wake!(s)
         end
     finally
-        unlock(s.cond)
+        unlock(s.lock)
     end
+    wake && send_wake(s)
     Cint(pause)
 end
 
 function finish!(s::BodyStream; aborted::Bool = false)
-    lock(s.cond)
+    lock(s.lock)
     s.done = true
     s.aborted |= aborted
-    notify(s.cond)
-    unlock(s.cond)
+    wake = claim_wake!(s)
+    unlock(s.lock)
+    wake && send_wake(s)
     nothing
 end
 
 # Drops everything unread, now and later, and lets the upload finish.
 function discard!(s::BodyStream)
-    lock(s.cond)
+    lock(s.lock)
     s.discard = true
     empty!(s.queue)
     s.head = 1
     s.queued = 0
     resume = s.paused
     s.paused = false
-    notify(s.cond)
-    unlock(s.cond)
+    wake = claim_wake!(s)
+    unlock(s.lock)
+    wake && send_wake(s)
     resume && body_resume(s.uuid)
     s.cur = UInt8[]
     s.pos = 1
@@ -354,11 +412,11 @@ end
 
 function take_chunk!(s::BodyStream)
     resume = false
-    lock(s.cond)
+    lock(s.lock)
     local c
     try
         while s.head > length(s.queue) && !s.done && !s.discard
-            wait(s.cond)
+            wait_reader!(s)
         end
         if s.head > length(s.queue)
             s.aborted && !s.discard && throw(BodyAborted())
@@ -377,7 +435,7 @@ function take_chunk!(s::BodyStream)
             resume = true
         end
     finally
-        unlock(s.cond)
+        unlock(s.lock)
     end
     resume && body_resume(s.uuid)
     c
@@ -580,9 +638,13 @@ mutable struct PendingBody
     on_chunk::Any
     stream::Union{BodyStream,Nothing}
     run::Union{StreamRun,Nothing}
+    lend::Ptr{UInt8}
+    lend_class::Int
+    lend_vec::Union{Nothing,Vector{UInt8}}
 end
 
-PendingBody(srv, head, kind) = PendingBody(srv, head, kind, UInt8[], Vector{UInt8}[], nothing, 0, false, false, nothing, nothing, nothing)
+PendingBody(srv, head, kind) = PendingBody(srv, head, kind, UInt8[], Vector{UInt8}[], nothing, 0, false, false, nothing, nothing, nothing,
+                                           Ptr{UInt8}(C_NULL), 0, nothing)
 
 const BODY_SHARDS = 16
 const PENDING = [Dict{UInt,PendingBody}() for _ in 1:BODY_SHARDS]
@@ -713,7 +775,7 @@ function start_stream_handler!(@nospecialize(srv::Server), st::PendingBody, h::P
     c === nothing || insert!(extensions(req), c)
     r = StreamRun(0, nothing, C_NULL, UInt64(0), c, req)
     st.run = r
-    Threads.@spawn begin
+    t = Task() do
         r.res = try
             srv.handler(req)
         catch e
@@ -725,6 +787,9 @@ function start_stream_handler!(@nospecialize(srv::Server), st::PendingBody, h::P
         c === nothing || conn_done!(c)
         modifyfield!(r, :flags, |, 1, :acquire_release).first & 2 == 0 || finish_stream!(r)
     end
+    t.sticky = false
+    Threads._spawn_set_thrpool(t, :default)
+    submit_quiet(t) || schedule(t)
     nothing
 end
 
@@ -772,9 +837,7 @@ function feed!(st::PendingBody, p::Ptr{UInt8}, n::Int)
             append_blocks!(st, p, n)
         end
     elseif k == K_QUEUE
-        chunk = new_chunk(n)
-        unsafe_copyto!(pointer(chunk), p, n)
-        return push_chunk!(st.stream::BodyStream, chunk)
+        return push_chunk!(st.stream::BodyStream, lent_chunk!(st, p, n))
     elseif k == K_SPOOL
         st.failed && return Cint(0)
         try
@@ -801,7 +864,7 @@ end
 # `CHUNK_MAX` bytes are out, chunks are plain arrays again. Up to `CHUNK_KEEP`
 # bytes of each size stay pooled.
 const CHUNK_MIN = 32 << 10
-const CHUNK_CLASSES = 4
+const CHUNK_CLASSES = 5
 const CHUNK_MAX = 64 << 20
 const CHUNK_KEEP = 32 << 20
 const CHUNK_FREE = [Ptr{UInt8}[] for _ in 1:CHUNK_CLASSES]
@@ -818,12 +881,25 @@ end
 
 function new_chunk(n::Int)
     c = chunk_class(n)
-    c == 0 && return Vector{UInt8}(undef, n)
+    p = c == 0 ? Ptr{UInt8}(C_NULL) : take_chunk_block(c)
+    p == C_NULL && return Vector{UInt8}(undef, n)
+    wrap_chunk(p, n, c)
+end
+
+function wrap_chunk(p::Ptr{UInt8}, n::Int, c::Int)
+    v = unsafe_wrap(Array, p, n; own = false)
+    finalizer(_ -> give_back_chunk(p, c), chunk_owner(v))
+    v
+end
+
+# A pooled block of class `c`, or C_NULL while `CHUNK_MAX` bytes are out.
+function take_chunk_block(c::Int)
     size = CHUNK_MIN << (c - 1)
     fresh = false
     lock_sigatomic(CHUNK_LOCK)
     fl = @inbounds CHUNK_FREE[c]
     p = isempty(fl) ? Ptr{UInt8}(C_NULL) : pop!(fl)
+    low = p == C_NULL && CHUNK_BYTES[] + size > CHUNK_MAX * 3 ÷ 4
     if p == C_NULL && CHUNK_BYTES[] + size <= CHUNK_MAX
         CHUNK_BYTES[] += size
         fresh = true
@@ -831,13 +907,85 @@ function new_chunk(n::Int)
     unlock_sigatomic(CHUNK_LOCK)
     if fresh
         p = Ptr{UInt8}(Libc.malloc(size))
-        p == C_NULL && (drop_chunk_bytes(size); return Vector{UInt8}(undef, n))
-    elseif p == C_NULL
-        return Vector{UInt8}(undef, n)
+        p == C_NULL && drop_chunk_bytes(size)
     end
-    v = unsafe_wrap(Array, p, n; own = false)
-    finalizer(_ -> give_back_chunk(p, c), chunk_owner(v))
-    v
+    low && pool_low!(size)
+    p
+end
+
+# Pooled blocks are invisible to the collector, so chunks that are garbage can
+# hold the whole pool while no collection comes. While the pool is nearly all
+# out, a young collection is asked for after every eighth of `CHUNK_MAX`.
+const CHUNK_LOW = Threads.Atomic{Int}(0)
+const CHUNK_GC_ASKED = Threads.Atomic{Bool}(false)
+
+function pool_low!(size::Int)
+    Threads.atomic_add!(CHUNK_LOW, size) + size >= CHUNK_MAX ÷ 8 || return nothing
+    Threads.atomic_xchg!(CHUNK_GC_ASKED, true) && return nothing
+    CHUNK_LOW[] = 0
+    Threads.@spawn :default try
+        GC.gc(false)
+    finally
+        CHUNK_GC_ASKED[] = false
+    end
+    nothing
+end
+
+# Socket reads of a streamed body ask for up to this much: fewer, larger chunks
+# mean fewer hand-offs to the reading task.
+const STREAM_READ = 512 << 10
+
+# Streamed bodies of known length are read straight into the memory lent here
+# (one block or vector per read); `lent_chunk!` turns what a read filled into
+# the chunk, so the bytes are not copied again.
+function on_stream_buf(udata::Ptr{Cvoid}, want::Csize_t, capp::Ptr{Csize_t})
+    try
+        st = get_pending(UInt(udata))
+        st === nothing && return Ptr{UInt8}(C_NULL)
+        if st.lend != C_NULL
+            unsafe_store!(capp, CHUNK_MIN << (st.lend_class - 1))
+            return st.lend
+        end
+        v = st.lend_vec
+        if v === nothing
+            n = min(Int(want), STREAM_READ)
+            c = chunk_class(n)
+            p = c == 0 ? Ptr{UInt8}(C_NULL) : take_chunk_block(c)
+            if p != C_NULL
+                st.lend, st.lend_class = p, c
+                unsafe_store!(capp, CHUNK_MIN << (c - 1))
+                return p
+            end
+            v = st.lend_vec = Vector{UInt8}(undef, n)
+        end
+        unsafe_store!(capp, length(v))
+        return pointer(v)
+    catch e
+        callback_error("lending a read buffer", e, catch_backtrace())
+    end
+    Ptr{UInt8}(C_NULL)
+end
+
+function lent_chunk!(st::PendingBody, p::Ptr{UInt8}, n::Int)
+    if p == st.lend && p != C_NULL
+        st.lend = Ptr{UInt8}(C_NULL)
+        return wrap_chunk(p, n, st.lend_class)
+    end
+    v = st.lend_vec
+    if v !== nothing && p == pointer(v)
+        st.lend_vec = nothing
+        return resize!(v, n)
+    end
+    chunk = new_chunk(n)
+    unsafe_copyto!(pointer(chunk), p, n)
+    chunk
+end
+
+function return_lent!(st::PendingBody)
+    st.lend == C_NULL || give_back_chunk(st.lend, st.lend_class)
+    st.lend = Ptr{UInt8}(C_NULL)
+    st.lend_vec = nothing
+    nothing
 end
 
 drop_chunk_bytes(size) = (lock_sigatomic(CHUNK_LOCK); CHUNK_BYTES[] -= size; unlock_sigatomic(CHUNK_LOCK); nothing)
@@ -916,6 +1064,7 @@ function on_body_abort(udata::Ptr{Cvoid}, mode::Int32)
         end
         st.file === nothing || close(st.file)
         release_blocks!(st)
+        return_lent!(st)
     catch e
         callback_error("an aborted request body", e, catch_backtrace())
     end
@@ -948,6 +1097,7 @@ function read_request(@nospecialize(srv::Server), h::Ptr{Cvoid})
 end
 
 function complete(st::PendingBody, h::Ptr{Cvoid}, info::BodyInfoC)
+    return_lent!(st)
     k = st.kind
     if k == K_FIXED
         v = st.vec
@@ -1049,6 +1199,7 @@ end
 const ON_BODY_HEADERS = Ref{Ptr{Cvoid}}(C_NULL)
 const ON_BODY_DATA = Ref{Ptr{Cvoid}}(C_NULL)
 const ON_BODY_ABORT = Ref{Ptr{Cvoid}}(C_NULL)
+const ON_STREAM_BUF = Ref{Ptr{Cvoid}}(C_NULL)
 
 function init_body()
     for c in 1:CHUNK_CLASSES
@@ -1059,7 +1210,9 @@ function init_body()
     ON_BODY_HEADERS[] = @cfunction(on_body_headers, Cvoid, (Ptr{Cvoid}, Int64, Ptr{BodyPlanC}))
     ON_BODY_DATA[] = @cfunction(on_body_data, Cint, (Ptr{Cvoid}, Ptr{Cvoid}, Ptr{UInt8}, Csize_t))
     ON_BODY_ABORT[] = @cfunction(on_body_abort, Cvoid, (Ptr{Cvoid}, Int32))
+    ON_STREAM_BUF[] = @cfunction(on_stream_buf, Ptr{UInt8}, (Ptr{Cvoid}, Csize_t, Ptr{Csize_t}))
     @ccall LIBFJL.fjl_body_configure(ON_BODY_HEADERS[]::Ptr{Cvoid}, ON_BODY_DATA[]::Ptr{Cvoid}, ON_BODY_ABORT[]::Ptr{Cvoid},
-                                     typemax(Csize_t)::Csize_t, 0::Csize_t)::Cint
+                                     typemax(Csize_t)::Csize_t, 0::Csize_t,
+                                     ON_STREAM_BUF[]::Ptr{Cvoid})::Cint
     nothing
 end

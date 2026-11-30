@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Correctness tests for the request-body path. Raw sockets, localhost only.
    tests.py <port> <group>[,<group>...] [modes]
-   groups: sizes splits pipeline limits framing expect stall churn gc big1g
+   groups: sizes splits pipeline limits framing expect stall churn gc big1g direct
    modes:  string of route suffixes, '-' is the default plan (default: "-bvfst"; "-" only for stock)
 Prints one line per case: PASS/FAIL/INFO name | proving line. Exit status 1 on any FAIL."""
 import hashlib, os, random, socket, struct, subprocess, sys, threading, time
@@ -521,6 +521,23 @@ def g_big1g():
             ok = bool(res) and res[-1] == (200, want)
             st = stats()
             out(ok and max(rss) - rss0 < 100000, f'1 GiB {kind} mode={mode}', f'sha256 {"match" if ok else "MISMATCH " + str(res)[:80]}; {total / dt / 1e6:.0f} MB/s incl. client hashing; server RSS start {rss0 // 1024} MB, peak {max(rss) // 1024} MB, end {rss[-1] // 1024} MB; pauses={st.get("pauses")} peak_queued={st.get("peak_queued")}')
+
+
+def g_direct():
+    """Run against a server started with direct=1: streamed bodies with a
+    content-length are read into the server's lent buffers, chunked ones are not."""
+    for mode in 'st':
+        before = int(stats().get('direct_reads', 0))
+        body = os.urandom(3 << 20)
+        st = one(head_cl(route('sha', mode), len(body)) + body, 60)
+        after = int(stats().get('direct_reads', 0))
+        out(st == (200, expect_sha(body)) and after > before, f'content-length body read into lent buffers mode={mode}',
+            f'{st[0]} {st[1][:30]}; direct reads {after - before}')
+        before = after
+        st = one(chunked_msg(route('sha', mode), body, sizes=[1 << 20] * 3), 60)
+        after = int(stats().get('direct_reads', 0))
+        out(st == (200, expect_sha(body)) and after == before, f'chunked body not read into lent buffers mode={mode}',
+            f'{st[0]} {st[1][:30]}; direct reads {after - before}')
 
 
 for g in GROUPS:

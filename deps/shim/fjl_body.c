@@ -7,12 +7,14 @@ int fjl_body_configure(void (*on_headers)(http_s *, int64_t,
                        int (*on_data)(http_s *, void *, const uint8_t *,
                                       size_t),
                        void (*on_abort)(void *, int32_t), size_t mem_limit,
-                       size_t read_chunk) {
+                       size_t read_chunk,
+                       uint8_t *(*stream_buf)(void *, size_t, size_t *)) {
   http1_body_configure((http1_body_config_s){.on_headers = on_headers,
                                              .on_data = on_data,
                                              .on_abort = on_abort,
                                              .mem_limit = mem_limit,
-                                             .read_chunk = read_chunk});
+                                             .read_chunk = read_chunk,
+                                             .stream_buf = stream_buf});
   return 0;
 }
 

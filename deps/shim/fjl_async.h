@@ -42,6 +42,11 @@ void fjl_async_touch_interval(size_t ms);
  * when every worker is busy. fjl_work_wait returns 1 for a job, 0 on timeout,
  * -1 when `max_idle` workers already wait (the caller should stop). */
 int fjl_work_offer(void);
+/* The same hand-off without counting towards the offer rate, so a stream of
+ * these does not make idle workers spin. */
+int fjl_work_offer_quiet(void);
+/* Jobs handed to a worker that has not picked its job up yet. */
+int fjl_work_queued(void);
 int fjl_work_wait(int max_idle, int timeout_ms);
 /* Idle workers not yet handed a job. */
 int fjl_work_idle(void);

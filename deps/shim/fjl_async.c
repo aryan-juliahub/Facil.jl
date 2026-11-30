@@ -392,6 +392,12 @@ int fjl_work_offer(void) {
   uint64_t gap = atomic_load_explicit(&offer_gap_ns, memory_order_relaxed);
   uint64_t d = t > last ? t - last : 0;
   atomic_store_explicit(&offer_gap_ns, gap - gap / 8 + d / 8, memory_order_relaxed);
+  return fjl_work_offer_quiet();
+}
+
+int fjl_work_queued(void) { return atomic_load(&work_queued); }
+
+int fjl_work_offer_quiet(void) {
   if (!take_if_positive(&work_avail))
     return 0;
   atomic_fetch_add(&work_queued, 1);

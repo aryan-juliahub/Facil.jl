@@ -331,6 +331,24 @@ end
             return "x"
         elseif p == "/seen"
             return string(SEEN[])
+        elseif p == "/hold"
+            Libc.systemsleep(0.4)
+            return "held"
+        elseif p == "/sticky"
+            return string(fetch(@async sum(length, body_chunks(req); init = 0)))
+        elseif p == "/two"
+            other = Threads.@spawn try
+                first(body_chunks(req)); "read"
+            catch e
+                e isa ErrorException ? e.msg : "other"
+            end
+            Libc.systemsleep(0.05)
+            mine = try
+                for c in body_chunks(req) end; "read"
+            catch e
+                e isa ErrorException ? e.msg : "other"
+            end
+            return mine * "|" * fetch(other)
         elseif p == "/keep"
             kept = collect(body_chunks(req))
             GC.gc(); GC.gc()
@@ -373,6 +391,35 @@ end
         end
         sleep(0.5)
         @test post(p, "/seen", 0)[2] == "3"
+        # Readers are resumed by pool workers: many streams at once, in small
+        # pieces, while blocking handlers hold worker threads.
+        bad = Threads.Atomic{Int}(0)
+        slowest = Threads.Atomic{Float64}(0.0)
+        @sync begin
+            for _ in 1:3
+                @async post(p, "/hold", 0)
+            end
+            for c in 1:16
+                @async for i in 1:12
+                    n = 1 + (i * 7919 + c * 104729) % 300_000
+                    t0 = time()
+                    r = post(p, "/count", n; chunked = isodd(i + c), piece = 1 + (i * 131 + c * 17) % 9000)
+                    Threads.atomic_max!(slowest, time() - t0)
+                    r == (200, string(n)) || Threads.atomic_add!(bad, 1)
+                end
+            end
+        end
+        @test bad[] == 0
+        @test slowest[] < 10
+        @test post(p, "/sticky", 2 << 20; piece = 50_000) == (200, string(2 << 20))
+        # A second reader is refused instead of being left waiting for ever.
+        s = Sockets.connect("127.0.0.1", p)
+        write(s, head_of("/two", 1000; chunked = false))
+        sleep(0.3)
+        write(s, view(BLOCK, 1:1000))
+        r = String(readavailable(s))
+        close(s)
+        @test occursin("one task at a time", r) && occursin("read", r)
     finally
         kill(proc, Base.SIGKILL)
         wait(proc)

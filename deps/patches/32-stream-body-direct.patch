@@ -1,0 +1,66 @@
+diff --git a/lib/facil/http/http1.c b/lib/facil/http/http1.c
+--- a/lib/facil/http/http1.c
++++ b/lib/facil/http/http1.c
+@@ -952,7 +952,13 @@
+     if (!h1_body_cfg.on_data)
+       return h1_body_reject(p, 500);
+     p->body.mode = HTTP1_BODY_STREAM;
+-    p->body.want_big = 1;
++    if (!chunked && h1_body_cfg.stream_buf) {
++      p->body.cap = (size_t)clen;
++      p->body.sized = 1;
++      p->body.direct = 1;
++    } else {
++      p->body.want_big = 1;
++    }
+     break;
+   case HTTP1_BODY_FILE:
+     if (h1_body_open_file(p))
+@@ -1199,12 +1205,30 @@
+  * so no byte of a following request is taken. 1 once the request was dispatched. */
+ static int h1_body_read_direct(intptr_t uuid, http1pr_s *p) {
+   while (p->body.len < p->body.cap) {
+-    const size_t ask = p->body.cap - p->body.len;
+-    ssize_t n = fio_read(uuid, p->body.data + p->body.len, ask);
++    size_t ask = p->body.cap - p->body.len;
++    uint8_t *dest = p->body.data + p->body.len;
++    if (p->body.mode == HTTP1_BODY_STREAM) {
++      size_t room = 0;
++      dest = h1_body_cfg.stream_buf(p->body.udata, ask, &room);
++      if (!dest || !room) {
++        fio_close(uuid);
++        return 0;
++      }
++      if (room < ask)
++        ask = room;
++    }
++    ssize_t n = fio_read(uuid, dest, ask);
+     if (n <= 0)
+       return 0;
+     p->body.len += (size_t)n;
+     p->parser.state.read += n;
++    if (p->body.mode == HTTP1_BODY_STREAM &&
++        h1_body_cfg.on_data(&p->request, p->body.udata, dest, (size_t)n)) {
++      p->stop |= H1_STOP_BODY;
++      fio_suspend(uuid);
++      if (p->body.len < p->body.cap)
++        return 0;
++    }
+     if ((size_t)n < ask)
+       return 0;
+   }
+diff --git a/lib/facil/http/http1_body.h b/lib/facil/http/http1_body.h
+--- a/lib/facil/http/http1_body.h
++++ b/lib/facil/http/http1_body.h
+@@ -31,6 +31,11 @@
+   void (*on_abort)(void *udata, int32_t mode);
+   size_t mem_limit;  /* default plan: larger bodies go to a temp file */
+   size_t read_chunk; /* socket read size while streaming, spooling or un-chunking */
++  /* Optional, HTTP1_BODY_STREAM with a content-length: memory for the next
++   * socket read (`*cap` set to its size; `want` is what is left of the body).
++   * on_data is then called with a pointer into it; a buffer no read filled is
++   * asked for again. */
++  uint8_t *(*stream_buf)(void *udata, size_t want, size_t *cap);
+ } http1_body_config_s;
+ 
+ /* Call once before the server starts. Without it the stock behaviour applies. */
