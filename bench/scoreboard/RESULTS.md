@@ -14,6 +14,9 @@ runs ranged from 75,274 to 292,069 req/s, from macOS loopback stalls that a mini
 again on its median (0.82×, EXCEPTION). The previous published numbers (26 November full run at `59c06d9`,
 with rows remeasured piecemeal on later trees up to 29 November) were 79 PASS, 4 FAIL, 17 EXCEPTION. See
 [What changed since 26 November](#what-changed-since-26-november).
+On a Linux GitHub runner (indicative, [Linux (GitHub Actions)](#linux-github-actions-30-november)) A17,
+23a and 23b pass clearly, 7-c* stay level (0.98× to 1.06×), and row 26 ties because both servers deliver
+the whole offered load; at 200 Hz Facil delivers 1.48× uWebSockets.js.
 
 Sources:
 
@@ -143,6 +146,51 @@ driver's per-row watchdog never fired.
 | 31-p99 | Task handler at 10k req/s: p99 | p99_ms (↓) | 0.169 (0.168–0.17) | 0.141 (0.141–0.141) | node:http | 0.832× | EXCEPTION |  | [2] |
 | 31-cpu | Task handler at 10k req/s: server cores used | server_cores (↓) | 0.182 (0.179–0.185) | 0.15 (0.148–0.152) | node:http | 0.821× | EXCEPTION |  | [1] |
 | 32 | Longest single pause at 10k req/s, no garbage | max_ms (↓) | 5.36 (3.94–5.60) | 0.567 (0.538–0.7) | node:http | 0.106× | EXCEPTION |  | [2] |
+
+## Linux (GitHub Actions), 30 November
+
+The `Scoreboard (Linux)` workflow ran the rows suspected of being macOS kernel artefacts, and three baseline
+rows, on `ubuntu-latest` (4 vCPU x86_64, kernel 7.0 azure, Node v22.23.5, Julia 1.13), 3 runs per cell, at
+`7a78fd4` and `7c2ca27` (Facil code identical to the macOS numbers above). Two runs landed on different runner hardware, so
+compare ratios, not rates. A shared runner is noisy and has 4 cores: rows 1 (8 workers) and 23a/23b (client at
+90-99% of its cores) are oversubscribed there. Indicative only; the verdicts above stay the macOS ones.
+
+| Row | macOS ratio (above) | Linux run 1 (46399272299) | Linux run 2 (46413422317) |
+|---|---|---|---|
+| A17 Keep-alive, 10,000 connections | 1.46× (Facil runs 75k–292k) | 1.79× (59,094 / 33,028; spreads under 2%) | 1.51× (65,038 / 42,980) |
+| 1 CPU-bound handler, 8 cores | 1.03× | 1.41× | 1.24× |
+| 2 Tiny reply (JSON), 4 cores | 1.04× | 1.60× | 1.27× |
+| 7-c10 WebSocket echo 256 KB, 10 conns | 0.984× | 1.06× | 0.988× |
+| 7-c100, 100 conns | 0.978× | 1.03× | 1.02× |
+| 7-c1000, 1000 conns | 0.969× | 1.00× | 0.984× |
+| 23a New connection per request, 100 clients | 0.996× | 1.32× (client-bound) | 1.14× (client-bound) |
+| 23b, 10 clients | 0.983× | 1.26× (client-bound) | 1.09× (client-bound) |
+| 26 WebSocket broadcast, 10,000 x 100 Hz | 0.816× (runs 0.70×–1.46× across runs) | 0.999× | 0.998× |
+
+- **A17** is stable on Linux (Facil spread under 2% in both runs); its macOS swings are the loopback stalls.
+- **7-c\*** stay level with uWebSockets.js on Linux too (0.98× to 1.06×): these rows are not only a macOS effect.
+- **26** on Linux: both servers deliver the whole offered load (1,000,000 deliveries/s) in about 10.15 s with no
+  errors, so deliveries/s ties by construction and the ratio is decided by the last delivery's lag (0.2%).
+  Latency favours Facil in run 2 (p50 104 ms vs 135 ms). Raising the rate finds each server's ceiling:
+  at 200 Hz (run 46401646431, a slower runner) Facil delivered 1,934,577/s in 10.3 s (p50 250 ms) and
+  uWebSockets.js 1,307,501/s in 15.3 s (p50 3 s), **1.48×**; at 300 Hz (46401641044, a faster runner) both
+  kept up (2,967,880 vs 2,968,199/s, 1.00×).
+
+### Row 26 on macOS: what limits it
+
+Neither the client nor either server is CPU-bound on macOS. Over the 40-55 s a run takes instead of 10 s, each
+`wsbench` process uses about 1 CPU-second (1-2% of its threads) and each server 6-7.5 CPU-seconds. Sampled
+every 2 s, `netstat -m` shows the kernel's 2 KB mbuf clusters reaching their cap (about 172,000 of 172,032)
+within 6 s of the broadcast starting, on both sides, and "requests for memory denied" rising by 1 to 10 million
+per run. The machine then sits idle while TCP retransmits drain it, which is where the 10 s becomes 50 s and
+the ratio swings between runs (macOS, 3 runs each side on this tree: Facil 209,951, uWebSockets.js 192,284,
+1.09×, per-run 0.94× to 1.09×). A `sample` of both servers puts almost all reactor time in the send
+syscall (Facil `writev`, uWebSockets.js `sendto`); Facil's own fan-out (gathering frames, the publish task,
+allocation) is under 15% of the reactor thread, and nothing on the Julia side shows. A per-subscriber
+`SO_SNDBUF` of 16 KiB cut the denials from 2.3 million to 70,000 and the server-side closes to none, with a
+median of 248,785 deliveries/s over 3 runs (218,034 to 339,179), but the clusters still reached the cap, so
+it is not carried: the gain is within this row's run-to-run spread and a small send buffer would likely cost the
+large-message rows. The `exception` field is unchanged.
 
 ## What changed since 26 November
 
