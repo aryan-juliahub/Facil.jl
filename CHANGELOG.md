@@ -252,14 +252,18 @@ First version. Nothing has been released or registered yet.
 
 ### C library
 
-- facil.io pinned at `51287473` with 27 patches (`deps/patches`): temp-file
+- facil.io pinned at `51287473` with 29 patches (`deps/patches`): temp-file
   cleanup, exact timers, gather-write send path, close races, TLS layer,
   HTTP robustness, file-descriptor capacity, request bodies, WebSocket fixes and
   controls, TLS write buffer, WebSocket performance, kqueue re-arm batching,
   epoll uuid events, a shared HTTP/1.1 read buffer, close-marker race, reactor
   thread wake-up, per-thread kqueues, the slow-reader guard for writes that
   would block, HTTP conformance, WebSocket shutdown, half-closed clients,
-  peer info, static files, pipelined requests and file dates.
+  peer info, static files, pipelined requests, file dates, the WebSocket ping
+  interval, a reset found by a write, and final replies sent with their FIN.
+- Patch 30 (`final-reply-with-fin`): a whole reply that ends its connection
+  (`connection: close`, HTTP/1.0) leaves in one segment with the FIN instead of
+  two. A new connection per request went from 35.6k to 38.7k req/s (row 23b).
 - Patch 26 (`last-modified`): `last-modified` on a file is its modification
   time to the second (never later than now); before, a file changed in the
   last few seconds was dated with the current time.

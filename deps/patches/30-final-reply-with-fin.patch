@@ -1,0 +1,99 @@
+diff --git a/lib/facil/fio.c b/lib/facil/fio.c
+--- a/lib/facil/fio.c
++++ b/lib/facil/fio.c
+@@ -196,6 +196,8 @@
+   uint8_t close;
+   /** queued output is still sent after the peer finished sending */
+   uint8_t half_close;
++  /** short segments are held back until the close (`fio_cork_final`) */
++  uint8_t corked;
+   /** peer address length */
+   uint8_t addr_len;
+   /** peer address length */
+@@ -3670,6 +3672,35 @@
+ 
+ ssize_t fio_read(intptr_t uuid, void *buffer, size_t count) {
+   return fio_read2(uuid, buffer, count, NULL);
++}
++
++/* Holds a plain socket's short segments until it closes, so a final reply
++ * leaves in the same segment as the FIN. */
++#if defined(TCP_NOPUSH)
++#define FIO_TCP_CORK TCP_NOPUSH
++#elif defined(TCP_CORK)
++#define FIO_TCP_CORK TCP_CORK
++#endif
++void fio_cork_final(intptr_t uuid) {
++#ifdef FIO_TCP_CORK
++  if (!uuid_is_valid(uuid) || uuid_data(uuid).corked ||
++      uuid_data(uuid).rw_hooks != &FIO_DEFAULT_RW_HOOKS)
++    return;
++  int one = 1;
++  if (!setsockopt(fio_uuid2fd(uuid), IPPROTO_TCP, FIO_TCP_CORK, &one,
++                  sizeof(one)))
++    uuid_data(uuid).corked = 1;
++#else
++  (void)uuid;
++#endif
++}
++
++/* Closing with unread input may reset the connection and discard held-back
++ * output, so a corked socket with unread input sends it and its FIN first. */
++static void fio_uncork_before_close(int fd) {
++  int unread = 0;
++  if (!ioctl(fd, FIONREAD, &unread) && unread > 0)
++    shutdown(fd, SHUT_WR);
+ }
+ 
+ void fio_half_close_set(intptr_t uuid, int allow) {
+@@ -4099,6 +4130,7 @@
+     fio_poll_add_write(fio_uuid2fd(uuid));
+     return;
+   }
++  const uint8_t corked = uuid_data(uuid).corked;
+   fio_unlock(&uuid_data(uuid).sock_lock);
+   fio_lock(&uuid_data(uuid).protocol_lock);
+   const int lost_race =
+@@ -4106,6 +4138,8 @@
+   fio_unlock(&uuid_data(uuid).protocol_lock);
+   if (lost_race)
+     return;
++  if (corked)
++    fio_uncork_before_close(fio_uuid2fd(uuid));
+   fio_poll_close_fd(fio_uuid2fd(uuid));
+ #if FIO_ENGINE_POLL
+   fio_poll_remove_fd(fio_uuid2fd(uuid));
+diff --git a/lib/facil/fio.h b/lib/facil/fio.h
+--- a/lib/facil/fio.h
++++ b/lib/facil/fio.h
+@@ -1153,6 +1153,9 @@
+  */
+ void fio_half_close_set(intptr_t uuid, int allow);
+ 
++/** Sends what is left of a plain socket together with its FIN. */
++void fio_cork_final(intptr_t uuid);
++
+ /** The following structure is used for `fio_write2_fn` function arguments. */
+ typedef struct {
+   union {
+diff --git a/lib/facil/http/http1.c b/lib/facil/http/http1.c
+--- a/lib/facil/http/http1.c
++++ b/lib/facil/http/http1.c
+@@ -257,6 +257,8 @@
+     http1_after_finish(h);
+     return 0;
+   }
++  if (handle2pr(h)->close && !handle2pr(h)->linger)
++    fio_cork_final(uuid);
+   http1_write_head(uuid, packet, gather ? FIO_WRITE_CORK : FIO_WRITE_EAGER);
+   fio_write_framed(uuid,
+                    (fio_write_framed_args_s){
+@@ -280,6 +282,8 @@
+   }
+   if (!http1_is_head(h))
+     fiobj_str_write(packet, data, length);
++  if (handle2pr(h)->close && !handle2pr(h)->linger)
++    fio_cork_final(handle2pr(h)->p.uuid);
+   fiobj_send_free((handle2pr(h)->p.uuid), packet);
+   http1_after_finish(h);
+   return 0;

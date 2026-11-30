@@ -58,6 +58,7 @@ srv_start "$W/logs/srv.log" $P "http://127.0.0.1:$P/json" env PUBLIC="$W/public_
 # Error replies and linger (1 MiB body limit)
 up MAXBODY=1 && { node "$W/tests/errors.mjs" $P > "$W/logs/errors.txt" 2>&1; okfile "errors" "$W/logs/errors.txt"; alive_check "errors"; down; }
 up MAXBODY=1 && { node "$W/tests/linger.mjs" $P > "$W/logs/linger.txt" 2>&1; okfile "linger" "$W/logs/linger.txt"; down; }
+up && { node "$W/tests/final.mjs" $P > "$W/logs/final.txt" 2>&1; okfile "final reply" "$W/logs/final.txt"; alive_check "final reply"; down; }
 
 # Parser framing: accepted outcomes (statuses, connection end) per case, and
 # the server must answer afterwards. The strict parser rejects an oversized
