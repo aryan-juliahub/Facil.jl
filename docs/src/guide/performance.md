@@ -122,13 +122,17 @@ What to expect, with four collector threads, one reactor, inline handlers and
 | 10,000 req/s, no garbage: p99.9 | 0.17 ms (0.16) | 22 |
 | 10,000 req/s, no garbage: longest single pause | 2.6 ms (0.42) | 32 |
 | 10,000 req/s, 10 KB garbage per request: p99.9 | 0.30 ms (0.16) | 21c |
-| 10,000 req/s, 100 KB garbage per request: p99 / p99.9 | 0.23 / 2.9 ms (0.15 / 0.16) | 21a |
-| 100 KB garbage per request, maximum rate | 187,040 req/s, p99 1.2 ms (131,220, 1.0) | 21b |
+| 10,000 req/s, 100 KB garbage per request: p99 / p99.9 | 0.23 / 3.3 ms (0.14 / 0.17) | 21a |
+| Same, with `--heap-target-increment=64M` | 0.16 / 0.56 ms (0.15 / 0.31) | 21a |
+| 100 KB garbage per request, maximum rate | 196,665 req/s, p99 1.1 ms (138,639, 0.91) | 21b |
+| Same, with `--heap-target-increment=64M` | 203,408 req/s, p99 0.62 ms (127,534, 1.2) | 21b |
 
-Throughput is ahead of Node; the tail is not. Rows 21a and 32 are approved
-exceptions on the scoreboard, and 21b-p99, 21c and 22 fail. If your service has
-a strict p99.9 target and allocates heavily per request, this is the limit to
-know about. With one collector thread, as recommended on Apple silicon
+Throughput is ahead of Node; the tail mostly is not. Rows 21a and 32 are
+approved exceptions on the scoreboard, 21c and 22 fail, and 21b-p99 passes
+only with the setting below. If your service has a strict p99.9 target and
+allocates per request, this is the limit to know about: every collection
+stops the reactor, and with 10 KB of garbage per request at 10,000 req/s the
+server collects about 18 times a second. With one collector thread, as recommended on Apple silicon
 ([Deployment](deployment.md)), the tails under allocation are longer: row 21a's
 p99 is 2.2 ms and the longest pause 11.6 ms
 ([Benchmarks](@ref bench-gc1)).
@@ -151,6 +155,31 @@ of rows 21a to 21c (the same machine, before the current scoreboard), 1 GiB of
 headroom improved p99.9 from 2.6 ms to 0.33 ms with 100 KB of garbage per
 request, and made it slightly worse (0.70 ms to 0.87 ms) with 10 KB. Measure
 your own load before keeping it.
+
+### [Tuning the collector: `--heap-target-increment`](@id perf-gc-increment)
+
+Julia chooses how far the heap may grow before the next collection from its
+allocation rate and how fast it collects. For handlers that allocate large
+buffers it chooses a small step: with 100 KB of garbage per request at full
+load the scoreboard server collected every 19 MB, 1,150 times a second.
+Julia 1.13 lets you fix the step:
+
+```sh
+JULIA_NUM_GC_THREADS=4 julia -t 1 --heap-target-increment=64M --project=. server.jl
+```
+
+On rows 21a and 21b this cut collections to about 360 a second and the p99
+at full load from 1.14 to 0.62 ms (Node 0.91 to 1.2), the p99.9 at 10,000
+req/s from 3.3 to 0.56 ms, and raised throughput from 196,665 to 203,408
+req/s. The heap may grow by the increment before it is collected, so resident
+memory grows by up to that much.
+
+It does not help small garbage. With 10 KB per request (row 21c) each
+collection still frees every array and walks every heap page while the
+server is stopped, so fewer collections mean longer pauses: the p99.9 went
+from 0.31 to 0.63 ms, and the longest pause with no garbage (row 32) from 4.2
+to 5.9 ms. Measure your own load; 128M behaved like 64M, larger values were
+worse.
 
 ### Seeing collections
 

@@ -43,6 +43,13 @@ client CPU is recorded and a client at 90% of its cores is flagged. Every Facil 
 `JULIA_NUM_GC_THREADS=4` (override with `--facil-env KEY=VAL`); the table header records the Facil env. Ports 3510 (Node) and
 3520 (Facil). Run it alone on a quiet machine.
 
+A row's `facil` entry can carry `julia_args`, Julia command-line flags for that row's server. The four
+rows with 100 KB of garbage per request (`21a-p99`, `21a-p999`, `21b`, `21b-p99`) run with
+`--heap-target-increment=64M` (Julia 1.13), the setting the [performance guide](../../docs/src/guide/performance.md)
+gives for handlers that allocate large buffers; it makes the 10 KB row (`21c`) and row `32` worse, so
+the other rows keep Julia's default. `--facil-julia-arg FLAG` adds a flag to every Facil server; the
+table header records it.
+
 Start-up rows come in three forms: `10`/`12`/`13` run the full `facil/server.jl` with plain `julia`, so the
 first request compiles the handler for every endpoint; `12-json`/`13-json` serve only `/json`
 (`routes=json`); `*-sysimg` also load Facil from the PackageCompiler sysimage. Row 26 (`wsbcast`) splits

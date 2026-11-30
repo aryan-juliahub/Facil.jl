@@ -164,11 +164,12 @@ cell on a machine checked idle before each run, Facil servers with
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/src/assets/bench-ratio-dark.svg">
-  <img alt="Facil ÷ Node ratio for all 100 scoreboard rows, sorted, log scale: 76 rows at or above 1.0×, 7 failing rows (4 within 5% of Node, the worst 0.55×), and 17 approved exceptions, the lowest being start-up (0.041×) and first request (0.0073×)." src="docs/src/assets/bench-ratio-light.svg" width="830">
+  <img alt="Facil ÷ Node ratio for all 100 scoreboard rows, sorted, log scale: 77 rows at or above 1.0×, 6 failing rows (4 within 5% of Node, the worst 0.55×), and 17 approved exceptions, the lowest being start-up (0.041×) and first request (0.0073×)." src="docs/src/assets/bench-ratio-light.svg" width="830">
 </picture>
 
-**76 pass, 7 fail, 17 approved exceptions.** Three failing rows are latency
-tails (21b-p99 0.80×, 22 0.80×, 21c 0.55×), where Julia's GC pauses show.
+**77 pass, 6 fail, 17 approved exceptions.** Two failing rows are latency
+tails (22 0.80×, 21c 0.55×), where Julia's GC pauses show; 21b-p99 passes
+(2.00×) with the server started with `--heap-target-increment=64M`.
 7-c100 (256 KB WebSocket echo, 100 connections, 0.98×) is bound by the
 kernel's socket copies like the server it is compared with. 7-c1000 (0.97×),
 23a (0.996×) and 23b (0.98×) are level with Node and flip on noise, as do four

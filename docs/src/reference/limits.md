@@ -167,8 +167,8 @@ exceptions (2026-11-25):
 | 26 | WebSocket broadcast to 10,000 subscribers | macOS socket memory; to be rechecked on Linux |
 | 21a-p99, 21a-p999, 32 | Tail latency and longest pause at 10,000 req/s | Julia GC pauses |
 
-Seven more rows fail: three latency tails at a light or allocation-heavy load
-(0.55× to 0.80×), 256 KB WebSocket echo with 100 connections (0.98×, behind in
+Six more rows fail: two latency tails, at a light load and with 10 KB of
+garbage per request (0.80×, 0.55×), 256 KB WebSocket echo with 100 connections (0.98×, behind in
 every run, bound by the kernel), and three rows level with Node that flip on
 noise: the same echo with 1,000 connections (0.97×) and a new connection per
 request with 100 and 10 clients (0.996×, 0.98×). They are listed on the

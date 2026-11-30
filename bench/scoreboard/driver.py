@@ -15,6 +15,7 @@ STARTED = {}  # pid -> Popen, every process group this driver created
 FACIL_ENV_DEFAULTS = {'JULIA_NUM_GC_THREADS': '4'}
 FACIL_ENV_VARS = dict(FACIL_ENV_DEFAULTS)
 LINUX = sys.platform.startswith('linux')
+FACIL_JULIA_ARGS = []
 
 
 class CellError(Exception):
@@ -224,7 +225,8 @@ def server_cmd(side, spec, port):
         opts['cert'] = os.path.join(DATA, f"{opts['tls']}_cert.pem")
         opts['key'] = os.path.join(DATA, f"{opts['tls']}_key.pem")
     sysimg = opts.pop('sysimage', None)
-    args = [julia_bin(), f'-t{threads}', f'--project={FACIL_ENV}'] + ([f'--sysimage={os.path.join(FACIL_ENV, sysimg)}'] if sysimg else [])
+    jargs = opts.pop('julia_args', []) + FACIL_JULIA_ARGS
+    args = [julia_bin(), f'-t{threads}'] + jargs + [f'--project={FACIL_ENV}'] + ([f'--sysimage={os.path.join(FACIL_ENV, sysimg)}'] if sysimg else [])
     args += [os.path.join(FACIL_ENV, 'server.jl'), str(port)]
     args += [f'{k}={v}' for k, v in sorted(opts.items())]
     return args, env
@@ -796,6 +798,7 @@ def write_table(rows, results, facil_state, path):
              f'runs per cell: {ARGS.runs}{"; QUICK (short runs, client capped at 3 procs/threads: indicative only)" if ARGS.quick else ""}; sides: {ARGS.side}; '
              f'machine: {os.cpu_count()} cores; node {sh("node", "--version").stdout.strip()}'
              f'; facil env: {" ".join(f"{k}={v}" for k, v in sorted(FACIL_ENV_VARS.items()))}'
+             + (f'; facil julia flags: {" ".join(FACIL_JULIA_ARGS)}' if FACIL_JULIA_ARGS else '')
              + (f'; overrides: {" ".join(ARGS.set)}' if ARGS.set else ''), '',
              'Cells: median (min–max). ratio = facil/node for higher-is-better metrics, node/facil for lower-is-better, so >1 favours facil.',
              'Flags: client = load client reached 90% of its cores (number is a lower bound); busy = machine under the idle bar before a run '
@@ -835,7 +838,7 @@ def opponent(row):
 # ---------- main ----------
 
 def main():
-    global ARGS, OUT, RUN_ID, REQS, SIDES, FACIL_ENV_VARS
+    global ARGS, OUT, RUN_ID, REQS, SIDES, FACIL_ENV_VARS, FACIL_JULIA_ARGS
     ap = argparse.ArgumentParser(prog='run.sh', description=__doc__)
     ap.add_argument('--rows', help='comma-separated row ids (default: all)')
     ap.add_argument('--runs', type=int, default=3)
@@ -851,7 +854,11 @@ def main():
                          'which this overrides by key); recorded in the table header')
     ap.add_argument('--set', action='append', default=[], metavar='ROW.KEY=VAL',
                     help="override one client parameter of a row, e.g. 26.rate=300 (repeatable); recorded in the table header")
+    ap.add_argument('--facil-julia-arg', action='append', default=[], metavar='FLAG',
+                    help='Julia command-line flag for every Facil server (repeatable, e.g. --facil-julia-arg=--heap-target-increment=64M); '
+                         'recorded in the table header')
     ARGS = ap.parse_args()
+    FACIL_JULIA_ARGS = list(ARGS.facil_julia_arg)
     rows = json.load(open(os.path.join(S, 'rows.json')))['rows']
     for kv in ARGS.set:
         k, v = kv.split('=', 1)

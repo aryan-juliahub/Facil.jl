@@ -5,7 +5,9 @@ and the docs quote, the full run they come from, the reruns that checked them, a
 Verdicts are read against the approved exceptions in `rows.json` (EXCEPTION = under target on a row with an
 approved exception).
 
-**76 PASS, 7 FAIL, 17 EXCEPTION** (29 November 2026). Every row comes from the full run at `d685ea7` and its
+**77 PASS, 6 FAIL, 17 EXCEPTION** (30 November 2026). Rows 21a-p99, 21a-p999, 21b and 21b-p99 (100 KB of garbage
+per request) come from [9], run with `--heap-target-increment=64M`; 21b-p99 passes (2.00×, and 1.47× against the
+29 November Node number), see [GC tails, 30 November](#gc-tails-30-november). Otherwise every row comes from the full run at `d685ea7` and its
 reruns, except 19 rows rerun later the same day after the A28 measurement change and facil.io patch 28 ([5] to
 [8], see [A28, A17 and patch 28](#a28-a17-and-patch-28-29-november)). A28 passes again (1.82×): its 1,653
 bytes was uncollected garbage, not memory per connection. A17 passes (1.46×) but is still unstable: its Facil
@@ -36,6 +38,10 @@ Sources:
 7. `20261129-092147`: A16, A17, A18, 23a, 23b, same tree and settings.
 8. `20261129-093543`: 23a and 23b again, because [7] had 23b level to 2 req/s (1.00× FAIL) and 23a at 1.02×.
    Where a row is in [7] and [8], [8] is used.
+9. `20261130-120101`: 21a-p99, 21a-p999, 21b and 21b-p99, both sides, 3 runs, with the Facil server started with
+   `--heap-target-increment=64M` (the rows' `julia_args` in `rows.json`); Facil at `e667e0a` (no Facil code
+   changed since). A first run the same day (`20261130-115243`) gave 0.194 / 0.684 / 205,060 / 0.698 for
+   Facil and 0.146 / 0.237 / 124,441 / 1.49 for Node. Node was noisier in both than on 29 November.
 
 Machine: Apple M5 Pro, 15 cores, macOS, on AC power, nothing else heavy running (machine lock held for all four
 runs, idle checked before each run). Julia 1.13.0, Node v22.23.2. The Facil sysimage for the `*-sysimg` rows was
@@ -125,10 +131,10 @@ driver's per-row watchdog never fired.
 | 19 | Build a 50 KB JSON response | rps (↑) | 15,423 (14,897–15,530) | 11,961 (11,810–12,089) | node:http | 1.29× | PASS |  | [2] |
 | 19a | Build a 1 KB JSON response | rps (↑) | 173,265 (172,723–174,586) | 128,711 (128,633–129,832) | node:http | 1.35× | PASS |  | [1] |
 | 20 | Task-based handler on 1 Julia thread | rps (↑) | 244,732 (244,596–246,066) | 180,170 (179,699–181,436) | node:http | 1.36× | PASS | facil:client | [1] |
-| 21a-p99 | 100 KB garbage per request at 10k req/s: p99 | p99_ms (↓) | 0.223 (0.217–0.226) | 0.142 (0.142–0.142) | node:http | 0.636× | EXCEPTION |  | [1] |
-| 21a-p999 | 100 KB garbage per request at 10k req/s: p99.9 | p999_ms (↓) | 3.33 (3.25–3.44) | 0.167 (0.163–0.187) | node:http | 0.0502× | EXCEPTION |  | [2] |
-| 21b | 100 KB garbage per request, max rate | rps (↑) | 196,665 (196,062–198,749) | 138,639 (138,607–139,460) | node:http | 1.42× | PASS |  | [1] |
-| 21b-p99 | 100 KB garbage per request, max rate: p99 | p99_ms (↓) | 1.14 (1.11–1.15) | 0.913 (0.91–0.915) | node:http | 0.802× | FAIL |  | [1] |
+| 21a-p99 | 100 KB garbage per request at 10k req/s: p99 | p99_ms (↓) | 0.157 (0.139–0.157) | 0.154 (0.143–0.448) | node:http | 0.984× | EXCEPTION |  | [9] |
+| 21a-p999 | 100 KB garbage per request at 10k req/s: p99.9 | p999_ms (↓) | 0.561 (0.385–0.606) | 0.307 (0.205–6.60) | node:http | 0.547× | EXCEPTION |  | [9] |
+| 21b | 100 KB garbage per request, max rate | rps (↑) | 203,408 (196,714–209,006) | 127,534 (125,687–132,102) | node:http | 1.59× | PASS |  | [9] |
+| 21b-p99 | 100 KB garbage per request, max rate: p99 | p99_ms (↓) | 0.622 (0.611–1.19) | 1.24 (0.922–1.51) | node:http | 2.00× | PASS |  | [9] |
 | 21c | 10 KB garbage per request at 10k req/s: p99.9 | p999_ms (↓) | 0.288 (0.288–0.292) | 0.157 (0.156–0.159) | node:http | 0.545× | FAIL |  | [2] |
 | 22 | p99.9 at a light 10k req/s | p999_ms (↓) | 0.194 (0.181–0.204) | 0.155 (0.152–0.157) | node:http | 0.798× | FAIL |  | [2] |
 | 23a | New connection per request, 100 clients | rps (↑) | 35,971 (35,317–36,443) | 36,109 (33,807–37,675) | node:http | 0.996× | FAIL | facil:errors, node:errors | [8] |
@@ -339,6 +345,43 @@ close path; the two 23 rows are level with Node and move with it.
 | 23b New connection per request, 10 clients | 35,572 (35,238–36,270) | 35,574 (35,130–36,367) | 1× | FAIL | [7] |
 | 23a New connection per request, 100 clients | 35,971 (35,317–36,443) | 36,109 (33,807–37,675) | 0.996× | FAIL | [8] |
 | 23b New connection per request, 10 clients | 35,639 (35,389–35,825) | 36,257 (35,260–36,660) | 0.983× | FAIL | [8] |
+
+## GC tails, 30 November
+
+Rows 21b-p99, 21c and 22 were measured with Julia's collector counters (`Base.gc_num()` before and after the
+measured window, same server, endpoints and client settings, 1 Julia thread, `JULIA_NUM_GC_THREADS=4`). Per row:
+
+| Row | Collections in the window | Mean pause | Where a pause goes | Fixable in Facil? |
+|---|---|---|---|---|
+| 21b (`/gc`, max rate) | 12,800 in 11 s (1,150 a second) | 0.11 ms | Julia's heap target stays small for 100 KB arrays, so it collects every 19 MB | yes: `--heap-target-increment=64M` |
+| 21c (`/gc10`, 10k req/s) | 375 in 21 s | 0.19 ms | waiting for the event-loop thread 51 µs, marking 38 µs, walking pool pages 85 µs, freeing the 10 KB arrays 42 µs | no |
+| 22 (`/json`, 10k req/s) | 9: 7 young of 0.3–0.6 ms, 1 young of 5 ms, 1 full of 3.7 ms | 1.2 ms | the full one and the 5 ms one collect start-up garbage; the rest sweep 14.7 MB each | no |
+
+**21b and 21a.** With `--heap-target-increment=64M` (Julia 1.13) the server collects every 64 MB instead:
+about 360 collections a second at 0.15 ms. In [9] 21b-p99 goes from 1.14 ms to 0.622 ms (Node 1.24 in the
+same run, 0.913 on 29 November), 21b from 196,665 to 203,408 req/s, 21a-p99 from 0.223 to 0.157 ms (Node
+0.154) and 21a-p999 from 3.33 to 0.561 ms. 128M gave the same 21b-p99 (0.61–0.68 ms) and a worse 21a; 256M
+and 512M were worse on both. Measured with the setting on every row (Facil side, 3 runs): 21c 0.314 → 0.631 ms,
+32 4.18 → 5.91 ms, 22 unchanged (0.225 → 0.231), so only the four 100 KB rows use it.
+
+**21c** cannot reach Node by tuning the collector. At 10,000 req/s every collection delays at least the
+request it interrupts and the ones that arrive during it, so 375 pauses of 0.19 ms put more than the 210
+requests of the p99.9 behind Node's 0.16 ms. Fewer, larger collections do the same freeing and page walking
+in longer pauses: increments of 32M, 128M and 512M gave p99.9 of 3.4, 1.8 and 11 ms; 100 MB of
+`gc_headroom` 0.89 ms (257 collections). Both remaining costs are inside Julia's stop-the-world sweep: it
+frees each 10 KB array with `free` (65–130 ns each) and visits every pool page of the 45 MB heap. The 51 µs
+per collection is the wait for thread 1, which sleeps in libuv's `kevent` without being GC-safe and must be
+woken (`jl_wake_libuv`); a collection started on thread 1 itself waits 2–4 µs. A concurrent sweep thread
+(`JULIA_NUM_GC_THREADS=4,1`) did not help (0.368 ms).
+
+**22.** Facil allocates 490 bytes in 9 objects per inline request (the `Request`, its header map with two
+vectors, the path and one string per header value) and the handler's `Response` another 400 bytes in 9;
+that is 185 MB in the 21 s window and 7 young collections of 0.3 to 0.6 ms, too few to set the p99.9 by
+themselves. The window also catches start-up garbage: one full collection (3.7 ms) and one young one of
+5 ms. A full collection just before the window (a test, not a setting) took the pause total from 11 to 4–6 ms
+and the p99.9 from 0.262 to 0.202 ms in one run, still over Node's 0.155–0.165 ms; what makes up the rest of
+the gap was not found. `--heap-target-increment` (32M to 512M) did not help: with 512M there was no collection
+in the window and the p99.9 was 0.498 ms.
 
 ## Apple silicon: one GC thread
 
@@ -691,3 +734,25 @@ EXCEPTION = under target on a row with an approved exception:
 - 21a-p999: Julia GC pauses; still under target with JULIA_NUM_GC_THREADS=4
 - 25: Task handlers pay two cross-thread hand-offs per request or chunk; use inline=true or on_chunk, which beat Node
 - 32: Julia GC pauses; still under target with JULIA_NUM_GC_THREADS=4
+
+## 100 KB garbage rows with `--heap-target-increment=64M`, 20261130-120101
+
+The four rows' `julia_args` in `rows.json` add the flag to the Facil server; the driver's header line does not
+record per-row flags.
+
+runs per cell: 3; sides: both; machine: 15 cores; node v22.23.2; facil env: JULIA_NUM_GC_THREADS=4
+
+Cells: median (min–max). ratio = facil/node for higher-is-better metrics, node/facil for lower-is-better, so >1 favours facil.
+Flags: client = load client reached 90% of its cores (number is a lower bound); busy = machine under the idle bar before a run (verdict NOISY); errors = non-2xx/reset/stuck responses seen.
+
+| row | name | metric | facil | node | ratio | target | verdict | opponent | node (validation) | flags |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 21a-p99 | 100 KB garbage per request at 10k req/s: p99 | p99_ms (↓) | 0.157 (0.139–0.157) | 0.154 (0.143–0.448) | 0.984× | ≥1.0 | EXCEPTION | node:http | 0.145 |  |
+| 21a-p999 | 100 KB garbage per request at 10k req/s: p99.9 | p999_ms (↓) | 0.561 (0.385–0.606) | 0.307 (0.205–6.60) | 0.547× | ≥1.0 | EXCEPTION | node:http | 0.24 |  |
+| 21b | 100 KB garbage per request, max rate | rps (↑) | 203,408 (196,714–209,006) | 127,534 (125,687–132,102) | 1.59× | ≥1.0 | PASS | node:http | 138,000 |  |
+| 21b-p99 | 100 KB garbage per request, max rate: p99 | p99_ms (↓) | 0.622 (0.611–1.19) | 1.24 (0.922–1.51) | 2.00× | ≥1.0 | PASS | node:http | 0.839 |  |
+
+EXCEPTION = under target on a row with an approved exception:
+
+- 21a-p99: Julia GC pauses; still under target with JULIA_NUM_GC_THREADS=4
+- 21a-p999: Julia GC pauses; still under target with JULIA_NUM_GC_THREADS=4
