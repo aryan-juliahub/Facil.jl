@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # usage: run.sh <build_dir> <work_dir>
-# WebSocket checks from the v10_ws spike: protocol (verify.mjs) at 1 and 4
+# WebSocket checks from the v10_ws spike: unmasking at every alignment, protocol (verify.mjs) at 1 and 4
 # reactor threads, permessage-deflate, ping timeouts and intervals, subscriber churn,
 # broadcast order at 4 threads, slow-subscriber policies. Ports 3407-3409.
 set -uo pipefail
@@ -15,6 +15,13 @@ LIB=$W/libws.dylib
 "$T/link.sh" "$B" "$D/shim.c" "$LIB" -DWS_PATCHED=1 || { result "ws: link fixture" 1; exit 0; }
 clang -O2 -w "$D/wsbench.c" -o "$W/wsbench" -lpthread || { result "ws: build wsbench" 1; exit 0; }
 trap srv_stop EXIT
+
+INC=(); while IFS= read -r l; do INC+=("$l"); done < "$B/includes.txt"
+if clang -O2 -w "${INC[@]}" "$D/xmask_check.c" -o "$W/xmask_check"; then
+  out=$("$W/xmask_check" 2>&1); result "ws unmask: every alignment matches a byte-wise reference" $? "$(echo "$out" | tail -1)"
+else
+  result "ws unmask: build xmask_check" 1
+fi
 
 up() { # up <tag> [ENV=val ...]
   local tag=$1; shift

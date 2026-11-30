@@ -26,5 +26,6 @@
 26-last-modified.patch
 27-websocket-ping-interval.patch
 28-flush-reset-closes.patch
+29-websocket-unmask-aligned.patch
 30-final-reply-with-fin.patch
 32-stream-body-direct.patch

@@ -1,0 +1,26 @@
+diff -ru a/lib/facil/http/parsers/websocket_parser.h b/lib/facil/http/parsers/websocket_parser.h
+--- a/lib/facil/http/parsers/websocket_parser.h	2026-11-30 10:14:44
++++ b/lib/facil/http/parsers/websocket_parser.h	2026-11-30 16:20:14
+@@ -146,6 +146,22 @@
+ /** used internally to mask and unmask client messages. */
+ void websocket_xmask(void *msg, uint64_t len, uint32_t mask) {
+   uint8_t *p = (uint8_t *)msg;
++#if defined(__GNUC__) || defined(__clang__)
++  /* Bytes up to a 16-byte boundary go one at a time and the mask is rotated
++   * to match, so the vector loop loads and stores aligned words. */
++  const uint64_t lead = (16 - ((uintptr_t)p & 15)) & 15;
++  if (lead && len >= 64) {
++    for (uint64_t i = 0; i < lead; ++i)
++      p[i] ^= ((uint8_t *)(&mask))[i & 3];
++    p += lead;
++    len -= lead;
++    uint8_t m[4], r[4];
++    memcpy(m, &mask, 4);
++    for (int i = 0; i < 4; ++i)
++      r[i] = m[(i + lead) & 3];
++    memcpy(&mask, r, 4);
++  }
++#endif
+   const uint64_t mask64 = ((uint64_t)mask << 32) | mask;
+ #if defined(__GNUC__) || defined(__clang__)
+   typedef uint64_t ws_v2_t __attribute__((vector_size(16)));
