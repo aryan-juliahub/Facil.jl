@@ -253,6 +253,36 @@ if !Facil.http3_available()
     @info "HTTP/3 tests skipped: the C library was built without HTTP/3 (OpenSSL older than 3.5)"
 else
 
+@testset "the two sockets open and close together" begin
+    tls = TLSConfig(cert("rsa"), key("rsa"))
+    udp_used(p) = !isempty(readchomp(ignorestatus(`lsof -nP -t -iUDP:$p`)))
+    tcp_used(p) = !isempty(readchomp(ignorestatus(`lsof -nP -t -iTCP:$p -sTCP:LISTEN`)))
+    # the UDP port is taken: no TCP listener is left behind
+    p = free_port()
+    u = UDPSocket()
+    bind(u, ip"127.0.0.1", p)
+    @test_throws SystemError serve!(app, "127.0.0.1", p; tls, http3 = true)
+    @test !tcp_used(p)
+    close(u)
+    # the TCP port is taken: no UDP socket is left behind
+    p = free_port()
+    t = listen(ip"127.0.0.1", p)
+    @test_throws SystemError serve!(app, "127.0.0.1", p; tls, http3 = true)
+    @test wait_until(() -> !udp_used(p))
+    close(t)
+    # the same port again and again
+    for _ in 1:2
+        srv = serve!(app, "127.0.0.1", p; tls, http3 = true)
+        @test udp_used(p) && tcp_used(p)
+        close(srv); wait(srv)
+        @test !udp_used(p) && !tcp_used(p)
+    end
+    # port 0 finds a number that is free for both
+    srv = serve!(app, "127.0.0.1", 0; tls, http3 = true)
+    @test udp_used(port(srv)) && tcp_used(port(srv))
+    close(srv); wait(srv)
+end
+
 @testset "packets no client should send" begin
     withserver(app) do port, _
         before = Facil.http3_stats()
