@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# usage: run.sh <build_dir> <work_dir>   TLS safety and configuration checks (ports 3410, 3411).
+# usage: run.sh <build_dir> <work_dir>   TLS safety and configuration checks (ports 3410-3412).
 # TLS runs with one reactor thread. Ported from the v10_tls spike (safety.sh, cfg_test.sh).
 set -uo pipefail
 D=$(cd "$(dirname "$0")" && pwd); T=$(cd "$D/.." && pwd)
@@ -34,4 +34,13 @@ copy-ec|certs/ec_key.pem|certs/ec_cert.pem|RESP=A|
 EOF2
 
 . "$D/cfg.sh"
+
+# patch 40: the QUIC SSL and the request hook, without Julia (port 3412)
+INC=(); while IFS= read -r l; do INC+=("$l"); done < "$B/includes.txt"
+if clang "${FIO_CFLAGS[@]}" -w "${INC[@]}" "$D/quic.c" "$B"/obj/*.o -o "$W/quic" "${FIO_EXE_LDFLAGS[@]}" 2> "$W/quic.build"; then
+  "$W/quic" "$D/cert.pem" "$D/key.pem" 3412 "$T/features/public" 2> "$W/quic.err" | grep -E '^(PASS|FAIL)  '
+  [ "${PIPESTATUS[0]}" = 0 ]; result "quic: program exit status" $?
+else
+  result "quic: build" 1 "$(tail -3 "$W/quic.build" | tr '\n' ' ')"
+fi
 exit 0
