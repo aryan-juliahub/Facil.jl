@@ -31,6 +31,7 @@
         "Testing handlers" => "guide/testing-handlers.md",
         "Testing an app end to end" => "guide/testing.md",
         "Deployment" => "guide/deployment.md",
+        "Several processes on one port" => "guide/cluster.md",
         "Performance tuning" => "guide/performance.md",
         "Security" => "guide/security.md",
         "Migrating from HTTP.jl" => "guide/from-http-jl.md",

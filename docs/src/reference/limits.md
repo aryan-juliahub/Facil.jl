@@ -216,7 +216,11 @@ See [Static files](../guide/static.md).
   kept as sent.
 - **No HTTP client.** Use `Downloads` (bundled with Julia) or HTTP.jl as a
   client.
-- **No worker processes** (`fork`, `cluster`). Scale with threads.
+- **Worker processes share a port and nothing else.**
+  [`Facil.cluster`](@ref) runs several processes on one listening socket
+  ([guide](../guide/cluster.md)); nothing is forked, each worker is a full
+  Julia process, and sessions in a [`MemoryStore`](@ref), pub/sub and
+  WebSocket broadcasts stay inside the worker they happen in.
 - **Pub/sub is local to the process.** facil.io's Redis engine is not wrapped.
 - **Existing HTTP.jl handlers and routers do not plug in.** They need porting
   to HTTPTypes; see [Coming from HTTP.jl](../guide/from-http-jl.md).

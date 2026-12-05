@@ -1,0 +1,317 @@
+{
+ "about": "Rows for the several-processes guide: Facil.cluster with N single-threaded workers, and one Facil process with N reactor threads, each against Node cluster with N workers. Not part of the release gate. Run with: run.sh --rows-file bench/scoreboard/cluster_rows.json",
+ "rows": [
+  {
+   "id": "json-2p",
+   "name": "Tiny reply (JSON): 2 Facil processes vs Node cluster W=2",
+   "plan": "Several processes",
+   "client": "lat",
+   "params": {
+    "path": "/json",
+    "conns": 400,
+    "procs": 4,
+    "dur": 10,
+    "warm": 1,
+    "prewarm": 2
+   },
+   "metric": "rps",
+   "better": "higher",
+   "target": 1.0,
+   "node": {
+    "server": "http",
+    "workers": 2
+   },
+   "facil": {
+    "threads": 1,
+    "handler": "inline",
+    "procs": 2
+   }
+  },
+  {
+   "id": "json-2t",
+   "name": "Tiny reply (JSON): one Facil process with 2 reactor threads vs Node cluster W=2",
+   "plan": "Several processes",
+   "client": "lat",
+   "params": {
+    "path": "/json",
+    "conns": 400,
+    "procs": 4,
+    "dur": 10,
+    "warm": 1,
+    "prewarm": 2
+   },
+   "metric": "rps",
+   "better": "higher",
+   "target": 1.0,
+   "node": {
+    "server": "http",
+    "workers": 2
+   },
+   "facil": {
+    "threads": 2,
+    "handler": "inline",
+    "reactors": 2
+   }
+  },
+  {
+   "id": "cpu-2p",
+   "name": "CPU-bound handler (FNV 3x16 KB): 2 Facil processes vs Node cluster W=2",
+   "plan": "Several processes",
+   "client": "lat",
+   "params": {
+    "path": "/fnv16k",
+    "conns": 400,
+    "procs": 4,
+    "dur": 10,
+    "warm": 1,
+    "prewarm": 2
+   },
+   "metric": "rps",
+   "better": "higher",
+   "target": 1.0,
+   "node": {
+    "server": "http",
+    "workers": 2
+   },
+   "facil": {
+    "threads": 1,
+    "handler": "inline",
+    "procs": 2
+   }
+  },
+  {
+   "id": "cpu-2t",
+   "name": "CPU-bound handler (FNV 3x16 KB): one Facil process with 2 reactor threads vs Node cluster W=2",
+   "plan": "Several processes",
+   "client": "lat",
+   "params": {
+    "path": "/fnv16k",
+    "conns": 400,
+    "procs": 4,
+    "dur": 10,
+    "warm": 1,
+    "prewarm": 2
+   },
+   "metric": "rps",
+   "better": "higher",
+   "target": 1.0,
+   "node": {
+    "server": "http",
+    "workers": 2
+   },
+   "facil": {
+    "threads": 2,
+    "handler": "inline",
+    "reactors": 2
+   }
+  },
+  {
+   "id": "json-4p",
+   "name": "Tiny reply (JSON): 4 Facil processes vs Node cluster W=4",
+   "plan": "Several processes",
+   "client": "lat",
+   "params": {
+    "path": "/json",
+    "conns": 400,
+    "procs": 4,
+    "dur": 10,
+    "warm": 1,
+    "prewarm": 2
+   },
+   "metric": "rps",
+   "better": "higher",
+   "target": 1.0,
+   "node": {
+    "server": "http",
+    "workers": 4
+   },
+   "facil": {
+    "threads": 1,
+    "handler": "inline",
+    "procs": 4
+   }
+  },
+  {
+   "id": "json-4t",
+   "name": "Tiny reply (JSON): one Facil process with 4 reactor threads vs Node cluster W=4",
+   "plan": "Several processes",
+   "client": "lat",
+   "params": {
+    "path": "/json",
+    "conns": 400,
+    "procs": 4,
+    "dur": 10,
+    "warm": 1,
+    "prewarm": 2
+   },
+   "metric": "rps",
+   "better": "higher",
+   "target": 1.0,
+   "node": {
+    "server": "http",
+    "workers": 4
+   },
+   "facil": {
+    "threads": 4,
+    "handler": "inline",
+    "reactors": 4
+   }
+  },
+  {
+   "id": "cpu-4p",
+   "name": "CPU-bound handler (FNV 3x16 KB): 4 Facil processes vs Node cluster W=4",
+   "plan": "Several processes",
+   "client": "lat",
+   "params": {
+    "path": "/fnv16k",
+    "conns": 400,
+    "procs": 4,
+    "dur": 10,
+    "warm": 1,
+    "prewarm": 2
+   },
+   "metric": "rps",
+   "better": "higher",
+   "target": 1.0,
+   "node": {
+    "server": "http",
+    "workers": 4
+   },
+   "facil": {
+    "threads": 1,
+    "handler": "inline",
+    "procs": 4
+   }
+  },
+  {
+   "id": "cpu-4t",
+   "name": "CPU-bound handler (FNV 3x16 KB): one Facil process with 4 reactor threads vs Node cluster W=4",
+   "plan": "Several processes",
+   "client": "lat",
+   "params": {
+    "path": "/fnv16k",
+    "conns": 400,
+    "procs": 4,
+    "dur": 10,
+    "warm": 1,
+    "prewarm": 2
+   },
+   "metric": "rps",
+   "better": "higher",
+   "target": 1.0,
+   "node": {
+    "server": "http",
+    "workers": 4
+   },
+   "facil": {
+    "threads": 4,
+    "handler": "inline",
+    "reactors": 4
+   }
+  },
+  {
+   "id": "json-8p",
+   "name": "Tiny reply (JSON): 8 Facil processes vs Node cluster W=8",
+   "plan": "Several processes",
+   "client": "lat",
+   "params": {
+    "path": "/json",
+    "conns": 400,
+    "procs": 4,
+    "dur": 10,
+    "warm": 1,
+    "prewarm": 2
+   },
+   "metric": "rps",
+   "better": "higher",
+   "target": 1.0,
+   "node": {
+    "server": "http",
+    "workers": 8
+   },
+   "facil": {
+    "threads": 1,
+    "handler": "inline",
+    "procs": 8
+   }
+  },
+  {
+   "id": "json-8t",
+   "name": "Tiny reply (JSON): one Facil process with 8 reactor threads vs Node cluster W=8",
+   "plan": "Several processes",
+   "client": "lat",
+   "params": {
+    "path": "/json",
+    "conns": 400,
+    "procs": 4,
+    "dur": 10,
+    "warm": 1,
+    "prewarm": 2
+   },
+   "metric": "rps",
+   "better": "higher",
+   "target": 1.0,
+   "node": {
+    "server": "http",
+    "workers": 8
+   },
+   "facil": {
+    "threads": 8,
+    "handler": "inline",
+    "reactors": 8
+   }
+  },
+  {
+   "id": "cpu-8p",
+   "name": "CPU-bound handler (FNV 3x16 KB): 8 Facil processes vs Node cluster W=8",
+   "plan": "Several processes",
+   "client": "lat",
+   "params": {
+    "path": "/fnv16k",
+    "conns": 400,
+    "procs": 4,
+    "dur": 10,
+    "warm": 1,
+    "prewarm": 2
+   },
+   "metric": "rps",
+   "better": "higher",
+   "target": 1.0,
+   "node": {
+    "server": "http",
+    "workers": 8
+   },
+   "facil": {
+    "threads": 1,
+    "handler": "inline",
+    "procs": 8
+   }
+  },
+  {
+   "id": "cpu-8t",
+   "name": "CPU-bound handler (FNV 3x16 KB): one Facil process with 8 reactor threads vs Node cluster W=8",
+   "plan": "Several processes",
+   "client": "lat",
+   "params": {
+    "path": "/fnv16k",
+    "conns": 400,
+    "procs": 4,
+    "dur": 10,
+    "warm": 1,
+    "prewarm": 2
+   },
+   "metric": "rps",
+   "better": "higher",
+   "target": 1.0,
+   "node": {
+    "server": "http",
+    "workers": 8
+   },
+   "facil": {
+    "threads": 8,
+    "handler": "inline",
+    "reactors": 8
+   }
+  }
+ ]
+}

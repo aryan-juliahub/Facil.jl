@@ -32,5 +32,6 @@ using Test
     include("json.jl")
     include("testing.jl")
     include("client.jl")
+    include("cluster.jl")
     include("docs_examples.jl")
 end

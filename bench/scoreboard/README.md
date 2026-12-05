@@ -24,6 +24,10 @@ committed; `RESULTS.md` keeps the latest full run.
   approved exception: the row reads EXCEPTION instead of FAIL when under target), and the clean
   validation numbers it should reproduce.
   Rows with identical measurements (e.g. A10, A17 and 11 at 10,000 connections) share runs.
+- `cluster_rows.json` — rows outside the release gate, for the "Several processes on one port" guide:
+  `Facil.cluster` with N single-threaded workers (`procs` in the row's `facil` entry, started through
+  `facil/cluster.jl`) and one Facil process with N reactor threads, each against Node `cluster` with N
+  workers. Run with `run.sh --rows-file bench/scoreboard/cluster_rows.json`.
 - `node/` — Node servers; `package.json` + lockfile pin autocannon, uWebSockets.js, ws.
 - `clients/` — `lat.c` (kqueue HTTP client: ramped connects, start barrier, open/closed loop,
   any response size), `wsbench.c`, `tlsload.c`, `conn_client.js` (connection-per-request,

@@ -67,16 +67,20 @@ export json_response
               :gzip, :zstd, :brotli, :connections, :drain_server!, :gc_headroom!, :paused_requests,
               :pinned_bodies, :live_streams, :test_request, :test_response, :http2_stats,
               :sign, :unsign, :secure_compare, :random_secret, :safe_filename, :multipart_body,
-              :load_session, :save_session!, :delete_session!))
+              :load_session, :save_session!, :delete_session!,
+              :Listener, :open_listener, :inherited_listener, :cluster, :cluster!, :Cluster,
+              :restart!, :worker_pids, :worker_id))
 end
 
 include("libfjl.jl")
 include("reactor.jl")
 include("request.jl")
 include("response.jl")
+include("listener.jl")
 include("server.jl")
 include("body.jl")
 include("signals.jl")
+include("cluster.jl")
 include("async.jl")
 include("timers.jl")
 include("websockets.jl")

@@ -22,6 +22,28 @@ First version. Nothing has been released or registered yet.
 > HTTP/2 preface is served instead of closed. Pass `http2 = false` to keep a
 > server on HTTP/1.1.
 
+### Several processes on one port
+
+- `Facil.cluster(script, host, port; workers = N)` runs N Julia processes
+  that serve one port together, the counterpart of Node's `cluster`. The
+  launcher opens the listening socket and starts each worker as a fresh
+  `julia` process that adopts it (nothing is forked). It replaces a worker
+  that ends, forwards SIGTERM so that every worker drains, and on SIGHUP
+  replaces the workers one at a time without refusing a connection.
+  `Facil.cluster!` returns a `Facil.Cluster` instead of blocking
+  (`Facil.restart!`, `Facil.worker_pids`, `close`).
+- `serve` and `serve!` take `listener`, a `Facil.Listener`: a socket that is
+  already listening, served instead of binding an address.
+  `Facil.inherited_listener()` is the launcher's socket in a worker and
+  `nothing` elsewhere, so one program runs both ways;
+  `Facil.open_listener(host, port)` and `Facil.Listener(fd)` make one by
+  hand (a launcher of your own, systemd socket activation).
+  `Facil.worker_id()` is the worker's number.
+- Workers share the port and nothing else: pub/sub, WebSocket broadcasts and
+  sessions in a `MemoryStore` stay inside one worker. See the new guide,
+  "Several processes on one port".
+- facil.io patch 38 (`fio_listen` adopts a listening socket) and shim ABI 8.
+
 ### HTTP/2
 
 - Every server answers HTTP/2 (RFC 9113) beside HTTP/1.1 on the same port:

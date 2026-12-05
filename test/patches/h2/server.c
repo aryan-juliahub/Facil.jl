@@ -342,7 +342,7 @@ static int listen_on(const char *port, fio_tls_s *tls) {
   fjl_server_s *srv = fjl_http_server_new(&o, NULL);
   fjl_http_server_limits(srv, 8 << 20);
   fjl_call_s call = {0};
-  if (!srv || fjl_http_listen_async(srv, "127.0.0.1", port, &call))
+  if (!srv || fjl_http_listen_async(srv, "127.0.0.1", port, 0, &call))
     return -1;
   while (!atomic_load(&call.done))
     usleep(1000);

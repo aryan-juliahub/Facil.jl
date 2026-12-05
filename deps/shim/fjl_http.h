@@ -18,9 +18,11 @@ fjl_server_s *fjl_http_server_new(const fjl_listen_s *opts,
                                   void (*on_release)(void *udata));
 /* Only for a server whose listen failed. */
 void fjl_http_server_free(fjl_server_s *srv);
-/* Opens the listener on the reactor; call->result is its uuid or -1. */
+/* Opens the listener on the reactor; call->result is its uuid or -1. With
+ * `fd` above zero that listening socket is adopted (see fjl_listener.h), and
+ * the server closes it when it stops listening. */
 int fjl_http_listen_async(fjl_server_s *srv, const char *address,
-                          const char *port, fjl_call_s *call);
+                          const char *port, int fd, fjl_call_s *call);
 /* Closes the listener and every connection (pending output is flushed).
  * WebSockets get their on_shutdown callback and a 1001 close first. */
 int fjl_http_close(fjl_server_s *srv);

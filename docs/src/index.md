@@ -66,6 +66,7 @@ Each guide covers one task with complete programs you can copy.
 | [Shutdown and signals](guide/shutdown.md) | [Performance tuning](guide/performance.md) |
 | [Errors and logging](guide/errors.md) | [Security](guide/security.md) |
 | [Testing handlers](guide/testing-handlers.md) | [Testing end to end](guide/testing.md) |
+| [Several processes on one port](guide/cluster.md) | |
 
 ## What to know before you choose Facil
 

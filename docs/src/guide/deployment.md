@@ -72,8 +72,10 @@ julia -t 4 --gcthreads=4 --project=. server.jl
     a macOS arm64 CI machine and in none of 40 with one GC thread. Linux, on
     x86-64 and on ARM, did not crash in the same runs.
 
-Facil does not fork worker processes. One process serves one port and scales
-with threads.
+One process serves one port and scales with threads. To run several
+processes on one port (separate heaps, a crash that takes one worker, rolling
+restarts), see [Several processes on one port](cluster.md); Facil starts
+fresh `julia` workers for that and never forks.
 
 ## systemd
 

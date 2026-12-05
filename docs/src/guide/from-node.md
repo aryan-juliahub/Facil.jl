@@ -215,7 +215,7 @@ one: return [`sse`](@ref)`(req) do s ... end` and call
 | Node.js | Facil |
 |---|---|
 | one event-loop thread | one reactor thread by default; `reactors = N` for more |
-| `cluster` / several processes behind a balancer | not available (no `fork`); use Julia threads (`julia -t N`) for handlers and `reactors` for I/O |
+| `cluster` / several processes on one port | Julia threads (`julia -t N`) for handlers and `reactors` for I/O come first; for several processes, [`Facil.cluster`](@ref) starts fresh `julia` workers on one listening socket (no `fork`). See [Several processes on one port](cluster.md) |
 | `worker_threads` for CPU-heavy work | task handlers already run on Julia threads |
 | blocking the event loop is a bug | still a bug for inline handlers and reactor callbacks; fine in task handlers |
 | `async`/`await` | not needed: a task handler just blocks (`Facil.sleep`, I/O, locks) and other requests proceed |

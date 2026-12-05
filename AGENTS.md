@@ -108,6 +108,7 @@ server = serve!(app, "127.0.0.1", 8080)
 | Short waits, timers | `Facil.sleep(s)`, `every(f, s)`, `Facil.Timer(cb, delay; interval)` | All in seconds (`every(f, 0.1)` is 100 ms). Timed by a C timer thread. |
 | Test a handler without a server | `Facil.test_response(app, "POST", "/users/7?x=1", "body"; headers, cookies)` | Returns the `Response` a client would get. `Facil.test_request(...; route_params)` builds the `Request{String}` for one handler. `Request(Methods.GET, "/x")` alone is a `Request{Nothing}`. |
 | Shutdown | `close(server; grace = seconds)`, then `wait(server)` | Stops accepting, lets requests finish, sends WebSockets a `1001` close. `serve` does this on SIGTERM with `shutdown_grace` (10 s). |
+| Several processes on one port | `Facil.cluster("app.jl", host, port; workers = 4)`; the app passes `listener = Facil.inherited_listener()` to `serve` | Fresh `julia` workers on one listening socket, no `fork`. A dead worker is replaced, SIGTERM drains all, SIGHUP replaces them one by one. Workers share no memory: sessions in a `MemoryStore`, pub/sub and WebSocket broadcasts stay in one worker. |
 
 All `serve!` keywords and their defaults are in the `serve!` docstring
 (`src/server.jl`): `max_header_size`, `max_body_size`, `timeout`,
@@ -145,7 +146,9 @@ keyword throws an `ArgumentError` that names the closest valid one.
   handler, check `isconnected(req)` or register `on_disconnect(f, req)`; an
   inline handler cannot tell. In `stream` and `sse`, check `isopen`.
 - **HTTP/1.1 and HTTP/2.** No HTTP/3, no server push, no HTTP client, no
-  templates, no authentication, no worker processes. A `Host` header is required (400 without it).
+  templates, no authentication. A `Host` header is required (400 without it).
+- **Worker processes share a port, nothing else.** Under `Facil.cluster`,
+  `publish`, a `MemoryStore`, globals and `every` timers are per worker.
 - **Session values are strings,** and a session is saved when the handler
   returns: `session(req)["n"] = string(n)`, and no changes inside a `stream`
   or `sse` body. Never write the session secret in the source.
@@ -178,6 +181,7 @@ keyword throws an `ArgumentError` that names the closest valid one.
 | `src/reactor.jl`, `server.jl`, `async.jl` | Reactor lifecycle; `serve!` and the request callback; the task-handler worker pool. |
 | `src/request.jl`, `response.jl` | Building a `Request` from C (header tables) and its connection: `client_address`, `client_certificate`, `isconnected`, `on_disconnect`. Pinned response bodies. |
 | `src/body.jl`, `streaming.jl`, `sse.jl`, `websockets.jl`, `pubsub.jl`, `tls.jl`, `static.jl`, `compress.jl`, `timers.jl`, `signals.jl` | The features named. |
+| `src/listener.jl`, `cluster.jl` | `Facil.Listener` (a listening socket `serve!` adopts) and the launcher for several worker processes on one port (`Facil.cluster`, `Facil.inherited_listener`). |
 | `src/json.jl` | The JSON writer behind `json_response`, `Facil.json_bytes` and the `Facil.json_value` hook. Pure Julia. |
 | `src/testing.jl` | `Facil.test_request` and `Facil.test_response`: handlers tested without a server. Pure Julia. |
 | `src/url.jl`, `cookies.jl` | Query, path and form decoding (`query_param`, `decoded_path`, `parse_form`, `percent_decode`); cookie parsing and `set_cookie!`. Pure Julia. |
@@ -186,8 +190,8 @@ keyword throws an `ArgumentError` that names the closest valid one.
 | `src/signing.jl`, `sessions.jl` | HMAC-SHA256 signing (`Facil.sign`, signed cookies, `Facil.secure_compare`); the `sessions` middleware, `SessionStore` and `MemoryStore`, `csrf`. Pure Julia. |
 | `src/precompile.jl` | PrecompileTools workload, including `serve!`'s keyword path. |
 | `deps/facil.io` | facil.io at commit `51287473`, unpacked by `deps/fetch_facil.sh`. Not in git (ignored). Never edited. |
-| `deps/patches/` | 35 patches, applied in the order of `series` by `apply.sh` to a copy. `README.md` has one row per patch. |
-| `deps/shim/` | `fjl_*.c/h`: the C layer Julia calls (`fjl.h` holds `FJL_ABI`, currently 7). `fjl_async.c` also watches connections for `isconnected`. `fjl_h2.c` is the HTTP/2 protocol (nghttp2; its 1.52 header is in `deps/shim/nghttp2`), with the WebSocket tunnels of RFC 8441, and `fjl_mux.h` the stream handles it registers. |
+| `deps/patches/` | 36 patches, applied in the order of `series` by `apply.sh` to a copy. `README.md` has one row per patch. |
+| `deps/shim/` | `fjl_*.c/h`: the C layer Julia calls (`fjl.h` holds `FJL_ABI`, currently 8). `fjl_listener.c` opens listening sockets no reactor owns and passes one to another process. `fjl_async.c` also watches connections for `isconnected`. `fjl_h2.c` is the HTTP/2 protocol (nghttp2; its 1.52 header is in `deps/shim/nghttp2`), with the WebSocket tunnels of RFC 8441, and `fjl_mux.h` the stream handles it registers. |
 | `deps/build_local.jl` | Builds `deps/usr/lib/libfacil_julia.{dylib,so}` from the patched copy plus the shim. `src/libfjl.jl` includes it and runs it when Facil is precompiled. |
 | `deps/build_tarballs.jl`, `deps/yggdrasil/` | Packaging for a future `facil_julia_jll`. |
 | `lib/HTTPTypes/` | Separate package with its own `Project.toml` and tests. No dependencies; runs on Windows too. |
@@ -442,7 +446,8 @@ limit allow a wrong result (a sleep ending early, a lost message).
 - **Never define `FIO_IGNORE_TLS_IF_MISSING`** or build without OpenSSL: the
   server would silently serve plain HTTP on a port the user asked to be HTTPS.
 - **Never fork workers.** facil.io starts with `workers = 1`; more would
-  `fork()` a Julia process.
+  `fork()` a Julia process. `Facil.cluster` starts fresh `julia` processes
+  that adopt one listening socket instead.
 - **Never route HTTP compression through Julia's bundled zlib.** It uses
   libdeflate, zlib-ng, zstd and brotli (JLLs), and runs on the handler's thread.
 - **Never edit `deps/facil.io`** or move the pinned commit (in
