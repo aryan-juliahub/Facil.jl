@@ -56,7 +56,7 @@ julia --project=Facil.jl -e 'using Pkg; Pkg.instantiate(); using Facil'
 ```
 
 Julia 1.10 or later on Linux or macOS; CI tests Linux x86_64 and macOS (arm64 and
-x86_64). Windows is not supported (facil.io has no Windows port): on Windows, run
+x86_64). Windows is not supported (the facil.io it pins is POSIX-only): on Windows, run
 Facil inside WSL2. HTTPTypes (`lib/HTTPTypes`) is pure Julia and works natively on
 Windows. The [install page](https://aryan-juliahub.github.io/Facil.jl/dev/getting-started/install/) covers what can go wrong.
 

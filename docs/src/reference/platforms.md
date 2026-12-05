@@ -23,9 +23,11 @@ on a platform that is not supported.
 ## Why not Windows
 
 Facil's sockets, event loop and HTTP parser are [facil.io](https://github.com/boazsegev/facil.io),
-a C library written for POSIX systems (epoll on Linux, kqueue on macOS). It
-has no Windows port. Loading or building Facil on Windows stops with an error
-that says so.
+a C library written for POSIX systems (epoll on Linux, kqueue on macOS). The
+commit Facil pins has no Windows port. facil.io's `0.7.x` branch has since
+gained one for MinGW, which its README offers for development only and which
+has no TLS; Facil does not use it. Loading or building Facil on Windows stops
+with an error that says so.
 
 ### Windows through WSL2
 

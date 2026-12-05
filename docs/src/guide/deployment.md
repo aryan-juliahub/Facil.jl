@@ -233,7 +233,8 @@ keep-alive connection adds little, and an idle WebSocket 300 to 500 bytes
 
 ## Windows
 
-Facil does not run natively on Windows, because facil.io has no Windows port.
+Facil does not run natively on Windows: the facil.io it builds on is for POSIX
+systems ([Platform support](../reference/platforms.md)).
 Run it inside [WSL2](https://learn.microsoft.com/windows/wsl/install), where
 it is an ordinary Linux process: install Julia in the WSL distribution, follow
 [Install](../getting-started/install.md) there, and reach the server from

@@ -11,8 +11,9 @@ nothing here is hidden elsewhere.
 - **HTTP/2 without** server push, WebSockets over HTTP/2 (RFC 8441),
   priorities, trailers, and `Upgrade: h2c` for a request that has a body
   (such a request is answered over HTTP/1.1). See [HTTP/2](../guide/http2.md).
-- **Linux and macOS only.** On Windows, run Facil inside WSL2. See
-  [Platform support](platforms.md).
+- **Linux and macOS only.** On Windows, run Facil inside WSL2. facil.io's
+  `0.7.x` branch has a MinGW port meant for development only, without TLS;
+  Facil does not use it. See [Platform support](platforms.md).
 - **A C compiler is needed to install**, until the prebuilt library is
   published, and the package is not in the General registry yet
   ([Install](../getting-started/install.md)).
@@ -215,8 +216,8 @@ See [Static files](../guide/static.md).
 ## Where Facil is slower than Node.js
 
 The project's target is at least 1.0× Node.js on every row of the
-[scoreboard](benchmarks.md). These rows are under it and are approved
-exceptions (2026-11-25):
+[scoreboard](benchmarks.md). These rows are under it and are listed as
+exceptions:
 
 | Rows | What | Why |
 |:--|:--|:--|
@@ -224,13 +225,14 @@ exceptions (2026-11-25):
 | 12, 12-sysimg, 12-json, 13, 13-sysimg, 13-json | Start-up and first request | Julia start-up and compilation: 0.71 s to first response, 0.27 s for a first request |
 | 25 | 1 MB upload streamed through a task | 0.98× since 30 November (0.21× before). The reactor's socket reads are about two thirds of the server's CPU, and each chunk is still handed to a worker thread; `Stream(on_chunk)` avoids the hand-offs |
 | 31-p99, 31-cpu | Task handler at a light 10,000 req/s | Two thread crossings per request; `inline = true` avoids them |
-| 7-c10 | WebSocket echo of 256 KB messages, 10 connections | macOS kernel networking; to be rechecked on Linux. Passes since 30 November (1.03×) |
-| 26 | WebSocket broadcast to 10,000 subscribers | macOS socket memory; to be rechecked on Linux |
+| 26 | WebSocket broadcast to 10,000 subscribers | macOS socket memory. On a Linux runner both servers deliver the whole offered load (1.00×) |
 | 21a-p99, 21a-p999, 32 | Tail latency and longest pause at 10,000 req/s | Julia GC pauses |
 
 Two more rows fail: two latency tails, at a light load and with 10 KB of
 garbage per request (0.80×, 0.55×). They are listed on the
 [benchmarks](benchmarks.md#Failing-rows) page. Row A17 (10,000 keep-alive
 connections) passes but is unstable on macOS, from loopback stalls that a
-minimal C server shows too. All numbers were measured
-on macOS; the scoreboard has not been run on Linux.
+minimal C server shows too. The verdicts are the ones measured on macOS. A
+subset of the rows (A17, 1, 2, 7-c10 to 7-c1000, 23a, 23b, 26) was also run
+on a Linux GitHub runner on 30 November; those numbers are indicative, and
+are in `bench/scoreboard/RESULTS.md` under "Linux (GitHub Actions)".
