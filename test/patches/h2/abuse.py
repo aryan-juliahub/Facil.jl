@@ -80,6 +80,37 @@ ended_with("HEADERS on a lower stream id", frame(HEADERS, 5, 5, b) + frame(HEADE
 ended_with("PRIORITY on stream 0", frame(PRIORITY, 0, 0, struct.pack(">IB", 1, 16)), 1)
 ended_with("PRIORITY that depends on itself", frame(HEADERS, 5, 1, b) + frame(PRIORITY, 0, 1, struct.pack(">IB", 1, 16)), 1)
 
+# WebSockets on streams (RFC 8441) are held to the same budgets
+def ws_block(protocol="websocket", method="CONNECT"):
+    return (lit(":method", method) + lit(":protocol", protocol) + lit(":scheme", "http") + lit(":path", "/ws") +
+            lit(":authority", "raw.test") + lit("sec-websocket-version", "13"))
+
+w = ws_block()
+ended_with("WebSocket: rapid reset of extended CONNECT streams ends the connection",
+           b"".join(frame(HEADERS, 4, sid, w) + frame(RST, 0, sid, struct.pack(">I", 8)) for sid in range(1, 4001, 2)), 11)
+ended_with("WebSocket: empty DATA flood on its stream ends the connection", frame(DATA, 0, 1) * 5000, 11, frame(HEADERS, 4, 1, w))
+ended_with("WebSocket: DATA after the client reset its stream",
+           frame(HEADERS, 4, 1, w) + frame(RST, 0, 1, struct.pack(">I", 8)) + frame(DATA, 0, 1, b"\x81\x80\x00\x00\x00\x00"), 5)
+
+s = connect()
+send(s, frame(HEADERS, 4, 1, w))
+frames, _ = read(s, 0.5)
+opened = any(f[0] == HEADERS and f[2] == 1 and f[3][:1] == b"\x88" for f in frames)
+# pings inside the tunnel, never read: the answers pile up and the socket is dropped, not the connection
+ping = b"\x89\x80\x00\x00\x00\x00"
+send(s, frame(DATA, 0, 1, ping * 1000) * 10 + frame(HEADERS, 5, 3, b))
+frames, closed = read(s, 1.5)
+result("WebSocket: a stream with pings beside a request", opened and not closed and goaway(frames) is None and
+       any(f[0] == DATA and f[2] == 3 and f[3] == b"hello" for f in frames), "opened=%s closed=%s goaway=%s" % (opened, closed, goaway(frames)))
+s.close()
+
+s = connect()
+send(s, frame(HEADERS, 4, 1, ws_block(method="GET")) + frame(HEADERS, 5, 3, b))
+frames, closed = read(s, 1.0)
+result("WebSocket: :protocol on a GET resets the stream", any(f[0] == RST and f[2] == 1 for f in frames) and not closed and
+       any(f[0] == DATA and f[2] == 3 and f[3] == b"hello" for f in frames))
+s.close()
+
 # DATA still on the way to a stream the server reset is not an error
 s = connect()
 send(s, frame(HEADERS, 4, 1, block("/refuse", "POST")))

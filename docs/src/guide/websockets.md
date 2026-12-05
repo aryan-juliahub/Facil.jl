@@ -22,6 +22,16 @@ client gets a `400` and no callback runs.
 `websocket` returns a [`Facil.WebSocketUpgrade`](@ref). Return each one once; do
 not keep it for a later request.
 
+!!! note "WebSockets over HTTP/2"
+    A browser with an HTTP/2 connection to your server (any page served over
+    HTTPS) opens its WebSockets as streams of that connection instead of
+    upgrading a new HTTP/1.1 connection. Facil accepts both from the same
+    code: the HTTP/2 form reaches the handler as a `GET` with
+    `upgrade: websocket` too, so `Facil.is_upgrade`, `websocket` and a route
+    for `GET` work unchanged, and `version(req)` tells which one it is. See
+    [WebSockets in the HTTP/2 guide](@ref http2-websockets) for what differs
+    and for `http2_websockets = false`.
+
 ## Callbacks
 
 All callbacks are optional keywords of [`websocket`](@ref). Each receives the
@@ -179,9 +189,6 @@ the one you choose.
 - No per-message access to frames, and no way to send a ping yourself.
 - The client's address is [`client_address`](@ref)`(req)` in the handler
   that returns `websocket(req; ...)`; keep it for the callbacks.
-- HTTP/1.1 upgrades only (no WebSockets over HTTP/2). A browser on an
-  HTTP/2 connection opens a separate HTTP/1.1 connection for a WebSocket by
-  itself.
 
 ## See also
 

@@ -1,9 +1,12 @@
-# WebSocket tests against a raw client written here. Ports 3800-3829.
+# WebSocket tests against a raw client written here, over an HTTP/1.1 upgrade
+# and over an HTTP/2 stream (RFC 8441, test/h2_client.jl). Ports 3800-3829.
 
 module WebSocketTests
 
 using Facil, Test, Sockets
 const F = Facil
+isdefined(Main, :H2Client) || Main.include(joinpath(@__DIR__, "h2_client.jl"))
+using Main.H2Client
 
 const PORTS = 3800:3829
 const TAKEN = Set{Int}()
@@ -20,12 +23,23 @@ end
 # ---- a minimal client ----
 
 mutable struct Client
-    sock::TCPSocket
+    sock::IO
     status::Int
     headers::Dict{String,String}
 end
 
+# :h1 upgrades an HTTP/1.1 connection; :h2 opens an HTTP/2 connection and a stream on it.
+const TRANSPORT = Ref(:h1)
+accepted() = TRANSPORT[] == :h1 ? 101 : 200
+
 function connect_ws(port, path = "/ws"; extensions = nothing, protocol = nothing, upgrade = true)
+    if TRANSPORT[] == :h2
+        conn = h2_connect(port)
+        s = upgrade ? ws_connect(conn, path; extensions, subprotocol = protocol) :
+            h2_request(conn, [":method" => "GET", ":scheme" => "http", ":path" => path, ":authority" => "127.0.0.1"]; end_stream = true)
+        wait_head(s)
+        return Client(s, s.status, s.headers)
+    end
     s = connect("127.0.0.1", port)
     req = "GET $path HTTP/1.1\r\nHost: 127.0.0.1\r\n"
     upgrade && (req *= "Upgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n")
@@ -96,6 +110,12 @@ close_code(p) = length(p) >= 2 ? Int(p[1]) << 8 | p[2] : 0
 
 # Reads until EOF and tells whether the server closed cleanly (no reset).
 function clean_eof(c::Client)
+    if c.sock isa H2Stream
+        # END_STREAM, and at most a RST_STREAM with NO_ERROR after it
+        wait_closed(c.sock)
+        read(c.sock.inbuf)
+        return c.sock.remote_end && something(c.sock.rst, 0) == 0
+    end
     try
         while !eof(c.sock)
             read(c.sock, UInt8)
@@ -240,7 +260,9 @@ function drain_events()
     end
 end
 
-@testset "WebSockets" begin
+@testset "WebSockets ($(transport == :h1 ? "HTTP/1.1" : "HTTP/2"))" for transport in (:h1, :h2)
+    TRANSPORT[] = transport
+    empty!(TAKEN)
     port = free_port()
     srv = serve!(handler, "127.0.0.1", port; inline = true)
     try
@@ -256,8 +278,8 @@ end
         @testset "echo, text and binary, all length encodings" begin
             drain_events()
             c = connect_ws(port)
-            @test c.status == 101
-            @test haskey(c.headers, "sec-websocket-accept")
+            @test c.status == accepted()
+            @test haskey(c.headers, "sec-websocket-accept") == (transport == :h1)
             @test !haskey(c.headers, "sec-websocket-extensions")
             ev = with_timeout(() -> take!(EVENTS))
             @test ev[1] == :open && isopen(ev[2])
@@ -434,7 +456,7 @@ end
             end
             # routes without deflate decline it, even once it is on
             c = connect_ws(port, "/ws"; extensions = "permessage-deflate")
-            @test c.status == 101
+            @test c.status == accepted()
             @test !haskey(c.headers, "sec-websocket-extensions")
             close(c.sock)
         end
@@ -480,7 +502,7 @@ end
             @test_throws ArgumentError websocket(req; ping_interval = 256)
 
             cs = [connect_ws(port, p) for p in ("/ping1", "/ping1", "/noping", "/idlecheck")]
-            @test all(c -> c.status == 101, cs)
+            @test all(c -> c.status == accepted(), cs)
             answering, silent, off, checked = fetch.([
                 Threads.@spawn(watch_pings(cs[1], 7)), Threads.@spawn(watch_pings(cs[2], 7; pong = false)),
                 Threads.@spawn(watch_pings(cs[3], 7)), Threads.@spawn(watch_pings(cs[4], 7))])
@@ -512,7 +534,7 @@ end
             try
                 drain_events()
                 c = connect_ws(p2)
-                @test c.status == 101
+                @test c.status == accepted()
                 ws = with_timeout(() -> take!(EVENTS))[2]
                 with_timeout() do
                     for i in 1:3

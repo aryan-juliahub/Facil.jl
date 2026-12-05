@@ -1,8 +1,8 @@
 # [HTTP/2](@id http2-guide)
 
 This page explains how Facil serves HTTP/2: how clients reach it, what a
-handler sees, how streams, flow control and shutdown behave, which limits
-apply, and what is not implemented.
+handler sees, how streams, WebSockets, flow control and shutdown behave,
+which limits apply, and what is not implemented.
 
 HTTP/2 needs no setup. A server answers HTTP/1.1 and HTTP/2 on the same port
 and calls the same handler for both:
@@ -51,7 +51,7 @@ responses, event streams, files, compression, task and inline handlers,
 | `cookie` | one header | several `cookie` fields are joined with `"; "` into one |
 | `connection`, `keep-alive`, `transfer-encoding`, `upgrade` on a response | sent | dropped: they describe an HTTP/1.1 connection |
 | Body of unknown length | chunked | DATA frames; no `transfer-encoding` |
-| `Facil.is_upgrade(req)` | `true` for a WebSocket request | always `false` |
+| A WebSocket request | `GET` with `upgrade: websocket` | `CONNECT` with `:protocol: websocket`, delivered as `GET` with `upgrade: websocket` ([below](@ref http2-websockets)) |
 
 A request whose `host` header names another host than its `:authority` gets a
 `400`. One that HTTP/2 itself calls malformed (neither `:authority` nor
@@ -95,6 +95,79 @@ not hold back the others.
   streams use them all up. Over HTTP/2 the streams share one connection and
   the limit is `http2_max_concurrent_streams`.
 
+## [WebSockets](@id http2-websockets)
+
+A browser that already has an HTTP/2 connection to a server opens its
+WebSockets on that connection, one stream each (RFC 8441), when the server
+allows it. Facil does, and your code does not change: the handler, its
+routes and [`websocket`](@ref) are the same for both protocols.
+
+```@eval
+Main.example("http2_websocket.jl")
+```
+
+Over HTTP/2 the request is a `CONNECT` with a `:protocol` field instead of a
+`GET` with an `Upgrade` header. Facil hands it to the handler **as the
+HTTP/1.1 request it stands for**, so nothing written for HTTP/1.1 misses it:
+
+| | HTTP/1.1 upgrade | HTTP/2 stream |
+|:--|:--|:--|
+| On the wire | `GET /chat`, `upgrade: websocket`, `connection: Upgrade`, `sec-websocket-key` | `:method: CONNECT`, `:protocol: websocket`, `:path: /chat` |
+| `method(req)` | `Methods.GET` | `Methods.GET` |
+| `Facil.is_upgrade(req)` | `true` | `true` |
+| `headers(req)` | as sent | `upgrade: websocket` and `connection: Upgrade` are added; there is no `sec-websocket-key` |
+| `version(req)` | `Versions.HTTP_11` | `Versions.HTTP_2`: the way to tell the two apart |
+| `origin`, `cookie`, `sec-websocket-protocol`, `sec-websocket-extensions`, `sec-websocket-version` | as sent | as sent |
+| Accepted with | `101 Switching Protocols` | `200` |
+| A handler that returns another response | that response | that response, and the stream ends |
+
+A route for `GET` therefore matches both, `Facil.is_upgrade` is true for
+both, and an origin check reads the same `origin` header. `13` is the only
+`sec-websocket-version` accepted, as for HTTP/1.1; another gets `400`. A
+`CONNECT` that names another protocol than `websocket` gets `501` and never
+reaches the handler.
+
+After the `200`, the stream carries WebSocket frames in both directions and
+everything in the [WebSockets guide](websockets.md) applies: the callbacks,
+`spawn = true`, [`send`](@ref) from any thread, [`subscribe`](@ref) and
+[`publish`](@ref), `ping_interval`, `deflate`, `subprotocol`,
+`max_message_size`, close codes and the closing handshake. The differences
+are in how the bytes travel:
+
+- **Many WebSockets share one connection.** Each uses one stream, so
+  `http2_max_concurrent_streams` (100) bounds the WebSockets and requests a
+  client may have open on a connection together. Each also uses one file
+  descriptor on the server, as a WebSocket over HTTP/1.1 does.
+- **Back-pressure is the stream's flow control.** A client that stops
+  reading stops opening its stream's window; what you `send` then waits in
+  the WebSocket's queue, [`Facil.pending_bytes`](@ref) grows and `on_ready`
+  runs when it has drained, as with a full socket. Up to 256 KiB already
+  handed to the stream is not counted. In the other direction a paused or
+  slow `spawn = true` handler stops Facil from opening the stream's window,
+  and the client can send no more than `http2_initial_window_size` ahead.
+- **Closing** ends the stream, not the connection. After the closing
+  handshake Facil ends its side of the stream; a client that cancels the
+  stream (`RST_STREAM`) or ends it without a Close frame is seen as a
+  dropped connection: `on_close` runs.
+- **When the connection goes,** every WebSocket on it is closed and each
+  `on_close` runs.
+- **Idle time.** `ping_interval` pings each WebSocket inside its stream. The
+  connection's own `timeout` does not close a connection that carries an
+  open WebSocket; Facil sends an HTTP/2 `PING` instead.
+- **`close(server; grace)`** sends every WebSocket a `1001` close (after
+  `on_shutdown`) and the connection a `GOAWAY`; the connection closes when
+  its last stream has ended.
+
+`http2_websockets = false` stops announcing the feature
+(`SETTINGS_ENABLE_CONNECT_PROTOCOL`). Browsers then open a separate HTTP/1.1
+connection for each WebSocket, as they do for servers without RFC 8441, and
+a client that sends the `CONNECT` anyway has its stream reset. Use it when a
+proxy in front of Facil mishandles extended `CONNECT`, or to keep long-lived
+WebSockets off the connection that carries your page loads.
+
+[`Facil.http2_stats`](@ref)`().websockets` counts the WebSockets accepted on
+streams.
+
 ## Uploads
 
 Every [`before_body`](@ref bodies-guide) choice works: `Buffer()`, `Stream()`,
@@ -128,13 +201,14 @@ request and keep the connection; browsers do this when a page is left.
 
 `close(server; grace = n)` sends each HTTP/2 connection a `GOAWAY` frame.
 Requests in progress finish and are answered, new ones are refused, and a
-connection closes as soon as its last stream is done. See
+connection closes as soon as its last stream is done. WebSockets on streams
+are sent a `1001` close first. See
 [Shutdown and signals](shutdown.md).
 
 A connection with no request in progress and no bytes in either direction
-for `timeout` seconds gets a `GOAWAY` and is closed. While a handler runs or
-a response stream is open, Facil sends a `PING` instead, so a long event
-stream with no events is not cut.
+for `timeout` seconds gets a `GOAWAY` and is closed. While a handler runs, or
+a response stream or a WebSocket is open, Facil sends a `PING` instead, so a
+long event stream with no events is not cut.
 
 ## Settings and limits
 
@@ -148,6 +222,7 @@ Main.example("http2_limits.jl")
 | `http2_max_frame_size` | `16384` | `SETTINGS_MAX_FRAME_SIZE` | a larger frame ends the connection (`FRAME_SIZE_ERROR`) |
 | `http2_initial_window_size` | 1 MiB | `SETTINGS_INITIAL_WINDOW_SIZE` | bytes of request body a client may send on a stream before the server has taken them |
 | `http2_connection_window_size` | 4 MiB | a `WINDOW_UPDATE` on the connection | the same, for all streams of a connection together |
+| `http2_websockets` | `true` | `SETTINGS_ENABLE_CONNECT_PROTOCOL` | `false`: not announced; an extended `CONNECT` has its stream reset |
 | `max_header_size` | 32 KiB | `SETTINGS_MAX_HEADER_LIST_SIZE` | a larger request head gets `431`; the connection stays |
 | `max_body_size` | 50 MiB | | `413`, then the stream is reset; the connection stays |
 | `max_pending_output` | 16 MiB | | a connection holding more unsent response bytes than this for about 3 seconds is closed |
@@ -176,6 +251,7 @@ those frames before they are processed and ends the connection with
 | Slow or stalled reader (CVE-2019-9511, -9517): large responses requested, nothing read | A stream stays open until its response is sent, so a connection holds at most `http2_max_concurrent_streams` unsent responses; one with more than `max_pending_output` bytes waiting that does not drain for about 3 seconds is closed. |
 | Slow sender | A connection with nothing in progress is closed after `timeout` seconds without bytes. |
 | Frames on a stream the client already closed | Connection error (`STREAM_CLOSED`), as the protocol requires. |
+| The same through WebSocket streams | The budgets count frames of every stream, so opening and resetting WebSocket streams, or empty `DATA` frames on one, spend them as requests do. Inside a stream the WebSocket limits apply (`max_message_size`, the ping check, [`Facil.slow_subscribers!`](@ref)), and unsent output of a WebSocket counts toward `max_pending_output` on its own. |
 
 The budgets are not keywords. [Security](security.md) lists the limits that
 apply to both protocols.
@@ -196,9 +272,8 @@ not change a `Vector{UInt8}` after returning it.
 
 - **Server push.** Browsers have removed it; `103 Early Hints` is its
   replacement, and Facil does not send interim responses for a handler.
-- **WebSockets over HTTP/2** (RFC 8441). Facil does not announce
-  `SETTINGS_ENABLE_CONNECT_PROTOCOL`, so a browser opens a separate HTTP/1.1
-  connection for a WebSocket, which works as before.
+- **`CONNECT` for anything but WebSockets.** Facil is not a proxy; an
+  extended `CONNECT` that names another protocol gets `501`.
 - **Priorities.** `PRIORITY` frames and the `priority` header are accepted and
   ignored; streams are served in the order their data is ready.
 - **Trailers.** Request trailers are read and dropped. Responses have none.
@@ -226,6 +301,7 @@ reports:
 
 - [HTTPS](tls.md) for certificates; browsers need HTTPS for HTTP/2.
 - [Streaming responses](streaming.md) and [Server-sent events](sse.md).
+- [WebSockets](websockets.md).
 - [Request bodies and uploads](bodies.md).
 - [Limits](../reference/limits.md) and
   [Configuration](../reference/configuration.md).

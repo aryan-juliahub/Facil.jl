@@ -74,6 +74,8 @@ static fjl_server_s *server_of(http_settings_s *st) {
   return st && st->on_finish == server_marker ? (fjl_server_s *)st : NULL;
 }
 
+static int conn_adopt(intptr_t uuid, http_settings_s *st);
+
 static int h2c_upgrade(http_s *h, http_settings_s *st) {
   fjl_server_s *s = server_of(st);
   return (s && s->http2) ? fjl_h2_upgrade(h, st, &s->h2) : -1;
@@ -127,6 +129,8 @@ fjl_server_s *fjl_http_server_new(const fjl_listen_s *o,
       .max_header_list_size = o->h2_max_header_list_size,
       .reset_burst = o->h2_reset_burst,
       .reset_rate = o->h2_reset_rate,
+      .websockets = o->h2_websockets != 0,
+      .adopt = conn_adopt,
   };
   s->http3 = o->http3 != 0 && o->tls && fjl_h3_available();
   s->h3o = (fjl_h3_opts_s){
@@ -270,6 +274,27 @@ static void conn_open_as(intptr_t uuid, void *udata, int h2) {
   if (h2 ? !fjl_h2_attach(uuid, st, &s->h2, NULL, 0)
          : !http1_new(uuid, st, NULL, 0))
     fio_close(uuid);
+}
+
+/* A WebSocket carried by an HTTP/2 stream has a uuid of its own: the server
+ * counts, drains, caps and closes it like the connections it accepted. */
+static int conn_adopt(intptr_t uuid, http_settings_s *st) {
+  fjl_server_s *s = server_of(st);
+  fjl_conn_s *c = s ? calloc(1, sizeof(*c)) : NULL;
+  if (!c)
+    return -1;
+  c->srv = s;
+  c->uuid = uuid;
+  atomic_fetch_add(&s->refs, 1);
+  pthread_mutex_lock(&s->mu);
+  c->next = s->conns.next;
+  c->prev = &s->conns;
+  s->conns.next->prev = c;
+  s->conns.next = c;
+  s->nconns++;
+  pthread_mutex_unlock(&s->mu);
+  fio_uuid_link(uuid, c, conn_closed);
+  return 0;
 }
 
 /* Runs once a handshake picked HTTP/1.1, or with uuid -1 when it failed. */

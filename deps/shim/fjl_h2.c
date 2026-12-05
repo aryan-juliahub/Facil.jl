@@ -6,14 +6,17 @@
 
 #include <http_internal.h>
 #include <nghttp2/nghttp2.h>
+#include <websockets.h>
 
 #include <dlfcn.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <pthread.h>
 #include <stdatomic.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <sys/socket.h>
 #include <unistd.h>
 
 #define H2_READ_BUF (64 * 1024)
@@ -27,11 +30,16 @@
 #define H2_PREFACE_LEN 24
 #define H2_RECENT 64
 #define H2_RECENT_SECS 5
+/* A WebSocket's frames wait here for the stream: its writes are refused at
+ * HIGH and asked for again at LOW, as a full socket would do. */
+#define H2_TUNNEL_HIGH (256 * 1024)
+#define H2_TUNNEL_LOW (64 * 1024)
 
 enum { H2_ABUSE = 1 };
 
 typedef struct h2_conn_s h2_conn_s;
 typedef struct h2_stream_s h2_stream_s;
+typedef struct h2_tunnel_s h2_tunnel_s;
 
 /* `refs`: the stream's queue, and every socket packet that points into it. */
 typedef struct h2_chunk_s {
@@ -67,11 +75,14 @@ struct h2_stream_s {
   uint8_t hdr_over;
   uint8_t abort_req;
   uint8_t in_handler; /* its handler is being called right now */
+  uint8_t ws_open;    /* the WebSocket of `tunnel` was accepted */
   uint16_t reject;
   uint32_t hdr_count;
   size_t hdr_bytes;
   int64_t clen;
   FIOBJ authority;
+  FIOBJ protocol;      /* the :protocol of an extended CONNECT */
+  h2_tunnel_s *tunnel; /* set while the stream may carry a WebSocket */
   struct {
     int32_t mode;
     uint8_t plain; /* no body planner: collected in h.body */
@@ -165,9 +176,14 @@ static void h2_on_close(intptr_t uuid, fio_protocol_s *pr);
 static void h2_pump(h2_conn_s *c);
 static void h2_kick(h2_conn_s *c, int now);
 static void h2_maybe_close(h2_conn_s *c);
+static void tunnel_detach(h2_stream_s *s);
+static void stream_touch(h2_stream_s *s);
+static int out_push(h2_stream_s *s, const void *data, size_t len,
+                    void (*dealloc)(void *), int copy);
+static inline int stream_live(h2_stream_s *s);
 
 static atomic_ullong st_conns, st_open, st_streams, st_requests, st_resets,
-    st_abuse, st_goaway, st_refused;
+    st_abuse, st_goaway, st_refused, st_websockets;
 
 void fjl_h2_stats(uint64_t *out) {
   out[0] = atomic_load(&st_conns);
@@ -178,6 +194,7 @@ void fjl_h2_stats(uint64_t *out) {
   out[5] = atomic_load(&st_abuse);
   out[6] = atomic_load(&st_goaway);
   out[7] = atomic_load(&st_refused);
+  out[8] = atomic_load(&st_websockets);
 }
 
 int fjl_h2_nghttp2_version(void) { return nghttp2_version(0)->version_num; }
@@ -391,6 +408,332 @@ static void body_abort(h2_stream_s *s) {
     cfg->on_abort(s->body.udata, s->body.mode);
 }
 
+/* ---- WebSockets (RFC 8441) ----
+ *
+ * A WebSocket on a stream is facil.io's own WebSocket protocol on a uuid of
+ * its own, whose read and write hooks are the two ends of a tunnel instead of
+ * a socket. The descriptor under that uuid is a placeholder that is never
+ * polled: every event of the uuid is forced from here.
+ *
+ * Locks: the tunnel's lock is a leaf. The hooks run under the WebSocket's
+ * socket lock and never take the connection's lock; the connection's side
+ * never takes the socket lock. Work for the stream goes through a task of
+ * the connection. */
+
+typedef struct h2_tchunk_s {
+  struct h2_tchunk_s *next;
+  size_t len;
+  uint8_t data[];
+} h2_tchunk_s;
+
+struct h2_tunnel_s {
+  atomic_long refs;
+  fio_lock_i lock;
+  intptr_t ws_uuid; /* -1 until the WebSocket is accepted, and after it closed */
+  intptr_t conn_uuid;
+  intptr_t handle;
+  /* from the client: DATA payloads the WebSocket has not read yet */
+  uint8_t *in;
+  size_t in_off, in_len, in_cap;
+  size_t uncredited; /* read, and not yet given back to the stream's window */
+  size_t credit_at;  /* a task gives it back once this much has been read */
+  /* to the client: taken from the WebSocket, not yet framed */
+  h2_tchunk_s *out_head, **out_tail;
+  size_t out_bytes;
+  uint8_t in_eof;     /* the client ended its side */
+  uint8_t gone;       /* the stream was reset or its connection closed */
+  uint8_t out_closed; /* the WebSocket closed */
+  uint8_t want_ready; /* a write was refused: force on_ready at LOW */
+  atomic_uchar task_due;
+};
+
+static h2_tunnel_s *tunnel_new(h2_conn_s *c) {
+  h2_tunnel_s *t = calloc(1, sizeof(*t));
+  if (!t)
+    return NULL;
+  t->credit_at = c->o.initial_window_size / 4 + 1;
+  atomic_init(&t->refs, 1);
+  t->lock = FIO_LOCK_INIT;
+  t->ws_uuid = -1;
+  t->conn_uuid = -1;
+  t->out_tail = &t->out_head;
+  return t;
+}
+
+static void tunnel_unref(h2_tunnel_s *t) {
+  if (atomic_fetch_sub(&t->refs, 1) != 1)
+    return;
+  while (t->out_head) {
+    h2_tchunk_s *ch = t->out_head;
+    t->out_head = ch->next;
+    free(ch);
+  }
+  free(t->in);
+  free(t);
+}
+
+static void tchunk_free(void *data) {
+  free((uint8_t *)data - offsetof(h2_tchunk_s, data));
+}
+
+static void tunnel_kill(void *uuid, void *ignr) {
+  fio_force_close((intptr_t)uuid);
+  (void)ignr;
+}
+
+/* The stream of `s` is over for its WebSocket. Unread input is still
+ * delivered; the read after it reports the reset. Connection lock held. */
+static void tunnel_detach(h2_stream_s *s) {
+  h2_tunnel_s *t = s->tunnel;
+  if (!t)
+    return;
+  s->tunnel = NULL;
+  fio_lock(&t->lock);
+  t->gone = 1;
+  const intptr_t uuid = t->ws_uuid;
+  const int unread = t->in_len != t->in_off;
+  fio_unlock(&t->lock);
+  if (uuid != -1) {
+    if (unread)
+      fio_force_event(uuid, FIO_EVENT_ON_DATA);
+    else
+      fio_defer(tunnel_kill, (void *)uuid, NULL);
+  }
+  tunnel_unref(t);
+}
+
+/* A DATA payload of the client. -1 when it cannot be kept. */
+static int tunnel_input(h2_tunnel_s *t, const uint8_t *data, size_t len) {
+  fio_lock(&t->lock);
+  const int was_empty = t->in_len == t->in_off;
+  if (t->in_len + len > t->in_cap) {
+    if (t->in_off) {
+      memmove(t->in, t->in + t->in_off, t->in_len - t->in_off);
+      t->in_len -= t->in_off;
+      t->in_off = 0;
+    }
+    if (t->in_len + len > t->in_cap) {
+      size_t cap = t->in_cap ? t->in_cap * 2 : 16384;
+      while (cap < t->in_len + len)
+        cap *= 2;
+      uint8_t *grown = realloc(t->in, cap);
+      if (!grown) {
+        fio_unlock(&t->lock);
+        return -1;
+      }
+      t->in = grown;
+      t->in_cap = cap;
+    }
+  }
+  memcpy(t->in + t->in_len, data, len);
+  t->in_len += len;
+  const intptr_t uuid = t->ws_uuid;
+  fio_unlock(&t->lock);
+  /* a reader that found the buffer empty waits for this event */
+  if (was_empty && uuid != -1)
+    fio_force_event(uuid, FIO_EVENT_ON_DATA);
+  return 0;
+}
+
+static void tunnel_eof(h2_tunnel_s *t) {
+  fio_lock(&t->lock);
+  t->in_eof = 1;
+  const intptr_t uuid = t->ws_uuid;
+  fio_unlock(&t->lock);
+  if (uuid != -1)
+    fio_force_event(uuid, FIO_EVENT_ON_DATA);
+}
+
+/* `len` bytes of the WebSocket's output left in DATA frames. */
+static void tunnel_sent(h2_tunnel_s *t, size_t len) {
+  fio_lock(&t->lock);
+  t->out_bytes -= len < t->out_bytes ? len : t->out_bytes;
+  const int fire = t->want_ready && t->out_bytes <= H2_TUNNEL_LOW;
+  if (fire)
+    t->want_ready = 0;
+  const intptr_t uuid = t->ws_uuid;
+  fio_unlock(&t->lock);
+  if (fire && uuid != -1)
+    fio_force_event(uuid, FIO_EVENT_ON_READY);
+}
+
+/* Moves what the hooks left for the stream: output into its queue, read
+ * bytes back into its window, the end of the WebSocket into END_STREAM.
+ * Reactor, connection lock held. */
+static void tunnel_sync(h2_conn_s *c, h2_stream_s *s, h2_tunnel_s *t) {
+  fio_lock(&t->lock);
+  h2_tchunk_s *ch = t->out_head;
+  t->out_head = NULL;
+  t->out_tail = &t->out_head;
+  const size_t credit = t->uncredited;
+  t->uncredited = 0;
+  const int closed = t->out_closed;
+  fio_unlock(&t->lock);
+  while (ch) {
+    h2_tchunk_s *next = ch->next;
+    if (!stream_live(s) || s->out_eof)
+      free(ch);
+    else
+      out_push(s, ch->data, ch->len, tchunk_free, 0);
+    ch = next;
+  }
+  if (!stream_live(s))
+    return;
+  if (credit)
+    nghttp2_session_consume_stream(c->session, s->id, credit);
+  if (closed)
+    s->out_eof = 1;
+  if (s->deferred && (s->out_eof || atomic_load(&s->out_bytes)))
+    stream_touch(s);
+  h2_kick(c, 1);
+}
+
+static void tunnel_task(intptr_t uuid, fio_protocol_s *pr, void *udata) {
+  h2_tunnel_s *t = udata;
+  atomic_store(&t->task_due, 0);
+  if (pr->on_close == h2_on_close) {
+    h2_conn_s *c = (h2_conn_s *)pr;
+    LOCK(c);
+    fio_lock(&slots_lock);
+    h2_stream_s *s = slot_get(t->handle);
+    fio_unlock(&slots_lock);
+    if (s && s->c == c && s->tunnel == t)
+      tunnel_sync(c, s, t);
+    UNLOCK(c);
+  }
+  tunnel_unref(t);
+  (void)uuid;
+}
+
+static void tunnel_task_lost(intptr_t uuid, void *udata) {
+  tunnel_unref(udata);
+  (void)uuid;
+}
+
+/* Any thread, no lock of the connection or the stream held. */
+static void tunnel_schedule(h2_tunnel_s *t) {
+  if (atomic_exchange(&t->task_due, 1))
+    return;
+  atomic_fetch_add(&t->refs, 1);
+  fio_defer_io_task(t->conn_uuid, .type = FIO_PR_LOCK_TASK,
+                    .task = tunnel_task, .udata = t,
+                    .fallback = tunnel_task_lost);
+  if (!fjl_on_reactor())
+    fjl_wake();
+}
+
+static ssize_t tunnel_read(intptr_t uuid, void *udata, void *buf,
+                           size_t count) {
+  h2_tunnel_s *t = udata;
+  fio_lock(&t->lock);
+  size_t n = t->in_len - t->in_off;
+  if (!n) {
+    const int gone = t->gone, eof = t->in_eof;
+    fio_unlock(&t->lock);
+    errno = gone ? ECONNRESET : eof ? 0 : EWOULDBLOCK;
+    return (!gone && eof) ? 0 : -1;
+  }
+  if (n > count)
+    n = count;
+  memcpy(buf, t->in + t->in_off, n);
+  t->in_off += n;
+  if (t->in_off == t->in_len)
+    t->in_off = t->in_len = 0;
+  t->uncredited += n;
+  /* the next DATA frame gives the window back; a client that has none left
+   * to send one is helped by a task */
+  const int due = !t->gone && t->uncredited >= t->credit_at;
+  /* the last bytes of a stream that ended: a reader that stops after a short
+   * read must come back to find the end */
+  const int last = !t->in_len && (t->gone || t->in_eof);
+  fio_unlock(&t->lock);
+  if (due)
+    tunnel_schedule(t);
+  if (last)
+    fio_force_event(uuid, FIO_EVENT_ON_DATA);
+  return (ssize_t)n;
+  (void)uuid;
+}
+
+static ssize_t tunnel_write(intptr_t uuid, void *udata, const void *buf,
+                            size_t count) {
+  h2_tunnel_s *t = udata;
+  fio_lock(&t->lock);
+  if (t->gone) {
+    fio_unlock(&t->lock);
+    errno = ECONNRESET;
+    return -1;
+  }
+  if (t->out_bytes >= H2_TUNNEL_HIGH) {
+    t->want_ready = 1;
+    fio_unlock(&t->lock);
+    errno = EWOULDBLOCK;
+    return -1;
+  }
+  fio_unlock(&t->lock);
+  /* whole or not at all: facil.io reads a partly taken packet behind a long
+   * queue as a peer that stopped reading and drops it */
+  const size_t n = count;
+  h2_tchunk_s *ch = malloc(sizeof(*ch) + n);
+  if (!ch) {
+    errno = ENOMEM;
+    return -1;
+  }
+  ch->next = NULL;
+  ch->len = n;
+  memcpy(ch->data, buf, n);
+  fio_lock(&t->lock);
+  *t->out_tail = ch;
+  t->out_tail = &ch->next;
+  t->out_bytes += n;
+  fio_unlock(&t->lock);
+  tunnel_schedule(t);
+  return (ssize_t)n;
+  (void)uuid;
+}
+
+static ssize_t tunnel_flush(intptr_t uuid, void *udata) {
+  return 0;
+  (void)uuid;
+  (void)udata;
+}
+
+static ssize_t tunnel_before_close(intptr_t uuid, void *udata) {
+  return 0;
+  (void)uuid;
+  (void)udata;
+}
+
+/* The WebSocket's uuid closed: what it wrote is sent, then the stream ends. */
+static void tunnel_cleanup(void *udata) {
+  h2_tunnel_s *t = udata;
+  fio_lock(&t->lock);
+  t->out_closed = 1;
+  t->ws_uuid = -1;
+  const int live = !t->gone;
+  fio_unlock(&t->lock);
+  if (live)
+    tunnel_schedule(t);
+  tunnel_unref(t);
+}
+
+static fio_rw_hook_s TUNNEL_HOOKS = {
+    .read = tunnel_read,
+    .write = tunnel_write,
+    .flush = tunnel_flush,
+    .before_close = tunnel_before_close,
+    .cleanup = tunnel_cleanup,
+};
+
+/* The descriptor a WebSocket's uuid is numbered by. Nothing is sent to it
+ * and facil.io never polls it (fio_unpolled_set). */
+static int tunnel_fd(void) {
+  const int fd = socket(AF_UNIX, SOCK_DGRAM, 0);
+  if (fd >= 0)
+    fcntl(fd, F_SETFD, FD_CLOEXEC);
+  return fd;
+}
+
 static void stream_unlink(h2_stream_s *s) {
   s->prev->next = s->next;
   s->next->prev = s->prev;
@@ -403,7 +746,9 @@ static void stream_free(h2_stream_s *s) {
   out_clear(s);
   if (s->body.mode == HTTP1_BODY_MALLOC)
     free(s->body.data);
+  tunnel_detach(s);
   fiobj_free(s->authority);
+  fiobj_free(s->protocol);
   s->h.status = 0;
   http_s_destroy(&s->h, 0);
   free(s);
@@ -420,6 +765,7 @@ static void stream_dead(h2_stream_s *s) {
   slot_release(s);
   body_abort(s);
   out_clear(s);
+  tunnel_detach(s);
   if (s->on_gone) {
     void (*cb)(void *) = s->on_gone;
     s->on_gone = NULL;
@@ -569,6 +915,11 @@ static ssize_t h2_read_cb(nghttp2_session *session, int32_t stream_id,
 static void h2_submit(h2_stream_s *s, int with_body) {
   h2_conn_s *c = s->c;
   s->responded = 1;
+  if (s->tunnel && !s->ws_open) {
+    /* answered as a plain request: what the client sends is dropped */
+    tunnel_detach(s);
+    s->body.discard = 1;
+  }
   if (!stream_live(s))
     return;
   uintptr_t status = s->h.status;
@@ -702,8 +1053,83 @@ static intptr_t h2_hijack(http_s *h, fio_str_info_s *leftover) {
   (void)leftover;
 }
 
+/* Accepts the WebSocket of an extended CONNECT (RFC 8441): a 200 response,
+ * then the stream carries WebSocket frames in both directions. */
 static int h2_http2websocket(http_s *h, websocket_settings_s *args) {
-  http_send_error(h, 400);
+  static uint64_t sec_version, sec_ext;
+  if (!sec_version) {
+    sec_ext = fiobj_hash_string("sec-websocket-extensions", 24);
+    sec_version = fiobj_hash_string("sec-websocket-version", 21);
+  }
+  h2_stream_s *s = h2s(h);
+  h2_conn_s *c = s->c;
+  size_t status = 400;
+  intptr_t uuid = -1;
+  LOCK(c);
+  h2_tunnel_s *t = s->tunnel;
+  if (!t || s->ws_open || !stream_live(s))
+    goto refuse;
+  FIOBJ v = fiobj_hash_get2(h->headers, sec_version);
+  if (!v)
+    goto refuse;
+  fio_str_info_s ver = fiobj_obj2cstr(v);
+  if (ver.len != 2 || ver.data[0] != '1' || ver.data[1] != '3')
+    goto refuse;
+  status = 503;
+  const intptr_t handle = h2_handle(h);
+  const int fd = handle < 0 ? -1 : tunnel_fd();
+  if (fd < 0)
+    goto refuse;
+  uuid = fio_fd2uuid(fd);
+  if (uuid == -1) {
+    close(fd);
+    goto refuse;
+  }
+  fio_unpolled_set(uuid);
+  http_settings_s *settings = c->p.settings;
+  t->handle = handle;
+  t->conn_uuid = c->p.uuid;
+  t->ws_uuid = uuid;
+  atomic_fetch_add(&t->refs, 1);
+  if (fio_rw_hook_set(uuid, &TUNNEL_HOOKS, t)) {
+    t->ws_uuid = -1;
+    tunnel_unref(t);
+    goto refuse;
+  }
+  if (c->o.adopt && c->o.adopt(uuid, settings))
+    goto refuse;
+  /* the same choice as for an HTTP/1.1 upgrade: no context takeover */
+  int deflate = 0;
+  if (websocket_deflate_enabled()) {
+    FIOBJ offer = fiobj_hash_get2(h->headers, sec_ext);
+    if (offer && FIOBJ_TYPE_IS(offer, FIOBJ_T_ARRAY))
+      offer = fiobj_ary_index(offer, 0);
+    if (offer) {
+      fio_str_info_s o = fiobj_obj2cstr(offer);
+      for (size_t i = 0; !deflate && i + 18 <= o.len; ++i)
+        deflate = !strncasecmp(o.data + i, "permessage-deflate", 18);
+    }
+    if (deflate)
+      http_set_header2(
+          h, (fio_str_info_s){.data = "sec-websocket-extensions", .len = 24},
+          (fio_str_info_s){.data = "permessage-deflate; "
+                                   "server_no_context_takeover; "
+                                   "client_no_context_takeover",
+                           .len = 74});
+  }
+  s->ws_open = 1;
+  h->status = 200;
+  h2_submit(s, 1);
+  h2_handle_done(s);
+  atomic_fetch_add(&st_websockets, 1);
+  UNLOCK(c);
+  websocket_attach2(uuid, settings, args, NULL, 0, deflate);
+  return 0;
+refuse:
+  UNLOCK(c);
+  if (uuid != -1)
+    fio_force_close(uuid);
+  http_send_error(h, status);
   if (args->on_close)
     args->on_close(0, args->udata);
   return -1;
@@ -827,6 +1253,8 @@ static int h2_send_data_cb(nghttp2_session *session, nghttp2_frame *frame,
       s->drain_cb = NULL;
       cb(s->handle, s->drain_udata);
     }
+    if (s->tunnel)
+      tunnel_sent(s->tunnel, length);
     return 0;
   }
   if (obuf_room(c, 9 + length))
@@ -875,6 +1303,8 @@ static int h2_send_data_cb(nghttp2_session *session, nghttp2_frame *frame,
       s->drain_cb = NULL;
       cb(s->handle, s->drain_udata);
     }
+    if (s->tunnel)
+      tunnel_sent(s->tunnel, length);
   }
   c->olen += 9 + length;
   return 0;
@@ -1266,6 +1696,8 @@ static int h2_on_header_cb(nghttp2_session *session, const nghttp2_frame *frame,
         h->query = fiobj_str_new((const char *)q + 1, valuelen - plen - 1);
     } else if (namelen == 10 && !memcmp(name, ":authority", 10)) {
       s->authority = fiobj_str_new((const char *)value, valuelen);
+    } else if (namelen == 9 && !memcmp(name, ":protocol", 9)) {
+      s->protocol = fiobj_str_new((const char *)value, valuelen);
     }
     return 0;
   }
@@ -1370,16 +1802,41 @@ static void h2_head_complete(h2_stream_s *s, int end) {
     s->is_head = m.len == 4 && !memcmp(m.data, "HEAD", 4);
   }
   s->rx_done = end != 0;
-  if (s->hdr_over)
+  int websocket = 0;
+  if (s->hdr_over) {
     s->reject = 431;
-  else if (!h->method)
+  } else if (!h->method) {
     s->reject = 400;
-  else if (!end && s->clen > 0 &&
-           (uint64_t)s->clen > c->p.settings->max_body_size)
+  } else if (s->protocol) {
+    /* an extended CONNECT: nghttp2 let it through because the server
+     * announced SETTINGS_ENABLE_CONNECT_PROTOCOL */
+    fio_str_info_s p = fiobj_obj2cstr(s->protocol);
+    websocket = p.len == 9 && !strncasecmp(p.data, "websocket", 9);
+    if (!websocket)
+      s->reject = 501;
+    else if (end)
+      s->reject = 400;
+  } else if (!end && s->clen > 0 &&
+             (uint64_t)s->clen > c->p.settings->max_body_size) {
     s->reject = 413;
+  }
+  if (websocket && !s->reject && !(s->tunnel = tunnel_new(c)))
+    s->reject = 503;
   if (s->reject) {
     s->body.delivered = 1;
     h2_reject(s, s->reject);
+  } else if (websocket) {
+    /* handlers see what an HTTP/1.1 client would have sent: a GET that
+     * asks for an upgrade. The stream stays open for the frames. */
+    fiobj_free(h->method);
+    h->method = fiobj_str_new("GET", 3);
+    fiobj_hash_set(h->headers, HTTP_HEADER_UPGRADE,
+                   fiobj_dup(HTTP_HVALUE_WEBSOCKET));
+    fiobj_hash_set(h->headers, HTTP_HEADER_CONNECTION,
+                   fiobj_dup(HTTP_HVALUE_WS_UPGRADE));
+    s->is_head = 0;
+    s->body.delivered = 1;
+    stream_ready(s);
   } else if (end) {
     s->body.delivered = 1;
     stream_ready(s);
@@ -1396,6 +1853,22 @@ static int h2_on_data_chunk_cb(nghttp2_session *session, uint8_t flags,
   h2_conn_s *c = user_data;
   nghttp2_session_consume_connection(session, len);
   h2_stream_s *s = nghttp2_session_get_stream_user_data(session, stream_id);
+  if (s && s->tunnel) {
+    /* the window opens again as the WebSocket reads */
+    h2_tunnel_s *t = s->tunnel;
+    if (tunnel_input(t, data, len)) {
+      nghttp2_submit_rst_stream(session, NGHTTP2_FLAG_NONE, stream_id,
+                                NGHTTP2_INTERNAL_ERROR);
+      return 0;
+    }
+    fio_lock(&t->lock);
+    const size_t credit = t->uncredited;
+    t->uncredited = 0;
+    fio_unlock(&t->lock);
+    if (credit)
+      nghttp2_session_consume_stream(session, stream_id, credit);
+    return 0;
+  }
   if (!s || s->body.discard || s->responded) {
     nghttp2_session_consume_stream(session, stream_id, len);
     return 0;
@@ -1449,6 +1922,8 @@ static int h2_on_data_chunk_cb(nghttp2_session *session, uint8_t flags,
 
 static void h2_request_complete(h2_stream_s *s) {
   s->rx_done = 1;
+  if (s->tunnel)
+    tunnel_eof(s->tunnel);
   if (s->body.discard || s->responded || s->app)
     return;
   stream_ready(s);
@@ -1847,9 +2322,11 @@ static void conn_settings(h2_conn_s *c) {
       {NGHTTP2_SETTINGS_INITIAL_WINDOW_SIZE, c->o.initial_window_size},
       {NGHTTP2_SETTINGS_MAX_FRAME_SIZE, c->o.max_frame_size},
       {NGHTTP2_SETTINGS_MAX_HEADER_LIST_SIZE, c->o.max_header_list_size},
+      {NGHTTP2_SETTINGS_ENABLE_CONNECT_PROTOCOL, 1},
   };
+  /* the last entry is announced only when WebSockets are served */
   nghttp2_submit_settings(c->session, NGHTTP2_FLAG_NONE, iv,
-                          sizeof(iv) / sizeof(iv[0]));
+                          sizeof(iv) / sizeof(iv[0]) - !c->o.websockets);
   nghttp2_session_set_local_window_size(c->session, NGHTTP2_FLAG_NONE, 0,
                                         (int32_t)c->o.connection_window_size);
 }

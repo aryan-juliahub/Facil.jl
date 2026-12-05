@@ -99,7 +99,7 @@ server = serve!(app, "127.0.0.1", 8080)
 | JSON response | `json_response(x; status, headers)` | Writes named tuples, structs, `Dict`s, vectors, strings, numbers, `Bool`, `nothing` into the bytes that are sent; sets `content-type: application/json`. `NaN`/`Inf` throw; invalid UTF-8 becomes U+FFFD. `Facil.json_bytes(x)` gives the bytes alone. Reading JSON needs a package (JSON.jl). |
 | Body of unknown length | `stream(req) do io ... end` | Chunked on HTTP/1.1. `write`, `flush`; `isopen(io)` is false once the client left. |
 | Server-sent events | `sse(req) do s ... end` | `write_event(s; data, event, id, retry)`, `last_event_id(s)`. Always on its own task. |
-| WebSocket | `Facil.is_upgrade(req)` then `websocket(req; on_open, on_message, on_close)` | Callbacks run on the reactor and must not block; `spawn = true` moves them to tasks. `send(ws, msg)` from any thread. `ping_interval = 40` seconds of silence before a ping; `0` for none. |
+| WebSocket | `Facil.is_upgrade(req)` then `websocket(req; on_open, on_message, on_close)` | Callbacks run on the reactor and must not block; `spawn = true` moves them to tasks. `send(ws, msg)` from any thread. `ping_interval = 40` seconds of silence before a ping; `0` for none. Browsers on HTTP/2 open WebSockets as streams (RFC 8441): the request still arrives as `GET` with `upgrade: websocket`, so the same code and `GET` routes serve it; `version(req)` tells which. `http2_websockets = false` turns that off. |
 | Fan-out to WebSocket clients | `subscribe(ws, channel)`, `publish(channel, msg)` | No Julia code runs per message. Process-local. |
 | HTTPS | `tls = TLSConfig(cert, key; ...)` | Paths or PEM text, checked at construction. `reload!(server; cert, key)` rotates certificates live. |
 | HTTP/2 | nothing: on by default (`http2 = false` turns it off) | Same port, same handlers. Browsers get it over HTTPS (ALPN); on plain HTTP `curl --http2-prior-knowledge` or `curl --http2`. `version(req) == Versions.HTTP_2`, `:authority` arrives as the `host` header. Task handlers of one connection run at the same time. `http2_max_concurrent_streams` (100), `http2_max_frame_size`, `http2_initial_window_size`. |
@@ -137,12 +137,15 @@ keyword throws an `ArgumentError` that names the closest valid one.
   needs its `content-type` set by you; a `String` body defaults to `text/plain`.
 - **For fast JSON, build named tuples or structs, not `Dict{String,Any}`,** and
   join strings with `*` and `string(n)`: `"user$i"` costs three times as much.
+- **Do not match WebSocket requests on `CONNECT`.** An HTTP/2 WebSocket
+  request is delivered as `GET` with `upgrade: websocket`, like the HTTP/1.1
+  one. Test `Facil.is_upgrade(req)`, never the method or a
+  `sec-websocket-key` header (HTTP/2 has none).
 - **A handler is not cancelled when its client disconnects.** In a task
   handler, check `isconnected(req)` or register `on_disconnect(f, req)`; an
   inline handler cannot tell. In `stream` and `sse`, check `isopen`.
-- **HTTP/1.1 and HTTP/2.** No HTTP/3, no server push, no WebSockets over
-  HTTP/2, no HTTP client, no templates, no authentication, no worker
-  processes. A `Host` header is required (400 without it).
+- **HTTP/1.1 and HTTP/2.** No HTTP/3, no server push, no HTTP client, no
+  templates, no authentication, no worker processes. A `Host` header is required (400 without it).
 - **Session values are strings,** and a session is saved when the handler
   returns: `session(req)["n"] = string(n)`, and no changes inside a `stream`
   or `sse` body. Never write the session secret in the source.
@@ -183,8 +186,8 @@ keyword throws an `ArgumentError` that names the closest valid one.
 | `src/signing.jl`, `sessions.jl` | HMAC-SHA256 signing (`Facil.sign`, signed cookies, `Facil.secure_compare`); the `sessions` middleware, `SessionStore` and `MemoryStore`, `csrf`. Pure Julia. |
 | `src/precompile.jl` | PrecompileTools workload, including `serve!`'s keyword path. |
 | `deps/facil.io` | facil.io at commit `51287473`, unpacked by `deps/fetch_facil.sh`. Not in git (ignored). Never edited. |
-| `deps/patches/` | 35 patches, applied in the order of `series` by `apply.sh` to a copy. `README.md` has one row per patch. |
-| `deps/shim/` | `fjl_*.c/h`: the C layer Julia calls (`fjl.h` holds `FJL_ABI`, currently 6). `fjl_async.c` also watches connections for `isconnected`. `fjl_h2.c` is the HTTP/2 protocol (nghttp2; its 1.52 header is in `deps/shim/nghttp2`), and `fjl_mux.h` the stream handles it registers. |
+| `deps/patches/` | 36 patches, applied in the order of `series` by `apply.sh` to a copy. `README.md` has one row per patch. |
+| `deps/shim/` | `fjl_*.c/h`: the C layer Julia calls (`fjl.h` holds `FJL_ABI`, currently 8). `fjl_async.c` also watches connections for `isconnected`. `fjl_h2.c` is the HTTP/2 protocol (nghttp2; its 1.52 header is in `deps/shim/nghttp2`), with the WebSocket tunnels of RFC 8441, and `fjl_mux.h` the stream handles it registers. |
 | `deps/build_local.jl` | Builds `deps/usr/lib/libfacil_julia.{dylib,so}` from the patched copy plus the shim. `src/libfjl.jl` includes it and runs it when Facil is precompiled. |
 | `deps/build_tarballs.jl`, `deps/yggdrasil/` | Packaging for a future `facil_julia_jll`. |
 | `lib/HTTPTypes/` | Separate package with its own `Project.toml` and tests. No dependencies; runs on Windows too. |
@@ -250,7 +253,7 @@ Add a new patch on top rather than rewriting an earlier one.
 | Patch suites, all | `test/patches/run.sh <scratch_dir>` | long |
 | Patch suites, some | `test/patches/run.sh <scratch_dir> robust upload ws tls fdreuse` | |
 | Hang check | `FDREUSE_RUNS=20 test/patches/run.sh <scratch_dir> fdreuse` | about 20 s for one run of each case |
-| HTTP/2 against the bare C library | `H2SPEC=/path/to/h2spec test/patches/run.sh <scratch_dir> h2` | about 1 min; builds the shim with AddressSanitizer, and skips h2spec when it is not found |
+| HTTP/2 against the bare C library | `H2SPEC=/path/to/h2spec test/patches/run.sh <scratch_dir> h2` | about 2 min; builds the shim with AddressSanitizer, covers WebSockets on streams, and skips h2spec when it is not found |
 | Docs | `julia -t 4 --project=docs docs/make.jl` | about 3 min; warnings are errors |
 | Linux box or container | `scripts/linux_smoke.sh --patches` | |
 
@@ -322,6 +325,14 @@ Julia threads                          C threads (pthreads the shim creates)
   response, reads a body or probes a client goes through them; bytes written
   straight to such a connection's socket land between frames and end it.
   Another multiplexed protocol registers the same `fjl_mux_ops_s`.
+- **A WebSocket on an HTTP/2 stream is facil.io's WebSocket protocol on a
+  uuid of its own** (patch 36: an unpolled uuid on a placeholder descriptor)
+  whose read and write hooks are the two ends of a tunnel in `fjl_h2.c`. The
+  hooks run under that uuid's socket lock and take only the tunnel's lock;
+  the connection's side never takes the socket lock, and reaches the
+  WebSocket with `fio_force_event` or a deferred task. Keep both rules, or
+  the two locks deadlock. Everything above the bytes (`fjl_ws.c`,
+  `src/websockets.jl`) does not know which transport it has.
 - **The nghttp2 session is used only on reactor threads,** under its
   connection's lock. Other threads queue bytes on a stream and a reactor task
   frames them, so no Julia callback runs on a thread that is inside a

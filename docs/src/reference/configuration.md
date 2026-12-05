@@ -66,6 +66,7 @@ See [Limits](limits.md) and [Security](../guide/security.md).
 | `http2_max_frame_size` | `Integer`, 16384 to 16777215 | `16384` | Largest frame a client may send. |
 | `http2_initial_window_size` | `Integer`, 1 to 2^31 - 1 | `1048576` (1 MiB) | Flow-control window of each stream: request-body bytes a client may send before the server has taken them. |
 | `http2_connection_window_size` | `Integer`, 65535 to 2^31 - 1 | `4194304` (4 MiB) | The same window for all streams of a connection together. |
+| `http2_websockets` | `Bool` | `true` | Accept WebSockets on HTTP/2 streams (RFC 8441, announced as `SETTINGS_ENABLE_CONNECT_PROTOCOL`); the handler sees them as HTTP/1.1 upgrades. `false`: clients use a separate HTTP/1.1 connection for each WebSocket. [Guide](@ref http2-websockets). |
 
 `max_header_size` is announced as the header list size, and `max_body_size`,
 `body_in_memory`, `timeout` and `max_pending_output` apply to HTTP/2 as well;

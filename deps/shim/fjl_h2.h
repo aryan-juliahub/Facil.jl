@@ -21,6 +21,10 @@ typedef struct {
   uint32_t reset_rate;             /* and per second after that, 0: 33 */
   uint32_t control_burst;          /* PING, SETTINGS, PRIORITY, empty frames, 0: 1000 */
   uint32_t control_rate;           /* 0: 100 */
+  uint32_t websockets;             /* accept WebSockets (RFC 8441) */
+  /* Called for the uuid a WebSocket on a stream is given, so its owner can
+   * count and close it like a connection. Non-zero refuses the WebSocket. */
+  int (*adopt)(intptr_t uuid, http_settings_s *settings);
 } fjl_h2_opts_s;
 
 /* Attaches the HTTP/2 protocol to `uuid`. `data` is input already read from
@@ -37,9 +41,9 @@ int fjl_h2_upgrade(http_s *h1, http_settings_s *settings,
 void fjl_h2_goaway(intptr_t uuid);
 /* Response bytes held for the streams of `uuid` (0 when it is not HTTP/2). */
 size_t fjl_h2_queued(intptr_t uuid);
-/* out[0..7]: connections opened, open now, streams opened, requests
+/* out[0..8]: connections opened, open now, streams opened, requests
  * dispatched, streams reset by the client, connections ended for abuse,
- * GOAWAY frames sent, streams refused. */
+ * GOAWAY frames sent, streams refused, WebSockets accepted on a stream. */
 void fjl_h2_stats(uint64_t *out);
 /* The nghttp2 version in use, as 0xMMmmpp. */
 int fjl_h2_nghttp2_version(void);

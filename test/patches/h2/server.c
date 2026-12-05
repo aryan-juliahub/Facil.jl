@@ -11,7 +11,12 @@
  *   GET  /flood?mb        mb MiB written from another thread, waiting while
  *                         more than 1 MiB is pending
  *   GET  /sse             three events
- *   GET  /stats           "<nocopy sends> <frees> <threads running> <bodies open> <h2 stats...>" */
+ *   GET  /ws              a WebSocket, also on an HTTP/2 stream (RFC 8441):
+ *                         echoes; "close:<code>" closes, "sub" subscribes to
+ *                         "news", "pub:<text>" publishes there, "blobs:<n>"
+ *                         sends n messages of 256 KiB
+ *   GET  /stats           "<nocopy sends> <frees> <threads running> <bodies open> <h2 stats (8)>
+ *                         <WebSockets accepted on streams> <WebSockets open>" */
 #include "fjl.h"
 #include "fjl_async.h"
 #include "fjl_body.h"
@@ -19,6 +24,7 @@
 #include "fjl_http.h"
 #include "fjl_stream.h"
 #include "fjl_tls.h"
+#include "fjl_ws.h"
 
 #include <pthread.h>
 #include <signal.h>
@@ -31,6 +37,47 @@
 static char BIG[1 << 20];
 static atomic_size_t nocopy_sent, nocopy_freed, threads_running, bodies_open;
 static atomic_ullong next_id;
+static atomic_long ws_open;
+
+static void ws_on_open(void *jl, intptr_t uuid) {
+  atomic_fetch_add(&ws_open, 1);
+  (void)jl;
+  (void)uuid;
+}
+
+static void ws_on_message(void *jl, intptr_t uuid, const char *data, size_t len,
+                          int is_text) {
+  if (is_text && len > 6 && !memcmp(data, "close:", 6)) {
+    char num[8] = {0};
+    memcpy(num, data + 6, len - 6 < 7 ? len - 6 : 7);
+    fjl_ws_close(uuid, atoi(num), "asked", 5);
+  } else if (is_text && len == 3 && !memcmp(data, "sub", 3)) {
+    fjl_ws_subscribe(uuid, "news", 4, 0);
+    fjl_ws_send(uuid, "subscribed", 10, 1);
+  } else if (is_text && len > 4 && !memcmp(data, "pub:", 4)) {
+    fjl_ps_publish("news", 4, data + 4, len - 4);
+  } else if (is_text && len > 6 && !memcmp(data, "blobs:", 6)) {
+    char num[8] = {0};
+    memcpy(num, data + 6, len - 6 < 7 ? len - 6 : 7);
+    for (int i = atoi(num); i > 0; i--)
+      fjl_ws_send(uuid, BIG, 256 << 10, 0);
+  } else {
+    fjl_ws_send(uuid, data, len, is_text);
+  }
+  (void)jl;
+}
+
+static void ws_on_event(void *jl, intptr_t uuid) {
+  (void)jl;
+  (void)uuid;
+}
+
+static void ws_on_close(void *jl, intptr_t uuid, int opened) {
+  if (opened)
+    atomic_fetch_sub(&ws_open, 1);
+  (void)jl;
+  (void)uuid;
+}
 
 static void big_free(void *p) {
   (void)p;
@@ -242,22 +289,31 @@ static void on_request(http_s *h) {
     http_sse_s *sse = fjl_sse_upgrade(h, NULL, NULL, &uuid, &tls);
     if (sse)
       spawn(sse_thread, (job_s){.handle = uuid, .sse = sse});
+  } else if (is(h, "/ws")) {
+    fjl_ws_upgrade(h, NULL, FJL_WS_DEFLATE, 4 << 20, NULL, 0, 0);
   } else if (is(h, "/stats")) {
-    uint64_t st[8];
+    uint64_t st[9];
     fjl_h2_stats(st);
-    int n = snprintf(buf, sizeof(buf), "%zu %zu %zu %zu %llu %llu %llu %llu %llu %llu %llu %llu",
+    int n = snprintf(buf, sizeof(buf), "%zu %zu %zu %zu %llu %llu %llu %llu %llu %llu %llu %llu %llu %ld",
                      atomic_load(&nocopy_sent), atomic_load(&nocopy_freed),
                      atomic_load(&threads_running), atomic_load(&bodies_open),
                      (unsigned long long)st[0], (unsigned long long)st[1],
                      (unsigned long long)st[2], (unsigned long long)st[3],
                      (unsigned long long)st[4], (unsigned long long)st[5],
-                     (unsigned long long)st[6], (unsigned long long)st[7]);
+                     (unsigned long long)st[6], (unsigned long long)st[7],
+                     (unsigned long long)st[8], atomic_load(&ws_open));
     http_send_body(h, buf, (uintptr_t)n);
   } else {
     http_send_error(h, 404);
   }
   if (b)
     body_done(b);
+}
+
+static void on_upgrade(http_s *h, char *protocol, size_t len) {
+  on_request(h);
+  (void)protocol;
+  (void)len;
 }
 
 static char *slurp(const char *path, size_t *len) {
@@ -277,6 +333,8 @@ static char *slurp(const char *path, size_t *len) {
 
 static int listen_on(const char *port, fio_tls_s *tls) {
   fjl_listen_s o = {.on_request = on_request,
+                    .on_upgrade = on_upgrade,
+                    .h2_websockets = 1,
                     .max_body_size = 64 << 20,
                     .timeout = 20,
                     .tls = tls,
@@ -299,6 +357,11 @@ int main(int argc, char **argv) {
   fjl_body_configure(body_headers, body_data, body_abort, 8 << 20, 256 << 10,
                      NULL);
   fjl_async_init(on_resume, on_drop, on_gone);
+  fjl_ws_init(&(fjl_ws_callbacks_s){.on_open = ws_on_open,
+                                    .on_message = ws_on_message,
+                                    .on_ready = ws_on_event,
+                                    .on_shutdown = ws_on_event,
+                                    .on_close = ws_on_close});
   if (fjl_start(atoi(argv[2])))
     return 3;
   if (listen_on(argv[1], NULL))

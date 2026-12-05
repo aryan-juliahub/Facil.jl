@@ -21,6 +21,7 @@ mutable struct ServerOptions
     const http2_max_frame_size::Int
     const http2_initial_window_size::Int
     const http2_connection_window_size::Int
+    const http2_websockets::Bool
     const http3::Bool
     const http3_max_concurrent_streams::Int
     const http3_initial_window_size::Int
@@ -51,6 +52,7 @@ function server_options(kw::Dict{Symbol,Any})
     h2_frame = get(kw, :http2_max_frame_size, 16384)::Integer
     h2_window = get(kw, :http2_initial_window_size, 1024 * 1024)::Integer
     h2_conn_window = get(kw, :http2_connection_window_size, 4 * 1024 * 1024)::Integer
+    h2_websockets = get(kw, :http2_websockets, true)::Bool
     1 <= h2_streams <= 2^31 - 1 || throw(ArgumentError("http2_max_concurrent_streams must be between 1 and 2^31 - 1"))
     16384 <= h2_frame <= 16777215 || throw(ArgumentError("http2_max_frame_size must be between 16384 and 16777215 bytes"))
     1 <= h2_window <= 2^31 - 1 || throw(ArgumentError("http2_initial_window_size must be between 1 and 2^31 - 1 bytes"))
@@ -77,7 +79,7 @@ function server_options(kw::Dict{Symbol,Any})
     shutdown_grace >= 0 || throw(ArgumentError("shutdown_grace must not be negative"))
     ServerOptions(inline, reactors, max_header_size, max_body_size, timeout, verbose,
                   body_in_memory, before_body, header_timeout, max_pending_output, shutdown_grace,
-                  http2, h2_streams, h2_frame, h2_window, h2_conn_window,
+                  http2, h2_streams, h2_frame, h2_window, h2_conn_window, h2_websockets,
                   http3, h3_streams, h3_window, h3_conn_window, h3_conns, h3_retry, alt_svc_max_age)
 end
 
@@ -300,7 +302,8 @@ end
     Facil.connections(server::Server) -> Int
 
 The number of connections `server` holds open right now: idle keep-alive
-connections, requests in progress, streams, and WebSockets upgraded on it.
+connections, requests in progress, streams, and WebSockets upgraded on it
+(a WebSocket on an HTTP/2 stream counts as one more connection).
 `0` for a closed server. Useful for a metrics endpoint or to watch a drain.
 """
 connections(s::Server) = (@atomic s.state) == CLOSED ? 0 :
@@ -322,6 +325,7 @@ started:
 | `abuse` | connections ended for spending a frame budget (`ENHANCE_YOUR_CALM`) |
 | `goaways` | `GOAWAY` frames sent |
 | `refused` | streams refused because too many requests were in progress |
+| `websockets` | WebSockets accepted on an HTTP/2 stream |
 
 `streams - requests` is what never reached a handler: cancelled first,
 malformed, refused or rejected. See the [HTTP/2 guide](@ref http2-guide).
@@ -335,10 +339,11 @@ true
 ```
 """
 function http2_stats()
-    out = zeros(UInt64, 8)
+    out = zeros(UInt64, 9)
     @ccall LIBFJL.fjl_h2_stats(out::Ptr{UInt64})::Cvoid
     (connections = Int(out[1]), open = Int(out[2]), streams = Int(out[3]), requests = Int(out[4]),
-     resets = Int(out[5]), abuse = Int(out[6]), goaways = Int(out[7]), refused = Int(out[8]))
+     resets = Int(out[5]), abuse = Int(out[6]), goaways = Int(out[7]), refused = Int(out[8]),
+     websockets = Int(out[9]))
 end
 
 """
@@ -569,6 +574,11 @@ HTTP/2 (see the [HTTP/2 guide](@ref http2-guide)):
   client may send on a stream before the server has taken them.
 - `http2_connection_window_size::Integer = 4 MiB`: the same for all streams
   of a connection together, at least `65535`.
+- `http2_websockets::Bool = true`: accept WebSockets on HTTP/2 streams
+  (RFC 8441, what a browser uses once it has an HTTP/2 connection to the
+  server). The handler sees such a request as the HTTP/1.1 upgrade it stands
+  for. `false` stops announcing the feature, and clients open WebSockets
+  over HTTP/1.1 instead.
 
 Operation:
 - `shutdown_grace::Real = 10`: seconds [`serve`](@ref) gives requests in
@@ -708,6 +718,7 @@ function start_server(@nospecialize(handler), h::String, port::Int, kw::Dict{Sym
                            h2_max_frame_size = opts.http2_max_frame_size,
                            h2_initial_window_size = opts.http2_initial_window_size,
                            h2_connection_window_size = opts.http2_connection_window_size,
+                           h2_websockets = opts.http2_websockets,
                            http3 = opts.http3,
                            h3_max_concurrent_streams = opts.http3_max_concurrent_streams,
                            h3_initial_window_size = opts.http3_initial_window_size,

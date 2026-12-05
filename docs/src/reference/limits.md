@@ -8,9 +8,13 @@ nothing here is hidden elsewhere.
 
 - **HTTP/1.0, HTTP/1.1 and HTTP/2.** No HTTP/3; put a reverse proxy in front
   for it ([Deployment](../guide/deployment.md)).
-- **HTTP/2 without** server push, WebSockets over HTTP/2 (RFC 8441),
-  priorities, trailers, and `Upgrade: h2c` for a request that has a body
-  (such a request is answered over HTTP/1.1). See [HTTP/2](../guide/http2.md).
+- **HTTP/2 without** server push, priorities, trailers, and `Upgrade: h2c`
+  for a request that has a body (such a request is answered over HTTP/1.1).
+  See [HTTP/2](../guide/http2.md).
+- **WebSockets over HTTP/1.1 and over HTTP/2** (RFC 8441). On HTTP/2 each
+  WebSocket takes one stream of its connection, counted in
+  `http2_max_concurrent_streams`, and one file descriptor on the server.
+  Other `CONNECT` protocols get `501`.
 - **Linux and macOS only.** On Windows, run Facil inside WSL2. facil.io's
   `0.7.x` branch has a MinGW port meant for development only, without TLS;
   Facil does not use it. See [Platform support](platforms.md).
@@ -46,6 +50,10 @@ over a limit does not cost the connection:
 | Request body | `max_body_size = 50 MiB` | `413`, then the stream is reset | kept |
 | Body held in memory by `Buffer()` | `body_in_memory = 16 MiB` | `413` | kept |
 | Requests in progress on a connection | `http2_max_concurrent_streams = 100` | `REFUSED_STREAM` | kept |
+| WebSockets and requests open on a connection, together | `http2_max_concurrent_streams = 100` | `REFUSED_STREAM` | kept |
+| WebSocket request (extended `CONNECT`) with `http2_websockets = false` | | stream reset (`PROTOCOL_ERROR`) | kept |
+| Extended `CONNECT` for another protocol than `websocket` | | `501` | kept |
+| Bytes a WebSocket client may send ahead of its handler | `http2_initial_window_size = 1 MiB` | the client waits for the window | kept |
 | Frame size | `http2_max_frame_size = 16384` | `GOAWAY` (`FRAME_SIZE_ERROR`) | closed |
 | `RST_STREAM` frames | 1000 at once, then 33 per second | `GOAWAY` (`ENHANCE_YOUR_CALM`) | closed |
 | `PING`, `SETTINGS`, `PRIORITY`, empty and unknown frames | 1000 at once, then 100 per second | `GOAWAY` (`ENHANCE_YOUR_CALM`) | closed |
