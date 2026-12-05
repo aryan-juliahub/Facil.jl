@@ -449,6 +449,37 @@ end
     end
 end
 
+@testset "request heads over the limits" begin
+    withserver(app) do port, _
+        url = "https://127.0.0.1:$port/info?a=1&b=2"
+        before = Facil.http3_stats()
+        big = "v"^40_000
+        # over max_header_size: answered, and the connection goes on
+        out = read(ignorestatus(`$CURL3 -sk --http3-only --max-time 20 -o /dev/null -w '%{http_code} ' -H "x-big: $big" $url --next -sk --http3-only --max-time 20 -o /dev/null -w '%{http_code} %{num_connects}' $url`), String)
+        @test out == "431 200 0"
+        # four times over: the connection is ended
+        many = collect(Iterators.flatten(("-H", "x-big-$i: $big") for i in 1:6))
+        @test h3("-o", "/dev/null", "-w", "%{http_code}", many..., url) == "000"
+        @test wait_until(() -> Facil.http3_stats().abuse == before.abuse + 1)
+        @test info(port)["version"] == "HTTP/3.0"
+    end
+end
+
+@testset "a handler's own alt-svc" begin
+    own(req) = Response(StatusCodes.OK, "x"; headers = ["alt-svc" => "clear"])
+    withserver(own) do port, _
+        for out in (tcp("-i", "https://127.0.0.1:$port/"), h3("-i", "https://127.0.0.1:$port/"))
+            lines = filter(l -> startswith(lowercase(l), "alt-svc"), split(out, "\r\n"))
+            @test length(lines) == 1 && endswith(lines[1], "clear")
+        end
+    end
+    two(req) = Response(StatusCodes.OK, "x"; headers = ["alt-svc" => "h3=\":1\"", "alt-svc" => "h3=\":2\""])
+    withserver(two) do port, _
+        out = h3("-i", "https://127.0.0.1:$port/")
+        @test occursin("h3=\":1\"", out) && occursin("h3=\":2\"", out) && !occursin("ma=86400", out)
+    end
+end
+
 @testset "alt_svc_max_age" begin
     withserver(app; alt_svc_max_age = 60) do port, _
         @test occursin("ma=60", tcp("-i", "https://127.0.0.1:$port/info"))

@@ -1319,17 +1319,19 @@ static int h3_stream_close_cb(nghttp3_conn *conn, int64_t stream_id,
                               void *stream_user_data) {
   h3_conn_s *c = conn_user_data;
   h3_stream_s *s = stream_user_data;
+  /* streams that end in an error before they were answered are counted */
+  if (app_error_code != NGHTTP3_H3_NO_ERROR && (!s || !s->out_eof) &&
+      ngtcp2_is_bidi_stream(stream_id)) {
+    atomic_fetch_add(&st_resets, 1);
+    if (bucket_take(&c->rst))
+      c->abuse = 1;
+  }
   if (!s) {
     if (ngtcp2_is_bidi_stream(stream_id))
       stream_credit(c);
     return 0;
   }
   nghttp3_conn_set_stream_user_data(conn, stream_id, NULL);
-  if (app_error_code != NGHTTP3_H3_NO_ERROR && !s->out_eof) {
-    atomic_fetch_add(&st_resets, 1);
-    if (bucket_take(&c->rst))
-      c->abuse = 1;
-  }
   stream_dead(s);
   if (s->app)
     s->credit = 1;
@@ -1469,6 +1471,13 @@ static int q_recv_stream_data(ngtcp2_conn *qc, uint32_t flags,
     return NGTCP2_ERR_CALLBACK_FAILURE;
   const nghttp3_ssize n = nghttp3_conn_read_stream(
       c->h3, stream_id, data, datalen, flags & NGTCP2_STREAM_DATA_FLAG_FIN);
+  if (n == NGHTTP3_ERR_MALFORMED_HTTP_HEADER ||
+      n == NGHTTP3_ERR_MALFORMED_HTTP_MESSAGING) {
+    /* a malformed request ends its stream, not the connection */
+    ngtcp2_conn_shutdown_stream(qc, 0, stream_id, NGHTTP3_H3_MESSAGE_ERROR);
+    nghttp3_conn_shutdown_stream_read(c->h3, stream_id);
+    return 0;
+  }
   if (n < 0) {
     conn_app_error(c, (int)n);
     return NGTCP2_ERR_CALLBACK_FAILURE;
@@ -1502,8 +1511,15 @@ static int q_stream_close(ngtcp2_conn *qc, uint32_t flags, int64_t stream_id,
   if (c->h3) {
     const int rv = nghttp3_conn_close_stream(c->h3, stream_id, rx_app_error_code);
     if (rv == NGHTTP3_ERR_STREAM_NOT_FOUND) {
-      if (ngtcp2_is_bidi_stream(stream_id))
+      /* opened and cancelled before a byte of a request arrived */
+      if (ngtcp2_is_bidi_stream(stream_id)) {
         ngtcp2_conn_extend_max_streams_bidi(qc, 1);
+        if (rx_app_error_code != NGHTTP3_H3_NO_ERROR) {
+          atomic_fetch_add(&st_resets, 1);
+          if (bucket_take(&c->rst))
+            c->abuse = 1;
+        }
+      }
     } else if (rv) {
       conn_app_error(c, rv);
       return NGTCP2_ERR_CALLBACK_FAILURE;
@@ -1518,10 +1534,16 @@ static int q_stream_reset(ngtcp2_conn *qc, int64_t stream_id,
                           uint64_t final_size, uint64_t app_error_code,
                           void *user_data, void *stream_user_data) {
   h3_conn_s *c = user_data;
-  if (c->h3 && nghttp3_conn_shutdown_stream_read(c->h3, stream_id))
+  if (!c->h3)
+    return 0;
+  if (nghttp3_conn_shutdown_stream_read(c->h3, stream_id))
     return NGTCP2_ERR_CALLBACK_FAILURE;
+  /* a request that will never be complete gets no response */
+  h3_stream_s *s = nghttp3_conn_get_stream_user_data(c->h3, stream_id);
+  if (ngtcp2_is_bidi_stream(stream_id) && (!s || (!s->rx_done && !s->responded)))
+    ngtcp2_conn_shutdown_stream_write(qc, 0, stream_id,
+                                      NGHTTP3_H3_REQUEST_INCOMPLETE);
   return 0;
-  (void)qc;
   (void)final_size;
   (void)app_error_code;
   (void)stream_user_data;

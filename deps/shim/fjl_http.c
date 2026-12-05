@@ -19,6 +19,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/socket.h>
 #include <unistd.h>
 
@@ -568,6 +569,7 @@ static int std_n;
 static int16_t *by_len[FJL_MAX_STD_LEN + 1];
 /* Response header names as facil.io strings with their hash cached. */
 static FIOBJ *std_objs;
+static int32_t alt_svc_id;
 
 int fjl_http_init(const char *const *names, const uint8_t *lens, int n) {
   if (std_names)
@@ -595,6 +597,8 @@ int fjl_http_init(const char *const *names, const uint8_t *lens, int n) {
     for (int i = 0; i < n; i++) {
       std_objs[i + 1] = fiobj_str_new(nm[i], ln[i]);
       fiobj_obj2hash(std_objs[i + 1]);
+      if (ln[i] == 7 && !memcmp(nm[i], "alt-svc", 7))
+        alt_svc_id = i + 1;
     }
   std_lens = ln;
   std_n = n;
@@ -714,6 +718,16 @@ int fjl_resp_header(http_s *h, int32_t id, const char *name, size_t nlen,
                     const char *value, size_t vlen) {
   if (IS_FAKE(h))
     return 0;
+  /* a handler's own alt-svc takes the place of the one set for HTTP/3 */
+  if (alt_svc_id && (id == alt_svc_id ||
+                     (!id && nlen == 7 && !strncasecmp(name, "alt-svc", 7))) &&
+      !HTTP_INVALID_HANDLE(h) && h->private_data.flag) {
+    fjl_server_s *s = server_of(http_settings(h));
+    if (s && s->alt_svc &&
+        fiobj_hash_get(h->private_data.out_headers, std_objs[alt_svc_id]) ==
+            s->alt_svc)
+      fiobj_hash_delete(h->private_data.out_headers, std_objs[alt_svc_id]);
+  }
   if (id > 0 && id <= std_n && std_objs && std_objs[id])
     return http_set_header(h, std_objs[id], fiobj_str_new(value, vlen));
   return http_set_header2(h, (fio_str_info_s){.data = (char *)name, .len = nlen},
