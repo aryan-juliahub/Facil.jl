@@ -67,7 +67,9 @@ function upload_bytes(size, chunk)
     end
     v
 end
-hex(v) = bytes2hex(sha256(v))
+hex(v::Vector{UInt8}) = bytes2hex(sha256(v))
+# SHA on Julia 1.10 takes quadratic time for a String; a Vector over the same bytes does not
+hex(s::String) = hex(unsafe_wrap(Vector{UInt8}, s))
 
 # ---- raw frames ----
 
@@ -157,7 +159,7 @@ function app(req)
     elseif p == "/echo"
         return Response(StatusCodes.OK, body(req); headers = ["x-len" => string(sizeof(body(req)))])
     elseif p == "/sha"
-        return hex(codeunits(body(req)))
+        return hex(body(req))
     elseif p == "/big"
         return Response(StatusCodes.OK, BIG)
     elseif p == "/bytes"
@@ -257,7 +259,7 @@ function app(req)
         elseif p == "/up/early"
             return "not read"
         end
-        return "$(sizeof(body(req))) $(hex(codeunits(body(req))))"
+        return "$(sizeof(body(req))) $(hex(body(req)))"
     end
     Response(StatusCodes.NOT_FOUND, "no such page")
 end
@@ -303,7 +305,7 @@ info(port, args...) = JSON.parse(h2(args..., "http://127.0.0.1:$port/info?a=1&b=
 
         @test h2("-d", "hello body", "$base/echo") == "hello body"
         @test h2("-o", "/dev/null", "-w", "%{http_code} %{size_download}", "$base/big") == "200 3000000"
-        @test hex(read(`curl -s --http2-prior-knowledge $base/big`)) == hex(codeunits(BIG))
+        @test hex(read(`curl -s --http2-prior-knowledge $base/big`)) == hex(BIG)
         @test hex(read(`curl -s --http2-prior-knowledge $base/bytes`)) == hex(pattern(200_000, 3))
         @test h2("-o", "/dev/null", "-w", "%{http_code} %{size_download}", "$base/empty") == "204 0"
         @test h2("-w", " %{http_code}", "$base/nope") == "no such page 404"
@@ -323,7 +325,7 @@ info(port, args...) = JSON.parse(h2(args..., "http://127.0.0.1:$port/info?a=1&b=
         # compression is chosen per request as on HTTP/1.1
         z = h2("-i", "-H", "accept-encoding: gzip", "-o", "/dev/null", "-D", "-", "$base/big")
         @test occursin("content-encoding: gzip", z)
-        @test hex(read(`curl -s --compressed --http2-prior-knowledge $base/big`)) == hex(codeunits(BIG))
+        @test hex(read(`curl -s --compressed --http2-prior-knowledge $base/big`)) == hex(BIG)
 
         # a file, with the conditional request it supports
         pem = read(joinpath(CERTS, "rsa_cert.pem"), String)
@@ -348,7 +350,7 @@ end
                                [Dict("path" => "/echo", "method" => "POST", "body" => "body $i") for i in 1:20],
                                [Dict("path" => "/stream?3") for _ in 1:5]))
         res = mixed["results"]
-        @test all(x -> x["sha"] == hex(codeunits(BIG)), res[1:10])
+        @test all(x -> x["sha"] == hex(BIG), res[1:10])
         @test [x["text"] for x in res[11:30]] == ["body $i" for i in 1:20]
         @test all(x -> x["text"] == "line 1\nline 2\nline 3\n", res[31:35])
     end
@@ -484,7 +486,7 @@ end
         @test curl("-k", "--http1.1", "-o", "/dev/null", "-w", "%{http_version}", "$url/info") == "1.1"
         @test JSON.parse(curl("-k", "--http2", "$url/info"))["version"] == "HTTP/2.0"
         @test JSON.parse(curl("-k", "--http1.1", "$url/info"))["version"] == "HTTP/1.1"
-        @test hex(read(`curl -sk --http2 $url/big`)) == hex(codeunits(BIG))
+        @test hex(read(`curl -sk --http2 $url/big`)) == hex(BIG)
         @test curl("-k", "--http2", "$url/stream?3") == "line 1\nline 2\nline 3\n"
         @test curl("-k", "--http2", "$url/sse") == "id: 1\ndata: tick 1\n\nid: 2\ndata: tick 2\n\nid: 3\ndata: tick 3\n\n"
         r = node(url, vcat([Dict("path" => "/slow?0.2") for _ in 1:30],

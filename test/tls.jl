@@ -127,12 +127,19 @@ function main()
         @test !listening(p)
     end
 
+    @testset "ALPN without HTTP/2" begin
+        withserver(TLSConfig(cert("rsa"), key("rsa")); http2 = false) do p, s
+            r = get1(p; tls = Dict("ALPNProtocols" => ["h2", "http/1.1"]))
+            @test ok(r) && r["alpn"] == "http/1.1"
+        end
+    end
+
     @testset "HTTPS requests, RSA" begin
         withserver(TLSConfig(cert("rsa"), key("rsa"))) do p, s
             @test F.is_tls(s)
             r = get1(p; tls = Dict("ca" => cert("rsa")))
             @test ok(r) && r["body"] == "hello" && r["protocol"] in ("TLSv1.3", "TLSv1.2")
-            r = get1(p; tls = Dict("ALPNProtocols" => ["h2", "http/1.1"]))
+            r = get1(p; tls = Dict("ALPNProtocols" => ["http/1.1"]))
             @test ok(r) && r["alpn"] == "http/1.1"
             r = only(hget(p, [Dict("method" => "HEAD", "path" => "/bytes/5000")]))
             @test r["status"] == "200" && r["len"] == "0" && r["clen"] == "5000"
