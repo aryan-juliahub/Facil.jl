@@ -22,6 +22,53 @@ First version. Nothing has been released or registered yet.
 > HTTP/2 preface is served instead of closed. Pass `http2 = false` to keep a
 > server on HTTP/1.1.
 
+### HTTP/3
+
+- `serve!(...; tls, http3 = true)` also serves HTTP/3 (RFC 9114) over QUIC,
+  on a UDP socket of the listener's port number. Off by default. The same
+  handlers run: `version(req)` is `Versions.HTTP_3`, and the Router,
+  `public_folder`, `sendfile`, `stream`, `sse`, request-body modes,
+  compression, `isconnected`, `client_address` and `client_certificate` work
+  as on the other protocols.
+- HTTP/1.1 and HTTP/2 responses of such a server carry
+  `alt-svc: h3=":port"; ma=86400`, which is how browsers and
+  `curl --alt-svc` find it. `alt_svc_max_age` sets the lifetime; `0` sends
+  none. A handler's own `alt-svc` replaces it.
+- Keywords `http3` (`false`), `http3_max_concurrent_streams` (100),
+  `http3_initial_window_size` (1 MiB), `http3_connection_window_size`
+  (4 MiB), `http3_max_connections` (10000), `http3_retry` (`:auto`) and
+  `alt_svc_max_age` (86400). `Facil.http3_stats()` and
+  `Facil.http3_available()`.
+- Needs HTTPS, TLS 1.3 and OpenSSL 3.5 or newer (Julia 1.13 ships it; older
+  Julia versions get it from the package manager). With an older OpenSSL the
+  C library is built without HTTP/3 and `http3 = true` throws.
+- The certificates, `sni`, client certificates and `reload!` of the
+  `TLSConfig` apply to QUIC handshakes as well.
+- `close(server; grace)` sends `GOAWAY`, lets requests in progress finish
+  and closes each connection after its last stream. A client that goes
+  silent is dropped after `timeout`; a connection with a handler or an open
+  stream is kept alive with `PING`.
+- Address validation: the QUIC amplification limit, Retry packets
+  (`http3_retry`: under load, always or never), version negotiation and
+  stateless reset. 0-RTT is off and `NEW_TOKEN` is not sent.
+- A malformed request resets its stream (`H3_MESSAGE_ERROR`); a request head
+  over `max_header_size` gets `431`, four times over ends the connection; a
+  body over `max_body_size` gets `413` and `STOP_SENDING`; more than 1000
+  cancelled streams at once, or 33 per second after, end the connection
+  (`H3_EXCESSIVE_LOAD`).
+- Not included: 0-RTT, WebSockets over HTTP/3 (RFC 9220), WebTransport, QUIC
+  datagrams, server push, priorities, trailers, several reactor threads for
+  QUIC, replies from the address a packet was sent to on a multi-homed
+  wildcard bind, and `max_pending_output`.
+- QUIC is ngtcp2 1.26, fetched as a pinned tarball and compiled into the C
+  library; framing is nghttp3 (`nghttp3_jll`, a new dependency).
+- Tested with `curl` 8.23, Chrome 158 (QUIC forced for the origin), aioquic
+  1.2 and OpenSSL 3.5's QUIC client; `test/http3.jl` runs the curl and
+  aioquic clients when they are installed (`FACIL_H3_CURL`,
+  `FACIL_H3_PYTHON`) and skips them otherwise.
+- Not measured yet (`bench/http3` holds the driver), and verified on macOS
+  only: the Linux paths have not been built or run.
+
 ### HTTP/2
 
 - Every server answers HTTP/2 (RFC 9113) beside HTTP/1.1 on the same port:
@@ -421,6 +468,16 @@ dependency beyond the `Random` standard library.
   peer info, static files, pipelined requests, file dates, the WebSocket ping
   interval, a reset found by a write, aligned WebSocket unmasking, and final
   replies sent with their FIN.
+- Patch 40 (`quic-tls-and-request-hook`) and `deps/shim/fjl_h3.c`: HTTP/3.
+  The patch lets the TLS object hand out an `SSL` for a QUIC connection from
+  its own contexts and adds a hook that runs before every request is routed
+  (used for `alt-svc`). The protocol is in the shim: one UDP socket per
+  server attached to the reactor, ngtcp2 connections found by connection ID,
+  a timer heap, and one `http_s` per request stream behind the same stream
+  handles as HTTP/2 (the backend gains an optional `peer` operation). Shim
+  ABI 8 (`fjl_listen_s` has the HTTP/3 settings; `fjl_h3_stats`,
+  `fjl_h3_available`). The library now links `libnghttp3` and contains
+  ngtcp2.
 - Patch 36 (`unpolled-uuid`): `fio_unpolled_set` marks a connection whose
   bytes travel only through its read/write hooks; its placeholder descriptor
   is never polled and its events are forced. A WebSocket on an HTTP/2 stream

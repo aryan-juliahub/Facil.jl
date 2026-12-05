@@ -24,6 +24,29 @@ Copyright (c) 2012, 2014, 2015, 2016 Tatsuhiro Tsujikawa
 Copyright (c) 2012, 2014, 2015, 2016 nghttp2 contributors
 ```
 
+## ngtcp2
+
+For HTTP/3, `deps/build_local.jl` fetches the release tarball of
+[ngtcp2](https://github.com/ngtcp2/ngtcp2) 1.26.0 (checked against a pinned
+SHA-256) and compiles its `lib/`, `crypto/shared.c` and `crypto/ossl/ossl.c`
+into Facil's native library. No ngtcp2 source is kept in this repository.
+Licence: MIT, in the tarball's `COPYING`.
+
+```
+Copyright (c) 2016 ngtcp2 contributors
+```
+
+## nghttp3
+
+Facil's native library is compiled against the header of
+[nghttp3](https://github.com/ngtcp2/nghttp3) and linked to the library, both
+from `nghttp3_jll`. Licence: MIT.
+
+```
+Copyright (c) 2019 nghttp3 contributors
+Copyright (c) 2016 ngtcp2 contributors
+```
+
 ## http (Rust crate)
 
 `lib/HTTPTypes` is a Julia port of the Rust [`http`](https://github.com/hyperium/http)

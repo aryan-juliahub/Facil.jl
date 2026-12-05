@@ -36,6 +36,7 @@ Julia threads at once, so shared state needs a lock or atomics.
 | `server.keepAliveTimeout` | `timeout` keyword (seconds) |
 | `server.maxHeadersCount`, `--max-http-header-size` | `max_header_size` keyword (bytes) |
 | `http2.createSecureServer`, `http2.createServer` | nothing to call: every server also answers [HTTP/2](http2.md), with the same handler |
+| HTTP/3 (Node has no stable server for it) | `http3 = true` on an HTTPS server: [HTTP/3](http3.md) |
 | `http.request`, `fetch` | not available: Facil has no HTTP client |
 
 ## Request

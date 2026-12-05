@@ -103,6 +103,7 @@ server = serve!(app, "127.0.0.1", 8080)
 | Fan-out to WebSocket clients | `subscribe(ws, channel)`, `publish(channel, msg)` | No Julia code runs per message. Process-local. |
 | HTTPS | `tls = TLSConfig(cert, key; ...)` | Paths or PEM text, checked at construction. `reload!(server; cert, key)` rotates certificates live. |
 | HTTP/2 | nothing: on by default (`http2 = false` turns it off) | Same port, same handlers. Browsers get it over HTTPS (ALPN); on plain HTTP `curl --http2-prior-knowledge` or `curl --http2`. `version(req) == Versions.HTTP_2`, `:authority` arrives as the `host` header. Task handlers of one connection run at the same time. `http2_max_concurrent_streams` (100), `http2_max_frame_size`, `http2_initial_window_size`. |
+| HTTP/3 | `http3 = true` with `tls` | Off by default. A UDP socket on the listener's port number; HTTP/1.1 and HTTP/2 responses then carry `alt-svc`, which is how browsers and `curl --alt-svc` find it (`curl --http3-only` asks directly). `version(req) == Versions.HTTP_3`. Needs OpenSSL 3.5 (`Facil.http3_available()`), TLS 1.3 and the UDP port open. `http3_max_concurrent_streams` (100), `http3_retry` (`:auto`), `alt_svc_max_age` (86400). `Facil.http3_stats()`. |
 | Static files | `public_folder = dir`, or `sendfile(path)` from a handler | ETag, `last-modified`, conditional (`If-None-Match`, `If-Modified-Since`) and single-range requests, `.gz` siblings. `public_folder` denies dotfiles by default (`dotfiles = :serve` to allow; `.well-known` always served), redirects `/dir` to `/dir/`, and takes `static_cache_control` (default `max-age=3600`). `symlinks = :inside` keeps it in the folder. |
 | Compression | `compress = true` or `CompressOptions(...)` | zstd, brotli or gzip by `Accept-Encoding`; skips bodies under 1 KiB and non-text types. |
 | Short waits, timers | `Facil.sleep(s)`, `every(f, s)`, `Facil.Timer(cb, delay; interval)` | All in seconds (`every(f, 0.1)` is 100 ms). Timed by a C timer thread. |
@@ -144,8 +145,9 @@ keyword throws an `ArgumentError` that names the closest valid one.
 - **A handler is not cancelled when its client disconnects.** In a task
   handler, check `isconnected(req)` or register `on_disconnect(f, req)`; an
   inline handler cannot tell. In `stream` and `sse`, check `isopen`.
-- **HTTP/1.1 and HTTP/2.** No HTTP/3, no server push, no HTTP client, no
-  templates, no authentication, no worker processes. A `Host` header is required (400 without it).
+- **HTTP/1.1 and HTTP/2; HTTP/3 only with `http3 = true`.** No server push,
+  no WebSockets over HTTP/3, no HTTP client, no templates, no authentication,
+  no worker processes. A `Host` header is required (400 without it).
 - **Session values are strings,** and a session is saved when the handler
   returns: `session(req)["n"] = string(n)`, and no changes inside a `stream`
   or `sse` body. Never write the session secret in the source.
@@ -337,6 +339,19 @@ Julia threads                          C threads (pthreads the shim creates)
   connection's lock. Other threads queue bytes on a stream and a reactor task
   frames them, so no Julia callback runs on a thread that is inside a
   GC-safe ccall.
+- **All QUIC state of a server (`fjl_h3.c`) is used only inside tasks that
+  hold the protocol lock of its UDP socket:** reading datagrams, timers,
+  resumed requests, drain and close all go through `fio_defer_io_task` on
+  that uuid. The endpoint's mutex only arbitrates with Julia threads, which
+  queue bytes through stream handles and never call back into Julia while
+  they hold it. A reactor-side entry point that skipped the protocol lock
+  could leave a thread inside a ccall waiting for the mutex while its holder
+  waits for the garbage collector.
+- **An HTTP/3 request handle outlives its QUIC connection.** Every stream's
+  `http_s` points at the UDP socket's protocol, so `http_resume` reaches it
+  after the connection has gone; the stream is kept, unreachable, until the
+  application lets go of it. Response bytes are kept until the client has
+  acknowledged them.
 - **TLS is flushed only on the reactor thread,** and HTTPS runs with
   `reactors = 1`.
 - **Anything C holds must stay rooted in Julia:** response bodies are pinned in
@@ -454,6 +469,12 @@ limit allow a wrong result (a sleep ending early, a lost message).
 - **Never call an nghttp2 function that 1.52 lacks.** Julia 1.10.0 ships
   1.52; the header in `deps/shim/nghttp2` is that version on purpose. Newer
   options are looked up with `dlsym`, as `h2_setup` does.
+- **Never send QUIC `NEW_TOKEN` frames or enable 0-RTT** without a decision
+  recorded in the HTTP/3 guide: OpenSSL 3.5's own QUIC client stalls on
+  `NEW_TOKEN`, and 0-RTT requests can be replayed.
+- **Never move the ngtcp2 version** (`deps/build_local.jl`) without the
+  HTTP/3 tests against an independent client: its OpenSSL backend is marked
+  experimental upstream.
 - **Never stop and restart the reactor** between servers.
 - **Never copy a response body "to be safe"** on the send path; the no-copy
   path is deliberate and tested.

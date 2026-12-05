@@ -124,10 +124,12 @@ This Dockerfile is not built by the documentation build.
 
 ## Behind a reverse proxy
 
-Facil serves HTTPS itself ([HTTPS](tls.md)), so a proxy is optional. Put one
-in front when you want HTTP/3 towards browsers (Facil speaks HTTP/1.1 and
-[HTTP/2](http2.md)), several services on one address, or certificate
-management in one place.
+Facil serves HTTPS itself ([HTTPS](tls.md)), with [HTTP/2](http2.md) and,
+when asked, [HTTP/3](http3.md), so a proxy is optional. Put one in front when
+you want several services on one address, certificate management in one
+place, or HTTP/3 from a server that has had more years of use than Facil's.
+When Facil serves HTTP/3 itself, the UDP port must be reachable as well as
+the TCP port.
 
 ```@eval
 Main.example("manual/nginx.conf")

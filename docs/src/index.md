@@ -69,8 +69,8 @@ Each guide covers one task with complete programs you can copy.
 
 ## What to know before you choose Facil
 
-- **HTTP/1.1 and HTTP/2.** No HTTP/3; put a proxy in front if you need it
-  ([HTTP/2](guide/http2.md)).
+- **HTTP/1.1 and HTTP/2, and HTTP/3 when asked for.** HTTP/3 is off by
+  default and new ([HTTP/3](guide/http3.md)).
 - **Linux and macOS.** On Windows, use WSL2
   ([Platform support](reference/platforms.md)).
 - **Not registered yet.** Installing is `Pkg.add` by URL and needs a C

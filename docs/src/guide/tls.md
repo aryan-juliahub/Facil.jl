@@ -99,6 +99,10 @@ Through ALPN the server offers `h2` and `http/1.1`, so browsers and other
 clients that speak HTTP/2 use it ([HTTP/2](http2.md)); `http2 = false` leaves
 only `http/1.1`.
 
+With `http3 = true` the same `TLSConfig` also serves [HTTP/3](http3.md) on a
+UDP socket of the same port number. QUIC handshakes are TLS 1.3 whatever
+`min_version` says, and a `max_version` below `v"1.3"` is refused.
+
 ## Several certificates (SNI)
 
 One server can present different certificates depending on the host name the

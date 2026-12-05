@@ -72,6 +72,21 @@ See [Limits](limits.md) and [Security](../guide/security.md).
 `body_in_memory`, `timeout` and `max_pending_output` apply to HTTP/2 as well;
 see [Limits](limits.md).
 
+### HTTP/3
+
+| Keyword | Type | Default | Effect |
+|:--|:--|:--|:--|
+| `http3` | `Bool` | `false` | Serve HTTP/3 on a UDP socket of the listener's port number, beside HTTP/1.1 and HTTP/2. Needs `tls`, TLS 1.3 and OpenSSL 3.5 or newer ([`Facil.http3_available`](@ref)). [Guide](../guide/http3.md) |
+| `http3_max_concurrent_streams` | `Integer`, 1 to 2^31 - 1 | `100` | Requests a client may have in progress on one connection; it cannot open more streams until some finish. |
+| `http3_initial_window_size` | `Integer`, 1024 to 2^31 - 1 | `1048576` (1 MiB) | Flow-control window of each stream: request-body bytes a client may send before the server has taken them. |
+| `http3_connection_window_size` | `Integer`, `http3_initial_window_size` to 2^31 - 1 | `4194304` (4 MiB) | The same window for all streams of a connection together. |
+| `http3_max_connections` | `Integer`, 1 to 2^31 - 1 | `10000` | QUIC connections the server holds; first packets beyond that are ignored. |
+| `http3_retry` | `:auto`, `true` or `false` | `:auto` | Address validation with a Retry packet before a connection is created: `:auto` while more than 64 handshakes are in progress, `true` always (one more round trip per connection), `false` never. |
+| `alt_svc_max_age` | `Integer`, 0 to 2^31 - 1 | `86400` | Seconds a client may remember the `alt-svc: h3=":port"` header that responses of an `http3 = true` server carry; `0` sends no header. |
+
+`max_header_size`, `max_body_size`, `body_in_memory` and `timeout` apply to
+HTTP/3 as well; `max_pending_output` does not. See [Limits](limits.md).
+
 ### Operation
 
 | Keyword | Type | Default | Effect |

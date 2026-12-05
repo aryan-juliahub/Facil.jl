@@ -44,8 +44,9 @@ julia --project=. -e 'using Facil'
 
 The first time Facil is loaded, Julia precompiles it, and that step compiles
 the C library: it downloads the facil.io sources (a pinned commit, checked
-against a SHA-256), applies Facil's patches and compiles them with Facil's C
-shim. It prints a few `[facil build]` lines and takes under a minute. Later
+against a SHA-256) and, when Julia's OpenSSL is 3.5 or newer, the ngtcp2
+sources for [HTTP/3](../guide/http3.md) (a pinned release, checked the same
+way), applies Facil's patches and compiles them with Facil's C shim. It prints a few `[facil build]` lines and takes under a minute. Later
 loads print nothing.
 
 !!! note "Working on Facil itself"

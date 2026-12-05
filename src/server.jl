@@ -580,6 +580,21 @@ HTTP/2 (see the [HTTP/2 guide](@ref http2-guide)):
   for. `false` stops announcing the feature, and clients open WebSockets
   over HTTP/1.1 instead.
 
+HTTP/3 (see the [HTTP/3 guide](@ref http3-guide)):
+- `http3::Bool = false`: also serve HTTP/3 (QUIC) on a UDP socket of the
+  listener's port number. Needs `tls`, TLS 1.3 and OpenSSL 3.5 or newer
+  ([`Facil.http3_available`](@ref)).
+- `http3_max_concurrent_streams::Integer = 100`: requests a client may have
+  in progress on one QUIC connection.
+- `http3_initial_window_size::Integer = 1 MiB`, `http3_connection_window_size::Integer = 4 MiB`:
+  bytes of request body a client may send, on one stream and on all streams
+  of a connection, before the server has taken them.
+- `http3_max_connections::Integer = 10000`: QUIC connections the server holds.
+- `http3_retry = :auto`: make a client prove its address with a Retry packet
+  first: `:auto` under load, `true` always, `false` never.
+- `alt_svc_max_age::Integer = 86400`: lifetime, in seconds, of the `alt-svc`
+  header that tells HTTP/1.1 and HTTP/2 clients about HTTP/3; `0` sends none.
+
 Operation:
 - `shutdown_grace::Real = 10`: seconds [`serve`](@ref) gives requests in
   progress when the process gets SIGTERM. See [`serve`](@ref) for what

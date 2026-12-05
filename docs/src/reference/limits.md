@@ -6,8 +6,18 @@ nothing here is hidden elsewhere.
 
 ## Protocol and platform
 
-- **HTTP/1.0, HTTP/1.1 and HTTP/2.** No HTTP/3; put a reverse proxy in front
-  for it ([Deployment](../guide/deployment.md)).
+- **HTTP/1.0, HTTP/1.1 and HTTP/2; HTTP/3 with `http3 = true`.** HTTP/3 is
+  off by default, needs HTTPS and OpenSSL 3.5, and is new: see the list
+  below and the [HTTP/3 guide](../guide/http3.md).
+- **HTTP/3 without** 0-RTT, WebSockets (RFC 9220), WebTransport, QUIC
+  datagrams, server push, priorities and trailers. All QUIC connections of a
+  server are processed on one reactor thread. On a host with several
+  addresses replies leave from the address the routing table picks, so bind
+  the address clients use. `max_pending_output` does not apply. Connection
+  migration and QUIC version 2 are ngtcp2's and are not covered by Facil's
+  tests. HTTP/3 has not been benchmarked yet: expect more CPU per byte than
+  HTTPS/1.1, most of all on macOS, which takes one UDP datagram per system
+  call; Linux segmentation offload is used when the kernel has it.
 - **HTTP/2 without** server push, priorities, trailers, and `Upgrade: h2c`
   for a request that has a body (such a request is answered over HTTP/1.1).
   See [HTTP/2](../guide/http2.md).
@@ -64,6 +74,25 @@ over a limit does not cost the connection:
 
 `header_timeout` applies to HTTP/1.1 request heads only; a stalled HTTP/2
 connection is closed by `timeout`.
+
+Over HTTP/3 (`http3 = true`) the keywords apply to each request as well:
+
+| Limit (HTTP/3) | Default | Over the limit | Connection |
+|:--|:--|:--|:--|
+| Request head, as name and value bytes plus 32 per field | `max_header_size = 32 KiB` | `431` | kept |
+| Number of header fields | 128 | `431` | kept |
+| Request head, decoded | 4 × `max_header_size` (at least 64 KiB) | `CONNECTION_CLOSE` (`H3_EXCESSIVE_LOAD`) | closed |
+| Request body | `max_body_size = 50 MiB` | `413`, then `STOP_SENDING` | kept |
+| Body held in memory by `Buffer()` | `body_in_memory = 16 MiB` | `413` | kept |
+| Requests in progress on a connection | `http3_max_concurrent_streams = 100` | the client cannot open more streams | kept |
+| Request-body bytes not yet taken, per stream and per connection | `http3_initial_window_size = 1 MiB`, `http3_connection_window_size = 4 MiB` | the client waits | kept |
+| QUIC connections of a server | `http3_max_connections = 10000` | first packets are ignored | |
+| Handshakes in progress before clients must prove their address | 64 (`http3_retry = :auto`) | Retry packet | |
+| Streams cancelled by the client | 1000 at once, then 33 per second | `CONNECTION_CLOSE` (`H3_EXCESSIVE_LOAD`) | closed |
+| Stateless resets and version negotiations sent | 100 per second | the packet is ignored | |
+| Nothing received from the client | `timeout = 40 s` | dropped silently | closed |
+| `host` header that differs from `:authority` | | `400` | kept |
+| Malformed request | | stream reset (`H3_MESSAGE_ERROR`) | kept |
 
 - The `408` is sent to a client that is still trickling its request head when
   `header_timeout` expires. A client that sends part of a head and then

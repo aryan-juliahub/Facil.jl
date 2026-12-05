@@ -278,8 +278,6 @@ not change a `Vector{UInt8}` after returning it.
   ignored; streams are served in the order their data is ready.
 - **Trailers.** Request trailers are read and dropped. Responses have none.
 - **`Upgrade: h2c` with a request body**, as described above.
-- **HTTP/3.** Put a reverse proxy in front for it
-  ([Deployment](deployment.md)).
 
 HTTPS still needs `reactors = 1`, for HTTP/2 as for HTTP/1.1.
 

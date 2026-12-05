@@ -33,6 +33,9 @@ of [`serve`](@ref) / [`serve!`](@ref). The complete table is in
 | Client that requests but never reads | `max_pending_output` | 16 MiB | disconnected after about 3 s without reading |
 | Huge WebSocket message | `max_message_size` of [`websocket`](@ref) | 1 MiB | close code `1009` |
 | Too many requests at once on an HTTP/2 connection | `http2_max_concurrent_streams` | 100 | `REFUSED_STREAM` |
+| Too many requests at once on an HTTP/3 connection | `http3_max_concurrent_streams` | 100 | the client cannot open more streams |
+| HTTP/3: packets from forged addresses, floods of new connections | `http3_retry`, `http3_max_connections` | `:auto`, 10000 | [Retry, or the packet is ignored](http3.md#Addresses,-Retry-and-stateless-reset) |
+| HTTP/3 streams opened and cancelled at once | built-in budget | 1000, then 33 per second | connection closed (`H3_EXCESSIVE_LOAD`) |
 | HTTP/2 floods: rapid reset, `CONTINUATION`, `PING`, `SETTINGS`, HPACK bombs | built-in budgets | [see HTTP/2](http2.md#Protection-against-HTTP/2-attacks) | `GOAWAY`, connection closed |
 
 The defaults suit a general API. Tighten them to what your application needs;
