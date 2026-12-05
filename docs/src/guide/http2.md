@@ -180,6 +180,18 @@ those frames before they are processed and ends the connection with
 The budgets are not keywords. [Security](security.md) lists the limits that
 apply to both protocols.
 
+## Performance
+
+Against Node's `http2` module on the same machine, Facil answered 1.3 to 3.0
+times as many requests per second with inline handlers and 1.2 to 2.1 times
+with task handlers, for 13-byte and 100 KB replies on 1 to 100 connections.
+The table and its conditions are on the
+[benchmarks page](../reference/benchmarks.md#HTTP/2).
+
+A response body of 4 KiB or more is sent from its own memory on a plain
+connection, as on HTTP/1.1; over TLS it is copied once into the frames. Do
+not change a `Vector{UInt8}` after returning it.
+
 ## Not implemented
 
 - **Server push.** Browsers have removed it; `103 Early Hints` is its

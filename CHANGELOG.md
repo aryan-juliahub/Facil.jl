@@ -60,6 +60,11 @@ First version. Nothing has been released or registered yet.
   [HTTP/2 guide](docs/src/guide/http2.md) names the two.
 - Framing is nghttp2, the library Julia ships (`nghttp2_jll`); Facil gains
   that dependency and no other.
+- Against Node's `http2` module (`bench/http2`, loopback, macOS): 1.29× to
+  2.95× the requests per second with inline handlers and 1.17× to 2.06× with
+  task handlers, for 13-byte and 100 KB replies on 1 to 100 connections with
+  1 to 100 streams each. On a plain connection a body of 4 KiB or more is
+  sent without a copy.
 
 ### Security
 

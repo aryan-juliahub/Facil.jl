@@ -343,6 +343,9 @@ python3 bench/scoreboard/chart.py data        # results/ + rows.json -> chart_da
 python3 bench/scoreboard/chart.py             # chart_data.csv -> docs/src/assets/bench-*.svg
 ```
 
+`bench/http2/run.py` compares HTTP/2 with Node's `http2` module; it is apart
+from the scoreboard, uses port 3710 and needs the same idle machine.
+
 The scoreboard uses ports 3510 (Node) and 3520 (Facil) and kills only the
 servers it started. The target for every row is at least 1.0× the fastest Node
 option. A row under target is FAIL unless it carries an `exception` reason in
