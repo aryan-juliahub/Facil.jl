@@ -51,7 +51,7 @@ over a limit does not cost the connection:
 | Body held in memory by `Buffer()` | `body_in_memory = 16 MiB` | `413` | kept |
 | Requests in progress on a connection | `http2_max_concurrent_streams = 100` | `REFUSED_STREAM` | kept |
 | WebSockets and requests open on a connection, together | `http2_max_concurrent_streams = 100` | `REFUSED_STREAM` | kept |
-| WebSocket request (extended `CONNECT`) with `http2_websockets = false` | | stream reset (`PROTOCOL_ERROR`) | kept |
+| WebSocket request (extended `CONNECT`) with `http2_websockets = false` | | stream reset (`PROTOCOL_ERROR`) | kept (closed on Julia 1.13.0 and 1.13.1) |
 | Extended `CONNECT` for another protocol than `websocket` | | `501` | kept |
 | Bytes a WebSocket client may send ahead of its handler | `http2_initial_window_size = 1 MiB` | the client waits for the window | kept |
 | Frame size | `http2_max_frame_size = 16384` | `GOAWAY` (`FRAME_SIZE_ERROR`) | closed |
@@ -59,11 +59,16 @@ over a limit does not cost the connection:
 | `PING`, `SETTINGS`, `PRIORITY`, empty and unknown frames | 1000 at once, then 100 per second | `GOAWAY` (`ENHANCE_YOUR_CALM`) | closed |
 | Idle connection, nothing in progress | `timeout = 40 s` | `GOAWAY` | closed |
 | `host` header that differs from `:authority` | | `400` | kept |
-| Malformed request: no `:authority` and no `host`, an upper-case field name, a `connection` field | | stream reset (`PROTOCOL_ERROR`) | kept |
+| Malformed request: no `:authority` and no `host`, an upper-case field name, a `connection` field | | stream reset (`PROTOCOL_ERROR`) | kept (closed on Julia 1.13.0 and 1.13.1) |
 | A final status below 200 from a handler | | sent as `500` | kept |
 
 `header_timeout` applies to HTTP/1.1 request heads only; a stalled HTTP/2
 connection is closed by `timeout`.
+
+Julia 1.13.0 and 1.13.1 ship nghttp2 1.67.1, which answers a malformed
+request with `GOAWAY` (`PROTOCOL_ERROR`) and closes the connection rather
+than resetting the stream; see
+[Conformance](@ref http2-conformance) in the HTTP/2 guide.
 
 - The `408` is sent to a client that is still trickling its request head when
   `header_timeout` expires. A client that sends part of a head and then

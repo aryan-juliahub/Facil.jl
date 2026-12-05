@@ -8,12 +8,15 @@ using Sockets
 import Facil
 
 export H2Conn, H2Stream, h2_connect, h2_request, ws_connect, wait_head, wait_closed, reset!, end_stream!,
-       hold_window!, release_window!
+       hold_window!, release_window!, MALFORMED_ENDS_CONNECTION
 
 const LIB = Facil.nghttp2_jll.libnghttp2
 const PREFACE = Vector{UInt8}("PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n")
 const DATA, HEADERS, RST, SETTINGS, PING, GOAWAY, WINDOW, CONT = 0x0, 0x1, 0x3, 0x4, 0x6, 0x7, 0x8, 0x9
 const ENABLE_CONNECT_PROTOCOL = 8
+# nghttp2 1.67.0 to 1.68.1 (Julia 1.13.0 and 1.13.1) answer a malformed request with
+# GOAWAY(PROTOCOL_ERROR) and end the connection; every other release resets the stream only.
+const MALFORMED_ENDS_CONNECTION = 0x014300 <= (@ccall Facil.LIBFJL.fjl_h2_nghttp2_version()::Cint) < 0x014500
 
 u32(x) = UInt8[(x >> 24) & 0xff, (x >> 16) & 0xff, (x >> 8) & 0xff, x & 0xff]
 get32(v, i) = (UInt32(v[i]) << 24) | (UInt32(v[i+1]) << 16) | (UInt32(v[i+2]) << 8) | v[i+3]
@@ -254,7 +257,11 @@ function h2_request(c::H2Conn, fields; end_stream = false, window = nothing)
                      false, end_stream, false, 0, 0)
         c.streams[id] = s
         block = reduce(vcat, [lit(k, v) for (k, v) in fields])
-        send_raw(c, frame(HEADERS, end_stream ? 0x5 : 0x4, id, block))
+        # a stream opened on a connection that has ended is over at once, so no read waits on it
+        if c.closed || !send_raw(c, frame(HEADERS, end_stream ? 0x5 : 0x4, id, block))
+            s.rst = -1
+            close(s.inbuf)
+        end
         s
     end
 end

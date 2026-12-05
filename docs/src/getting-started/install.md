@@ -6,7 +6,9 @@ a few minutes, most of it Julia precompiling.
 ## What you need
 
 - **Julia 1.10 or later.** Facil is tested on Julia 1.10 and on the current
-  release.
+  release. Of the 1.13 series use 1.13.2 or later: on 1.13.0 and 1.13.1 a
+  malformed HTTP/2 request closes its whole connection
+  ([Conformance](@ref http2-conformance)).
 - **Linux or macOS.** On Windows, run Facil inside
   [WSL2](https://learn.microsoft.com/windows/wsl/install); see
   [Platform support](../reference/platforms.md).

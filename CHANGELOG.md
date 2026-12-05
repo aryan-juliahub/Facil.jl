@@ -95,6 +95,13 @@ First version. Nothing has been released or registered yet.
   [HTTP/2 guide](docs/src/guide/http2.md) names the two.
 - Framing is nghttp2, the library Julia ships (`nghttp2_jll`); Facil gains
   that dependency and no other.
+- On Julia 1.13.0 and 1.13.1 a malformed HTTP/2 request (no `:authority`
+  and no `host`, an upper-case field name, a WebSocket request with
+  `http2_websockets = false`, ...) closes its connection with `GOAWAY`
+  (`PROTOCOL_ERROR`) instead of resetting its stream: those two releases
+  ship nghttp2 1.67.1, and nghttp2 1.67.0 to 1.68.1 do that. Use Julia
+  1.13.2 or later of the 1.13 series. The tests expect either answer by
+  the nghttp2 version loaded.
 - The Router (typed and regex parameters, `group!`, middleware, `cors`),
   `public_folder`, multipart forms, sessions, signed cookies, CSRF, `HEAD`
   and bodiless responses are tested over HTTP/2 against their HTTP/1.1

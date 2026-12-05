@@ -271,7 +271,13 @@ end
         @test x.status == 501 && wait_closed(x)
         # :protocol belongs to CONNECT only, and CONNECT with it needs a path
         g = ws_connect(conn, "/ws"; method = "GET")
-        @test wait_closed(g) && g.rst == 1 && g.status == 0
+        if MALFORMED_ENDS_CONNECTION
+            @test wait_closed(g) && g.status == 0 && waitfor(() -> !isopen(conn)) && conn.goaway == (last = g.id, code = 1)
+            @test waitfor(() -> F.open_websockets() == open_before)
+            conn = h2_connect(port)
+        else
+            @test wait_closed(g) && g.rst == 1 && g.status == 0
+        end
         # frames sent before the answer are not lost, and those to a refused socket are dropped
         early = h2_request(conn, [":method" => "CONNECT", ":protocol" => "websocket", ":scheme" => "http", ":path" => "/ws",
                                   ":authority" => "127.0.0.1", "sec-websocket-version" => "13"])
@@ -508,7 +514,12 @@ end
         conn = h2_connect(port)
         @test !haskey(conn.settings, 8)
         s = ws_connect(conn, "/ws")
-        @test wait_closed(s) && s.rst == 1 && s.status == 0
+        if MALFORMED_ENDS_CONNECTION
+            @test wait_closed(s) && s.status == 0 && waitfor(() -> !isopen(conn)) && conn.goaway == (last = s.id, code = 1)
+            conn = h2_connect(port)
+        else
+            @test wait_closed(s) && s.rst == 1 && s.status == 0
+        end
         @test get_text(conn, "/info")[1] == 200
         close(conn)
         r = node("http://127.0.0.1:$port", [Dict("path" => "/ws", "steps" => [])])
