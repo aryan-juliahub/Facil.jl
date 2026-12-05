@@ -3,7 +3,7 @@
 [![Docs: dev](https://img.shields.io/badge/docs-dev-blue.svg)](https://aryan-juliahub.github.io/Facil.jl/dev/)
 [![CI](https://github.com/aryan-juliahub/Facil.jl/actions/workflows/CI.yml/badge.svg)](https://github.com/aryan-juliahub/Facil.jl/actions/workflows/CI.yml)
 
-An HTTP/1.1 server for Julia built on [facil.io](https://github.com/boazsegev/facil.io).
+An HTTP/1.1 and HTTP/2 server for Julia built on [facil.io](https://github.com/boazsegev/facil.io).
 You write a function from a request to a response; Facil serves it, with
 HTTPS, WebSockets, server-sent events, streaming, static files and compression.
 
@@ -16,7 +16,8 @@ end
 ```
 
 - **facil.io** (C) does the sockets, the event loop, HTTP/1.1 parsing, static files,
-  WebSockets, server-sent events, pub/sub, timers and TLS.
+  WebSockets, server-sent events, pub/sub, timers and TLS. HTTP/2 framing is
+  [nghttp2](https://nghttp2.org), the copy Julia ships.
 - **HTTPTypes** (pure Julia, in `lib/HTTPTypes`) supplies the request and response
   types. It is a port of the Rust [`http`](https://github.com/hyperium/http) crate,
   version 1.5.0, with the crate's validation rules and tests. Facil re-exports it.
@@ -240,7 +241,8 @@ prototype Facil server and `autocannon -c 100 -w 4`: empty reply 236,422 against
 
 ## Known limits
 
-- HTTP/1.1 only. Linux and macOS only; on Windows use WSL2 (HTTPTypes alone runs
+- HTTP/1.1 and HTTP/2; no HTTP/3, and no server push or WebSockets over HTTP/2.
+  Linux and macOS only; on Windows use WSL2 (HTTPTypes alone runs
   natively on Windows).
 - Not registered yet; installing is `Pkg.add` by URL and needs a C compiler.
 - No HTTP client, worker processes or Redis engine; the router is small (no

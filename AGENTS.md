@@ -4,7 +4,7 @@ Read this first, whether you are a coding agent or a new contributor. Part 1 is
 for writing a server with Facil; Part 2 is for changing Facil itself. Depth lives
 in [`docs/src/`](docs/src/index.md); this file is the map and the rules.
 
-Facil.jl is an HTTP/1.1, WebSocket, SSE and TLS server for Julia. The sockets,
+Facil.jl is an HTTP/1.1, HTTP/2, WebSocket, SSE and TLS server for Julia. The sockets,
 event loop and parser are [facil.io](https://github.com/boazsegev/facil.io) 0.7
 (C, patched); request and response types come from HTTPTypes (`lib/HTTPTypes`, a
 pure-Julia port of the Rust `http` crate 1.5.0), which Facil re-exports.
@@ -97,6 +97,7 @@ server = serve!(app, "127.0.0.1", 8080)
 | WebSocket | `Facil.is_upgrade(req)` then `websocket(req; on_open, on_message, on_close)` | Callbacks run on the reactor and must not block; `spawn = true` moves them to tasks. `send(ws, msg)` from any thread. `ping_interval = 40` seconds of silence before a ping; `0` for none. |
 | Fan-out to WebSocket clients | `subscribe(ws, channel)`, `publish(channel, msg)` | No Julia code runs per message. Process-local. |
 | HTTPS | `tls = TLSConfig(cert, key; ...)` | Paths or PEM text, checked at construction. `reload!(server; cert, key)` rotates certificates live. |
+| HTTP/2 | nothing: on by default (`http2 = false` turns it off) | Same port, same handlers. Browsers get it over HTTPS (ALPN); on plain HTTP `curl --http2-prior-knowledge` or `curl --http2`. `version(req) == Versions.HTTP_2`, `:authority` arrives as the `host` header. Task handlers of one connection run at the same time. `http2_max_concurrent_streams` (100), `http2_max_frame_size`, `http2_initial_window_size`. |
 | Static files | `public_folder = dir`, or `sendfile(path)` from a handler | ETag, `last-modified`, conditional (`If-None-Match`, `If-Modified-Since`) and single-range requests, `.gz` siblings. `public_folder` denies dotfiles by default (`dotfiles = :serve` to allow; `.well-known` always served), redirects `/dir` to `/dir/`, and takes `static_cache_control` (default `max-age=3600`). `symlinks = :inside` keeps it in the folder. |
 | Compression | `compress = true` or `CompressOptions(...)` | zstd, brotli or gzip by `Accept-Encoding`; skips bodies under 1 KiB and non-text types. |
 | Short waits, timers | `Facil.sleep(s)`, `every(f, s)`, `Facil.Timer(cb, delay; interval)` | All in seconds (`every(f, 0.1)` is 100 ms). Timed by a C timer thread. |
@@ -134,8 +135,8 @@ keyword throws an `ArgumentError` that names the closest valid one.
 - **A handler is not cancelled when its client disconnects.** In a task
   handler, check `isconnected(req)` or register `on_disconnect(f, req)`; an
   inline handler cannot tell. In `stream` and `sse`, check `isopen`.
-- **HTTP/1.1 only.** No HTTP/2, no router, no HTTP client, no sessions, no
-  worker processes. A `Host` header is required (400 without it).
+- **HTTP/1.1 and HTTP/2.** No HTTP/3, no server push, no WebSockets over
+  HTTP/2, no HTTP client, no sessions, no worker processes. A `Host` header is required (400 without it).
 - **HTTP.jl handlers do not port unchanged;** see
   [`docs/src/guide/from-http-jl.md`](docs/src/guide/from-http-jl.md).
 
@@ -144,7 +145,7 @@ keyword throws an `ArgumentError` that names the closest valid one.
 | Topic | File |
 |---|---|
 | Install, first server, tutorial | [`docs/src/getting-started/`](docs/src/getting-started/) |
-| One page per feature, each with a tested example | [`docs/src/guide/`](docs/src/guide/) (`handlers`, `requests`, `urls-and-forms`, `cookies`, `responses`, `bodies`, `routing`, `json`, `streaming`, `sse`, `websockets`, `pubsub`, `tls`, `static`, `compression`, `timers`, `errors`, `shutdown`, `security`, `performance`, `testing-handlers`, `testing`, `deployment`, `from-http-jl`, `from-node`) |
+| One page per feature, each with a tested example | [`docs/src/guide/`](docs/src/guide/) (`handlers`, `requests`, `urls-and-forms`, `cookies`, `responses`, `bodies`, `routing`, `json`, `streaming`, `sse`, `websockets`, `pubsub`, `tls`, `http2`, `static`, `compression`, `timers`, `errors`, `shutdown`, `security`, `performance`, `testing-handlers`, `testing`, `deployment`, `from-http-jl`, `from-node`) |
 | HTTPTypes names, Rust to Julia | [`docs/src/api/httptypes/`](docs/src/api/httptypes/index.md) |
 | Limits and what is not included | [`docs/src/reference/limits.md`](docs/src/reference/limits.md) |
 | Every keyword and its default | [`docs/src/reference/configuration.md`](docs/src/reference/configuration.md) |
@@ -170,8 +171,8 @@ keyword throws an `ArgumentError` that names the closest valid one.
 | `src/url.jl`, `cookies.jl` | Query, path and form decoding (`query_param`, `decoded_path`, `parse_form`, `percent_decode`); cookie parsing and `set_cookie!`. Pure Julia. |
 | `src/precompile.jl` | PrecompileTools workload, including `serve!`'s keyword path. |
 | `deps/facil.io` | facil.io at commit `51287473`, unpacked by `deps/fetch_facil.sh`. Not in git (ignored). Never edited. |
-| `deps/patches/` | 32 patches, applied in the order of `series` by `apply.sh` to a copy. `README.md` has one row per patch. |
-| `deps/shim/` | `fjl_*.c/h`: the C layer Julia calls (`fjl.h` holds `FJL_ABI`, currently 5). `fjl_async.c` also watches connections for `isconnected`. |
+| `deps/patches/` | 33 patches, applied in the order of `series` by `apply.sh` to a copy. `README.md` has one row per patch. |
+| `deps/shim/` | `fjl_*.c/h`: the C layer Julia calls (`fjl.h` holds `FJL_ABI`, currently 6). `fjl_async.c` also watches connections for `isconnected`. `fjl_h2.c` is the HTTP/2 protocol (nghttp2; its 1.52 header is in `deps/shim/nghttp2`), and `fjl_mux.h` the stream handles it registers. |
 | `deps/build_local.jl` | Builds `deps/usr/lib/libfacil_julia.{dylib,so}` from the patched copy plus the shim. `src/libfjl.jl` includes it and runs it when Facil is precompiled. |
 | `deps/build_tarballs.jl`, `deps/yggdrasil/` | Packaging for a future `facil_julia_jll`. |
 | `lib/HTTPTypes/` | Separate package with its own `Project.toml` and tests. No dependencies; runs on Windows too. |
@@ -237,6 +238,7 @@ Add a new patch on top rather than rewriting an earlier one.
 | Patch suites, all | `test/patches/run.sh <scratch_dir>` | long |
 | Patch suites, some | `test/patches/run.sh <scratch_dir> robust upload ws tls fdreuse` | |
 | Hang check | `FDREUSE_RUNS=20 test/patches/run.sh <scratch_dir> fdreuse` | about 20 s for one run of each case |
+| HTTP/2 against the bare C library | `H2SPEC=/path/to/h2spec test/patches/run.sh <scratch_dir> h2` | about 1 min; builds the shim with AddressSanitizer, and skips h2spec when it is not found |
 | Docs | `julia -t 4 --project=docs docs/make.jl` | about 3 min; warnings are errors |
 | Linux box or container | `scripts/linux_smoke.sh --patches` | |
 
@@ -299,6 +301,18 @@ Julia threads                          C threads (pthreads the shim creates)
 - **One kqueue per reactor thread on macOS** (patch 18): fd `n` belongs to kqueue
   `n % threads`, and only the owner registers, waits on and closes it. Other
   threads post to the owner's inbox. Linux uses epoll with uuid-tagged events.
+- **A request on a multiplexed connection is reached through its stream
+  handle, never through the connection's uuid.** An HTTP/2 connection carries
+  many requests; each has its own `http_s`, with the vtable in `fjl_h2.c`.
+  `fjl_stream_*`, `fjl_body_*` and the client watch take a uuid or a stream
+  handle (`fjl_mux.h`) and dispatch on it. New shim code that sends a
+  response, reads a body or probes a client goes through them; bytes written
+  straight to such a connection's socket land between frames and end it.
+  Another multiplexed protocol registers the same `fjl_mux_ops_s`.
+- **The nghttp2 session is used only on reactor threads,** under its
+  connection's lock. Other threads queue bytes on a stream and a reactor task
+  frames them, so no Julia callback runs on a thread that is inside a
+  GC-safe ccall.
 - **TLS is flushed only on the reactor thread,** and HTTPS runs with
   `reactors = 1`.
 - **Anything C holds must stay rooted in Julia:** response bodies are pinned in
@@ -410,6 +424,9 @@ limit allow a wrong result (a sleep ending early, a lost message).
 - **Never add a `deps/build.jl` or a git submodule:** either breaks
   `Pkg.add(url = ...)`.
 - **Never call `http_resume`, or use an `http_s*`, from a Julia thread.**
+- **Never call an nghttp2 function that 1.52 lacks.** Julia 1.10.0 ships
+  1.52; the header in `deps/shim/nghttp2` is that version on purpose. Newer
+  options are looked up with `dlsym`, as `h2_setup` does.
 - **Never stop and restart the reactor** between servers.
 - **Never copy a response body "to be safe"** on the send path; the no-copy
   path is deliberate and tested.

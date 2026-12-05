@@ -13,12 +13,14 @@ enough to call from a metrics endpoint. The
 | [`Facil.pinned_bodies()`](@ref Facil.pinned_bodies) | response bodies not yet fully written |
 | [`Facil.live_streams()`](@ref Facil.live_streams) | open streamed responses and event streams |
 | [`Facil.open_websockets()`](@ref Facil.open_websockets) | open WebSocket connections |
+| [`Facil.http2_stats()`](@ref Facil.http2_stats) | HTTP/2 connections, streams, cancelled and refused requests |
 
 ```@docs
 Facil.gc_headroom!
 Facil.paused_requests
 Facil.pinned_bodies
 Facil.live_streams
+Facil.http2_stats
 ```
 
 A metrics endpoint built from the counters:

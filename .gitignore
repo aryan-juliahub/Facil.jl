@@ -35,3 +35,5 @@ Manifest.toml
 
 # facil.io sources, fetched by deps/fetch_facil.sh
 /deps/facil.io/
+bench/http2/build/
+bench/http2/results.json

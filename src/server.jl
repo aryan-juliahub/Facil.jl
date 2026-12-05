@@ -279,6 +279,41 @@ connections, requests in progress, streams, and WebSockets upgraded on it.
 connections(s::Server) = (@atomic s.state) == CLOSED ? 0 :
     with_cserver(cs -> Int(@ccall LIBFJL.fjl_http_connections(cs::Ptr{Cvoid})::Csize_t), s, 0)
 
+"""
+    Facil.http2_stats() -> NamedTuple
+
+Counters of the HTTP/2 connections of every server in the process, since it
+started:
+
+| Field | Counts |
+|:--|:--|
+| `connections` | HTTP/2 connections accepted |
+| `open` | HTTP/2 connections open now |
+| `streams` | streams (requests) clients opened |
+| `requests` | requests handed to a handler or answered from `public_folder` |
+| `resets` | streams the client cancelled with `RST_STREAM` |
+| `abuse` | connections ended for spending a frame budget (`ENHANCE_YOUR_CALM`) |
+| `goaways` | `GOAWAY` frames sent |
+| `refused` | streams refused because too many requests were in progress |
+
+`streams - requests` is what never reached a handler: cancelled first,
+malformed, refused or rejected. See the [HTTP/2 guide](@ref http2-guide).
+
+# Examples
+```jldoctest
+julia> using Facil
+
+julia> Facil.http2_stats().open >= 0
+true
+```
+"""
+function http2_stats()
+    out = zeros(UInt64, 8)
+    @ccall LIBFJL.fjl_h2_stats(out::Ptr{UInt64})::Cvoid
+    (connections = Int(out[1]), open = Int(out[2]), streams = Int(out[3]), requests = Int(out[4]),
+     resets = Int(out[5]), abuse = Int(out[6]), goaways = Int(out[7]), refused = Int(out[8]))
+end
+
 function on_request(h::Ptr{Cvoid})
     try
         srv = unsafe_pointer_to_objref(fjl_server_udata(h))::Server
@@ -435,6 +470,19 @@ Responses:
 HTTPS:
 - `tls = nothing`: a [`TLSConfig`](@ref) makes this an HTTPS server. Needs `reactors = 1`.
 
+HTTP/2 (see the [HTTP/2 guide](@ref http2-guide)):
+- `http2::Bool = true`: answer HTTP/2 beside HTTP/1.1 on the same port, with
+  the same handler. Clients reach it by ALPN on HTTPS, and on plain HTTP by
+  prior knowledge or `Upgrade: h2c`. `false` leaves the server on HTTP/1.1.
+- `http2_max_concurrent_streams::Integer = 100`: requests a client may have
+  in progress on one connection; more are refused and the client retries.
+- `http2_max_frame_size::Integer = 16384`: largest frame a client may send,
+  `16384` to `16777215`.
+- `http2_initial_window_size::Integer = 1 MiB`: bytes of request body a
+  client may send on a stream before the server has taken them.
+- `http2_connection_window_size::Integer = 4 MiB`: the same for all streams
+  of a connection together, at least `65535`.
+
 Operation:
 - `shutdown_grace::Real = 10`: seconds [`serve`](@ref) gives requests in
   progress when the process gets SIGTERM. See [`serve`](@ref) for what
@@ -466,13 +514,15 @@ client may connect at once.
   seconds.
 - A request whose target or header names HTTPTypes rejects gets a `400`
   without reaching the handler. So does a request without a `Host` header,
-  and one whose request line has a space inside the target.
+  and one whose request line has a space inside the target. (An HTTP/2
+  request without `:authority` or `host` has its stream reset instead.)
 - The status line carries the status you return, with
   `canonical_reason(status)` as its phrase, or `Unknown` when it has none.
   A `1xx`, `204` or `304` response is sent without its body and without
   `content-length`.
 - `content-length` (or chunked framing) is always set by Facil; a
-  `content-length` or `transfer-encoding` you set is ignored. A non-empty body
+  `content-length` or `transfer-encoding` you set is ignored. Over HTTP/2
+  `connection`, `keep-alive`, `transfer-encoding` and `upgrade` are not sent. A non-empty body
   without `content-type` gets `text/plain; charset=utf-8` (a `String`) or
   `application/octet-stream` (bytes). facil.io adds `date`, `last-modified`
   and `connection` when you did not set them.

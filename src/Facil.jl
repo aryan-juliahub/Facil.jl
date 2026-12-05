@@ -1,7 +1,7 @@
 """
     Facil
 
-An HTTP/1.1 server for Julia built on [facil.io](https://github.com/boazsegev/facil.io).
+An HTTP/1.1 and HTTP/2 server for Julia built on [facil.io](https://github.com/boazsegev/facil.io).
 
 [`serve`](@ref) and [`serve!`](@ref) run a handler: a function that takes an
 HTTPTypes [`Request`](@ref) and returns a [`Response`](@ref). The same handler
@@ -63,7 +63,7 @@ export json_response
               :ischunked, :BodyAborted, :pending_bodies, :json_bytes, :json_value, :wait_drain,
               :write_comment, :mime_type, :register_mime!, :compressible_type, :compress_response,
               :gzip, :zstd, :brotli, :connections, :drain_server!, :gc_headroom!, :paused_requests,
-              :pinned_bodies, :live_streams, :test_request, :test_response))
+              :pinned_bodies, :live_streams, :test_request, :test_response, :http2_stats))
 end
 
 include("libfjl.jl")

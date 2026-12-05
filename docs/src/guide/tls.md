@@ -95,7 +95,9 @@ Keep `min_version` at `v"1.2"` or raise it to `v"1.3"`. TLS 1.0 and 1.1 are
 obsolete; with OpenSSL 3 they also need `ciphers = "DEFAULT@SECLEVEL=0"` to
 work at all.
 
-The server offers only `http/1.1` through ALPN. There is no HTTP/2.
+Through ALPN the server offers `h2` and `http/1.1`, so browsers and other
+clients that speak HTTP/2 use it ([HTTP/2](http2.md)); `http2 = false` leaves
+only `http/1.1`.
 
 ## Several certificates (SNI)
 

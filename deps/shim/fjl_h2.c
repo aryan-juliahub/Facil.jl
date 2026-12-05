@@ -185,47 +185,62 @@ typedef struct {
   uint32_t next_free;
 } h2_slot_s;
 
-#define SLOT_BITS 24
+#define SLOT_BITS FJL_MUX_SLOT_BITS
+#define SLOT_MASK (((intptr_t)1 << SLOT_BITS) - 1)
+#define GEN_MASK ((1u << FJL_MUX_GEN_BITS) - 1)
 #define SLOT_NONE UINT32_MAX
+#define SLOTS_MIN 1024
+/* Freed slots are reused oldest first, so a generation comes round again
+ * only after every other slot had its turn. */
 static h2_slot_s *slots;
-static uint32_t slots_cap, slots_used, slots_free = SLOT_NONE;
+static uint32_t slots_cap, slots_used, free_head = SLOT_NONE,
+                                       free_tail = SLOT_NONE;
 static fio_lock_i slots_lock = FIO_LOCK_INIT;
 
 static intptr_t slot_alloc(h2_stream_s *s) {
   intptr_t v = -1;
   fio_lock(&slots_lock);
-  uint32_t i = slots_free;
-  if (i != SLOT_NONE) {
-    slots_free = slots[i].next_free;
-  } else {
-    if (slots_used == slots_cap) {
-      uint32_t cap = slots_cap ? slots_cap * 2 : 1024;
-      h2_slot_s *n =
-          cap <= (1u << SLOT_BITS) ? realloc(slots, cap * sizeof(*n)) : NULL;
-      if (!n) {
-        fio_unlock(&slots_lock);
-        return -1;
-      }
-      slots = n;
-      slots_cap = cap;
-    }
+  uint32_t i = SLOT_NONE;
+  if (slots_used < slots_cap) {
     i = slots_used++;
     slots[i].gen = 0;
+  } else if (free_head != SLOT_NONE && slots_cap >= SLOTS_MIN) {
+    i = free_head;
+    free_head = slots[i].next_free;
+    if (free_head == SLOT_NONE)
+      free_tail = SLOT_NONE;
+  } else {
+    const uint32_t cap = slots_cap ? slots_cap * 2 : SLOTS_MIN;
+    h2_slot_s *n =
+        cap <= (1u << SLOT_BITS) ? realloc(slots, cap * sizeof(*n)) : NULL;
+    if (n) {
+      slots = n;
+      slots_cap = cap;
+      i = slots_used++;
+      slots[i].gen = 0;
+    } else if (free_head != SLOT_NONE) {
+      i = free_head;
+      free_head = slots[i].next_free;
+      if (free_head == SLOT_NONE)
+        free_tail = SLOT_NONE;
+    }
   }
-  slots[i].s = s;
-  slots[i].gen = (slots[i].gen + 1) & 0x3fffffff;
-  if (!slots[i].gen)
-    slots[i].gen = 1;
-  v = FJL_MUX_BIT | ((intptr_t)h2_mux_id << FJL_MUX_ID_SHIFT) |
-      ((intptr_t)slots[i].gen << SLOT_BITS) | (intptr_t)i;
+  if (i != SLOT_NONE) {
+    slots[i].s = s;
+    slots[i].gen = (slots[i].gen + 1) & GEN_MASK;
+    if (!slots[i].gen)
+      slots[i].gen = 1;
+    v = FJL_MUX_BIT | ((intptr_t)h2_mux_id << FJL_MUX_ID_SHIFT) |
+        ((intptr_t)slots[i].gen << SLOT_BITS) | (intptr_t)i;
+  }
   fio_unlock(&slots_lock);
   return v;
 }
 
 /* slots_lock held */
 static h2_stream_s *slot_get(intptr_t v) {
-  const uint32_t i = (uint32_t)(v & ((1 << SLOT_BITS) - 1));
-  const uint32_t gen = (uint32_t)((v >> SLOT_BITS) & 0x3fffffff);
+  const uint32_t i = (uint32_t)(v & SLOT_MASK);
+  const uint32_t gen = (uint32_t)(v >> SLOT_BITS) & GEN_MASK;
   if (!FJL_IS_MUX(v) || i >= slots_used || slots[i].gen != gen)
     return NULL;
   return slots[i].s;
@@ -236,10 +251,14 @@ static void slot_release(h2_stream_s *s) {
     return;
   fio_lock(&slots_lock);
   if (slot_get(s->handle) == s) {
-    const uint32_t i = (uint32_t)(s->handle & ((1 << SLOT_BITS) - 1));
+    const uint32_t i = (uint32_t)(s->handle & SLOT_MASK);
     slots[i].s = NULL;
-    slots[i].next_free = slots_free;
-    slots_free = i;
+    slots[i].next_free = SLOT_NONE;
+    if (free_tail == SLOT_NONE)
+      free_head = i;
+    else
+      slots[free_tail].next_free = i;
+    free_tail = i;
   }
   fio_unlock(&slots_lock);
   s->handle = 0;
@@ -1285,6 +1304,8 @@ static void h2_head_complete(h2_stream_s *s, int end) {
   } else if (end) {
     s->body.delivered = 1;
     stream_ready(s);
+  } else if (!s->clen) {
+    s->body.delivered = 1;
   } else {
     h2_plan_body(s);
   }
@@ -1306,7 +1327,9 @@ static int h2_on_data_chunk_cb(nghttp2_session *session, uint8_t flags,
     return 0;
   }
   size_t credit = len;
-  if (s->body.plain) {
+  if (s->body.mode == HTTP1_BODY_NONE && !s->body.plain) {
+    /* no body was planned (content-length: 0); nghttp2 refuses any byte */
+  } else if (s->body.plain) {
     fiobj_data_write(s->h.body, (void *)data, len);
   } else if (s->body.mode == HTTP1_BODY_EXTERN) {
     if (s->body.len + len > s->body.cap) {
@@ -1431,6 +1454,9 @@ static int h2_on_stream_close_cb(nghttp2_session *session, int32_t stream_id,
   (void)user_data;
 }
 
+/* Runs the handlers of the requests that became complete. The connection's
+ * lock is held once on entry and released around each handler, so a handler
+ * never waits on, or is waited on through, another connection's lock. */
 static void h2_dispatch(h2_conn_s *c) {
   if (c->dispatching)
     return;
@@ -1446,7 +1472,9 @@ static void h2_dispatch(h2_conn_s *c) {
       c->napp++;
       s->body.delivered = 1;
       atomic_fetch_add(&st_requests, 1);
+      UNLOCK(c);
       http_on_request_handler______internal(&s->h, c->p.settings);
+      LOCK(c);
       if (s->app && !s->paused)
         http_finish(&s->h);
     }
@@ -1825,10 +1853,8 @@ int fjl_h2_upgrade(http_s *h1, http_settings_s *settings,
              .after.dealloc = FIO_DEALLOC_NOOP);
   fio_str_info_s left = {0};
   http_hijack(h1, &left);
-  LOCK(c);
   stream_ready(s);
   conn_start(c, left.data, left.len);
-  UNLOCK(c);
   return 0;
 }
 
@@ -1884,10 +1910,10 @@ static ssize_t h2_stream_write(intptr_t handle, const char *data, size_t len,
                             void (*dealloc)(void *), int copy, int send_now) {
   h2_stream_s *s = handle_lock(handle);
   if (!s || s->out_eof) {
-    if (dealloc)
-      dealloc((void *)data);
     if (s)
       handle_unlock(s->c);
+    if (dealloc)
+      dealloc((void *)data);
     return -1;
   }
   h2_conn_s *c = s->c;

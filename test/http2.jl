@@ -172,6 +172,8 @@ function app(req)
         set_cookie!(res, "a", "1")
         set_cookie!(res, "b", "2")
         return res
+    elseif p == "/hints"
+        return Response(StatusCode(103))
     elseif p == "/boom"
         error("boom")
     elseif p == "/slow"
@@ -541,8 +543,38 @@ end
     @test r["goaway"]["at"] < r["results"][1]["ms"]
 end
 
+@testset "idle connections and odd requests" begin
+    withserver(app; timeout = 1) do port, _
+        url = "http://127.0.0.1:$port"
+        # nothing in progress for `timeout` seconds: GOAWAY, then closed
+        s = raw_open(port)
+        write(s, frame(HEADERS, 0x5, 1, request_block("/echo")))
+        f = raw_read(s; timeout = 8.0)
+        @test f.closed && goaway_code(f) == 0
+        # an open event stream with nothing to say keeps its connection
+        r = node(url, [Dict("path" => "/sse-held", "cancelAfterMs" => 3500)])
+        @test r["goaway"] === nothing && r["error"] === nothing
+        @test r["results"][1]["status"] == 200 && r["results"][1]["ms"] >= 3400
+        # so does a handler that takes longer than the timeout
+        Threads.threadpoolsize() > 1 && @test h2("$url/slow?2.5") == "slept"
+
+        # no host at all, and a host header that contradicts :authority
+        block = vcat(lit(":method", "GET"), lit(":scheme", "http"), lit(":path", "/info"))
+        s = raw_open(port)
+        write(s, frame(HEADERS, 0x5, 1, block), frame(HEADERS, 0x5, 3, request_block("/info"; extra = [("host", "other.test")])),
+              frame(HEADERS, 0x5, 5, request_block("/info"; extra = [("host", "RAW.test")])))
+        f = raw_read(s; timeout = 0.7)
+        heads = Dict(x[3] => x[4][1] for x in of(f, HEADERS))
+        @test heads == Dict(3 => 0x8c, 5 => 0x88)
+        @test [(x[3], Int(x[4][4])) for x in of(f, RST)] == [(1, 1)]
+        @test !f.closed
+        # a final status below 200 cannot be sent
+        @test h2("-o", "/dev/null", "-w", "%{http_code}", "$url/hints") == "500"
+        @test Facil.http2_stats().open >= 0
+    end
+end
+
 @testset "limits and abuse" begin
-    stats() = (out = zeros(UInt64, 8); @ccall(Facil.LIBFJL.fjl_h2_stats(out::Ptr{UInt64})::Cvoid); Int.(out))
     withserver(app; inline = true, max_header_size = 8192, max_pending_output = 1 << 20) do port, srv
         url = "http://127.0.0.1:$port"
         alive() = h2("$url/echo", "-d", "ok") == "ok"
@@ -554,7 +586,7 @@ end
         @test r["goaway"] === nothing
 
         # rapid reset: streams opened and reset at once never reach the handler
-        handled, before = SEEN.handled[], stats()
+        handled, before = SEEN.handled[], Facil.http2_stats()
         s = raw_open(port)
         block = request_block("/info")
         for chunk in Iterators.partition(1:2:6001, 100)
@@ -563,7 +595,7 @@ end
         f = raw_read(s; timeout = 5.0)
         @test f.closed && goaway_code(f) == 11
         @test SEEN.handled[] - handled < 300
-        @test stats()[6] == before[6] + 1
+        @test Facil.http2_stats().abuse == before.abuse + 1
         @test alive()
 
         # CONTINUATION flood

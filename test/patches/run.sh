@@ -2,14 +2,14 @@
 # usage: run.sh [scratch_dir] [suite...]
 # Applies deps/patches to a fresh copy of facil.io in <scratch_dir>, builds it
 # with the flat compile flags, runs each suite and prints PASS/FAIL per test.
-# Exits non-zero when anything fails. Suites use ports 3400-3419.
+# Exits non-zero when anything fails. Suites use ports 3400-3419; h2 uses 3745-3746.
 set -uo pipefail
 T=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$T/../.." && pwd)
 W=${1:-${TMPDIR:-/tmp}/facil-patches-test}
 shift || true
 SUITES=("$@")
-[ ${#SUITES[@]} -gt 0 ] || SUITES=(robust large write upload features ws tls timers mixed spot fdreuse)
+[ ${#SUITES[@]} -gt 0 ] || SUITES=(robust large write upload features ws tls timers mixed spot fdreuse h2)
 
 rm -rf "$W/src" "$W/build"
 mkdir -p "$W"

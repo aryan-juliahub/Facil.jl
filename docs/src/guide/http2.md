@@ -1,0 +1,219 @@
+# [HTTP/2](@id http2-guide)
+
+This page explains how Facil serves HTTP/2: how clients reach it, what a
+handler sees, how streams, flow control and shutdown behave, which limits
+apply, and what is not implemented.
+
+HTTP/2 needs no setup. A server answers HTTP/1.1 and HTTP/2 on the same port
+and calls the same handler for both:
+
+```@eval
+Main.example("http2_server.jl")
+```
+
+```sh
+$ curl --http2-prior-knowledge http://127.0.0.1:8080/
+you spoke HTTP/2.0
+$ curl --http1.1 http://127.0.0.1:8080/
+you spoke HTTP/1.1
+```
+
+## How a client gets HTTP/2
+
+| Connection | How HTTP/2 is chosen | Who does this |
+|:--|:--|:--|
+| HTTPS ([`TLSConfig`](@ref)) | ALPN: the server offers `h2` and `http/1.1`, and the client picks | Browsers, `curl`, every HTTP/2 library |
+| Plain HTTP, prior knowledge | The client starts with the HTTP/2 preface | `curl --http2-prior-knowledge`, gRPC-style clients, proxies |
+| Plain HTTP, upgrade | An HTTP/1.1 request with `Upgrade: h2c` is answered with `101` and then served as HTTP/2 | `curl --http2` |
+
+Browsers use HTTP/2 only over HTTPS. A client that offers no `h2`, or sends an
+ordinary HTTP/1.1 request, is served over HTTP/1.1 as before.
+
+An upgrade request that carries a body is answered over HTTP/1.1 and the
+connection stays on HTTP/1.1; `curl --http2 -d ...` shows this. Send bodies
+with prior knowledge or over HTTPS.
+
+`http2 = false` turns HTTP/2 off for a server: ALPN then offers only
+`http/1.1`, an `Upgrade: h2c` request is served as HTTP/1.1, and a connection
+that opens with the HTTP/2 preface is closed.
+
+## What a handler sees
+
+Everything in the other guides applies unchanged: routing, bodies, streamed
+responses, event streams, files, compression, task and inline handlers,
+[`isconnected`](@ref) and the test helpers. The differences are these:
+
+| | HTTP/1.1 | HTTP/2 |
+|:--|:--|:--|
+| `version(req)` | `Versions.HTTP_11` | `Versions.HTTP_2` |
+| Host | the `host` header | the `:authority` field, delivered as the `host` header |
+| `uri(req)` | path and query | path and query (`:path`); `:scheme` is not passed on |
+| `cookie` | one header | several `cookie` fields are joined with `"; "` into one |
+| `connection`, `keep-alive`, `transfer-encoding`, `upgrade` on a response | sent | dropped: they describe an HTTP/1.1 connection |
+| Body of unknown length | chunked | DATA frames; no `transfer-encoding` |
+| `Facil.is_upgrade(req)` | `true` for a WebSocket request | always `false` |
+
+A request whose `host` header names another host than its `:authority` gets a
+`400`. One that HTTP/2 itself calls malformed (neither `:authority` nor
+`host`, an upper-case field name, a `connection` field) has its stream reset
+and never reaches the handler. A final status below 200 has no meaning in
+HTTP/2 and is sent as `500`.
+
+## Many requests on one connection
+
+An HTTP/2 connection carries many requests at once, each on its own stream.
+Facil runs their handlers the way it runs handlers of separate connections:
+
+- **Task handlers** (the default) run at the same time, on the worker pool. A
+  hundred slow requests on one connection take as long as one.
+- **Inline handlers** run one after another on the reactor thread, as they do
+  for HTTP/1.1.
+
+A client may have `http2_max_concurrent_streams` requests in progress on a
+connection (100 by default). It queues the rest itself; a client that sends
+more anyway has the extra ones refused (`REFUSED_STREAM`), which tells it to
+retry.
+
+Responses are sent as they are ready, in any order. One slow response does
+not hold back the others.
+
+## Streamed responses and event streams
+
+[`stream`](@ref) and [`sse`](@ref) each use one stream of the connection.
+
+- `write` blocks, on a task, while more than the stream's `high_water` bytes
+  wait for that stream. The client's flow-control window decides how fast a
+  stream drains, so a client that stops reading one response slows only that
+  response's handler.
+- When the body ends, the stream ends; the connection goes on.
+- A body function that throws resets its stream (`RST_STREAM`), so the client
+  sees an incomplete response. Other streams of the connection are not
+  affected. On HTTP/1.1 the same failure closes the connection.
+- `close(s)` on an event stream ends that stream. `EventSource` treats it as a
+  dropped connection and reconnects, as on HTTP/1.1.
+- Browsers open six connections per host for HTTP/1.1, so six open event
+  streams use them all up. Over HTTP/2 the streams share one connection and
+  the limit is `http2_max_concurrent_streams`.
+
+## Uploads
+
+Every [`before_body`](@ref bodies-guide) choice works: `Buffer()`, `Stream()`,
+`Stream(on_chunk)`, `Spool()` and `Reject(status)`. `max_body_size` and
+`body_in_memory` apply per request.
+
+With `Stream()` on a task handler, the client may send only as fast as the
+handler reads: Facil stops opening that stream's flow-control window while
+more than the stream's `high_water` bytes wait to be read, and opens it again
+as the handler catches up. Other streams keep their own windows.
+
+When a request is answered before its body has arrived (a `Reject`, a `413`,
+a `431`), Facil sends the response and then resets the stream with `NO_ERROR`,
+which tells the client to stop sending. The connection stays open. On
+HTTP/1.1 the connection is closed instead.
+
+## A client that goes away
+
+Closing the connection ends every stream on it. A client can also cancel one
+request and keep the connection; browsers do this when a page is left.
+
+- A request that is cancelled before its handler started never reaches the
+  handler.
+- A task handler that is already running is not stopped.
+  [`isconnected`](@ref) turns `false` and [`on_disconnect`](@ref) callbacks
+  run, as for a closed HTTP/1.1 connection. Its response is discarded.
+- `isopen(io)` of a streamed response or event stream turns `false` and the
+  next `write` throws `Base.IOError`.
+
+## Shutdown and idle connections
+
+`close(server; grace = n)` sends each HTTP/2 connection a `GOAWAY` frame.
+Requests in progress finish and are answered, new ones are refused, and a
+connection closes as soon as its last stream is done. See
+[Shutdown and signals](shutdown.md).
+
+A connection with no request in progress and no bytes in either direction
+for `timeout` seconds gets a `GOAWAY` and is closed. While a handler runs or
+a response stream is open, Facil sends a `PING` instead, so a long event
+stream with no events is not cut.
+
+## Settings and limits
+
+```@eval
+Main.example("http2_limits.jl")
+```
+
+| Keyword | Default | Announced as | What happens at the limit |
+|:--|:--|:--|:--|
+| `http2_max_concurrent_streams` | `100` | `SETTINGS_MAX_CONCURRENT_STREAMS` | further requests are refused with `REFUSED_STREAM` |
+| `http2_max_frame_size` | `16384` | `SETTINGS_MAX_FRAME_SIZE` | a larger frame ends the connection (`FRAME_SIZE_ERROR`) |
+| `http2_initial_window_size` | 1 MiB | `SETTINGS_INITIAL_WINDOW_SIZE` | bytes of request body a client may send on a stream before the server has taken them |
+| `http2_connection_window_size` | 4 MiB | a `WINDOW_UPDATE` on the connection | the same, for all streams of a connection together |
+| `max_header_size` | 32 KiB | `SETTINGS_MAX_HEADER_LIST_SIZE` | a larger request head gets `431`; the connection stays |
+| `max_body_size` | 50 MiB | | `413`, then the stream is reset; the connection stays |
+| `max_pending_output` | 16 MiB | | a connection holding more unsent response bytes than this for about 3 seconds is closed |
+| `timeout` | 40 s | | idle connections are closed with `GOAWAY` |
+
+A request head is measured as HTTP/2 does it: the bytes of every name and
+value plus 32 per field. At most 128 fields are taken.
+
+Larger windows let uploads run faster on connections with a long round trip
+and let a client send more before a slow handler reads it. The memory a
+connection can make the server hold for request bodies is bounded by the
+stream windows, the handlers' `high_water` and `max_body_size`.
+
+## Protection against HTTP/2 attacks
+
+HTTP/2 lets a client make a server work with very few bytes. Facil counts
+those frames before they are processed and ends the connection with
+`GOAWAY` (`ENHANCE_YOUR_CALM`) when a budget is spent:
+
+| Attack | What Facil does |
+|:--|:--|
+| Rapid reset (CVE-2023-44487): requests opened and cancelled at once | A cancelled request that has not started never reaches the handler. `RST_STREAM` frames are limited to 1000 at once and 33 per second after that. Handlers still running for cancelled requests count against the stream limit, so cancelling does not buy more of them. |
+| CONTINUATION flood (CVE-2024-28182 and others) | A request head may span 16 `CONTINUATION` frames and four times `max_header_size` (at least 64 KiB) of compressed bytes. |
+| HPACK bomb: a small frame that expands into huge headers | Decoding stops storing fields at `max_header_size` (the request gets `431`) and ends the connection at four times that. |
+| `PING`, `SETTINGS`, `PRIORITY` and empty-frame floods (CVE-2019-9512, -9513, -9515, -9518) | These frames, unknown frame types and frames nghttp2 rejects share a budget of 1000 at once and 100 per second. Unanswered acknowledgements are capped as well. |
+| Slow or stalled reader (CVE-2019-9511, -9517): large responses requested, nothing read | Responses wait in bounded queues; a connection over `max_pending_output` that does not drain is closed. |
+| Slow sender | A connection with nothing in progress is closed after `timeout` seconds without bytes. |
+| Frames on a stream the client already closed | Connection error (`STREAM_CLOSED`), as the protocol requires. |
+
+The budgets are not keywords. [Security](security.md) lists the limits that
+apply to both protocols.
+
+## Not implemented
+
+- **Server push.** Browsers have removed it; `103 Early Hints` is its
+  replacement, and Facil does not send interim responses for a handler.
+- **WebSockets over HTTP/2** (RFC 8441). Facil does not announce
+  `SETTINGS_ENABLE_CONNECT_PROTOCOL`, so a browser opens a separate HTTP/1.1
+  connection for a WebSocket, which works as before.
+- **Priorities.** `PRIORITY` frames and the `priority` header are accepted and
+  ignored; streams are served in the order their data is ready.
+- **Trailers.** Request trailers are read and dropped. Responses have none.
+- **`Upgrade: h2c` with a request body**, as described above.
+- **HTTP/3.** Put a reverse proxy in front for it
+  ([Deployment](deployment.md)).
+
+HTTPS still needs `reactors = 1`, for HTTP/2 as for HTTP/1.1.
+
+## Conformance
+
+The HTTP/2 framing is [nghttp2](https://nghttp2.org), the library Julia ships
+for its own downloads. [h2spec](https://github.com/summerwind/h2spec) 2.6.0
+passes 145 of its 146 cases over TLS and 144 on a plain port. The two it
+reports:
+
+- *Invalid connection preface* (plain port only): bytes that are not the
+  HTTP/2 preface are read as an HTTP/1.1 request and answered with `400`,
+  because the port serves both protocols.
+- *WINDOW\_UPDATE that overflows a stream's window*: nghttp2 ends the
+  connection with `FLOW_CONTROL_ERROR`; h2spec expects only the stream to be
+  reset. The specification allows either.
+
+## See also
+
+- [HTTPS](tls.md) for certificates; browsers need HTTPS for HTTP/2.
+- [Streaming responses](streaming.md) and [Server-sent events](sse.md).
+- [Request bodies and uploads](bodies.md).
+- [Limits](../reference/limits.md) and
+  [Configuration](../reference/configuration.md).

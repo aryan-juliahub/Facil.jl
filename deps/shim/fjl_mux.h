@@ -11,11 +11,22 @@
  * the connection's uuid. An HTTP/1.1 request has no backend: its handle is
  * the uuid itself.
  *
- * A handle has bit 62 set, which no socket uuid has, and names its backend
- * in bits 56..58. A handle whose stream is gone is ignored by every call. */
+ * A handle has a high bit set that no socket uuid has (bit 62, or bit 30
+ * where pointers have 32 bits) and names its backend in the three bits from
+ * FJL_MUX_ID_SHIFT. The bits below are the backend's: here a slot number and
+ * a generation. A handle whose stream is gone is ignored by every call. */
 
+#if INTPTR_MAX > 0x7fffffff
 #define FJL_MUX_BIT ((intptr_t)1 << 62)
 #define FJL_MUX_ID_SHIFT 56
+#define FJL_MUX_SLOT_BITS 24
+#define FJL_MUX_GEN_BITS 30
+#else
+#define FJL_MUX_BIT ((intptr_t)1 << 30)
+#define FJL_MUX_ID_SHIFT 27
+#define FJL_MUX_SLOT_BITS 16
+#define FJL_MUX_GEN_BITS 11
+#endif
 #define FJL_IS_MUX(x) ((x) > 0 && ((x) & FJL_MUX_BIT) != 0)
 
 typedef struct {

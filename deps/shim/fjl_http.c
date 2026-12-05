@@ -340,8 +340,11 @@ static void close_task(void *p, void *b, void *c) {
   for (fjl_conn_s *x = s->conns.next; uuids && x != &s->conns; x = x->next)
     uuids[i++] = x->uuid;
   pthread_mutex_unlock(&s->mu);
-  for (size_t j = 0; j < i; j++)
+  for (size_t j = 0; j < i; j++) {
+    if (s->http2)
+      fjl_h2_goaway(uuids[j]);
     websocket_shutdown(uuids[j], 1);
+  }
   free(uuids);
   (void)b;
   (void)c;

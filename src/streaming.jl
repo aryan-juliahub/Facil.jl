@@ -1,7 +1,7 @@
 # Streamed responses: the head goes out at once (chunked on HTTP/1.1), the body
 # is written piece by piece and the connection stays alive afterwards. Writes
-# are addressed by connection uuid, so any thread may make them; only the
-# begin step touches `h`, on the reactor.
+# are addressed by connection uuid, or by stream handle on HTTP/2, so any
+# thread may make them; only the begin step touches `h`, on the reactor.
 
 const SW_CHUNKED, SW_LAST, SW_COPY, SW_WAKE = Cint(4), Cint(8), Cint(16), Cint(32)
 const FIO_EAGER, FIO_LAZY, FIO_CORK, FIO_FLUSH = Cint(0), Cint(1), Cint(2), Cint(3)

@@ -262,6 +262,7 @@ http_sse_s *fjl_sse_upgrade(http_s *h, void *udata, void (*on_close)(void *),
     m->handle = mux->begin(h);
     if (m->handle == -1) {
       free(m);
+      http_finish(h);
       return NULL;
     }
     mux->link(m->handle, udata, on_close);

@@ -235,7 +235,7 @@ function build()
     tmp = LIBPATH * ".tmp$(getpid())"
     ldflags = ["-shared"; ["-Wl,-rpath," * d for d in unique(dirname.((libssl, libnghttp2)))]]
     Sys.isapple() && push!(ldflags, "-Wl,-install_name,@rpath/$LIBNAME")
-    run(`$cc $ldflags -o $tmp $objs $libssl $libcrypto $libnghttp2 -lz -lpthread -lm`)
+    run(`$cc $ldflags -o $tmp $objs $libssl $libcrypto $libnghttp2 -lz -lpthread -lm $(Sys.islinux() ? ["-ldl"] : String[])`)
     mv(tmp, LIBPATH; force=true)
     write(STAMP, digest * "\n")
     log("built ", LIBPATH, " (", build_id, ", ", length(objs), " objects, ", round(time() - t0; digits=1), " s)")

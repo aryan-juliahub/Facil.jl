@@ -179,7 +179,9 @@ the one you choose.
 - No per-message access to frames, and no way to send a ping yourself.
 - The client's address is [`client_address`](@ref)`(req)` in the handler
   that returns `websocket(req; ...)`; keep it for the callbacks.
-- HTTP/1.1 upgrades only (no WebSockets over HTTP/2).
+- HTTP/1.1 upgrades only (no WebSockets over HTTP/2). A browser on an
+  HTTP/2 connection opens a separate HTTP/1.1 connection for a WebSocket by
+  itself.
 
 ## See also
 
