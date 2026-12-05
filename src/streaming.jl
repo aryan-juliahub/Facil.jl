@@ -16,7 +16,7 @@ const FLUSH_AT = 64 * 1024
 const LIVE_STREAMS = Dict{UInt,Any}()
 const LIVE_STREAMS_LOCK = Threads.SpinLock()
 const NEXT_STREAM = Threads.Atomic{UInt}(0)
-const ON_GONE = Ref{Ptr{Cvoid}}(C_NULL)
+const ON_STREAM_GONE = Ref{Ptr{Cvoid}}(C_NULL)
 const ON_DRAIN = Ref{Ptr{Cvoid}}(C_NULL)
 
 # Keys double as facil.io link ids on the connection, so they carry a tag no
@@ -461,7 +461,7 @@ spawn_body(h::Ptr{Cvoid}, f) = server_inline(h) ? (Threads.@spawn f(); nothing) 
     coder = (enc === :none || head) ? nothing : stream_encoder(enc, b.level == 0 ? default_level(enc) : b.level)
     s = ResponseStream(uuid, info[] & SB_CHUNKED != 0, info[] & SB_TLS != 0, on_task, b.high_water, coder)
     s.key = register_stream!(s)
-    @ccall LIBFJL.fjl_stream_link(uuid::Int, Ptr{Cvoid}(s.key)::Ptr{Cvoid}, ON_GONE[]::Ptr{Cvoid})::Cint
+    @ccall LIBFJL.fjl_stream_link(uuid::Int, Ptr{Cvoid}(s.key)::Ptr{Cvoid}, ON_STREAM_GONE[]::Ptr{Cvoid})::Cint
     if head
         @atomic s.closed = true
         @gcsafe_ccall LIBFJL.fjl_stream_end(uuid::Int, Ptr{Cvoid}(s.key)::Ptr{Cvoid}, 0::Cint, 1::Cint)::Cvoid
@@ -492,7 +492,7 @@ function run_stream(f, s::ResponseStream)
 end
 
 function init_streaming()
-    ON_GONE[] = @cfunction(on_stream_gone, Cvoid, (Ptr{Cvoid},))
+    ON_STREAM_GONE[] = @cfunction(on_stream_gone, Cvoid, (Ptr{Cvoid},))
     ON_DRAIN[] = @cfunction(on_stream_drain, Cvoid, (Int, Ptr{Cvoid}))
     nothing
 end

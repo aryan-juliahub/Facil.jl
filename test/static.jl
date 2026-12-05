@@ -107,6 +107,10 @@ end
             @test r["content-encoding"] == "gzip"
             @test String(Facil.gunzip(r.body)) == "plain text version"
             @test String(get1(port, "/zipped.txt").body) == "plain text version"
+            r = get1(port, "/zipped.txt"; method = "HEAD", headers = ["Accept-Encoding" => "gzip"])
+            @test r.status == 200 && r["content-encoding"] == "gzip" && r["content-type"] == "text/plain; charset=utf-8"
+            @test r["content-length"] == string(filesize(joinpath(dir, "zipped.txt.gz")))
+            @test get1(port, "/zipped.txt"; method = "HEAD")["content-length"] == "18"
 
             # anything that is not a file reaches the handler, and so do other methods
             h0 = handled[]

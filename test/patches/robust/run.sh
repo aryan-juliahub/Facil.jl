@@ -49,6 +49,14 @@ up && {
   [ "$n" = 0 ] && [ "$ok" -gt 0 ]; result "range r_1m.bin ($ok cases)" $? "$(grep '^FAIL' "$W/logs/range2.txt" | head -3 | tr '\n' ';')"
   node "$W/tests/truncate.mjs" $P > "$W/logs/truncate.txt" 2>&1
   okfile "static" "$W/logs/truncate.txt"; down; }
+# A .gz sibling is sent to clients that accept gzip, for GET and HEAD alike
+for f in zipped.txt zipped zipped.tar.css; do
+  printf 'plain text version of %s\n' "$f" > "$W/public/$f"; gzip -c "$W/public/$f" > "$W/public/$f.gz"
+done
+up && {
+  node "$W/tests/gzsibling.mjs" $P > "$W/logs/gzsibling.txt" 2>&1
+  okfile "static" "$W/logs/gzsibling.txt"; down; }
+rm -f "$W/public"/zipped*
 # Path traversal: secrets beside and above the folder, dotted names inside it
 printf 'OUTSIDE-SECRET' > "$W/secret.txt"
 mkdir -p "$W/public-old" "$W/public/sub"; printf 'OUTSIDE-SECRET' > "$W/public-old/secret.txt"

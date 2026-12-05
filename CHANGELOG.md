@@ -60,6 +60,11 @@ First version. Nothing has been released or registered yet.
   [HTTP/2 guide](docs/src/guide/http2.md) names the two.
 - Framing is nghttp2, the library Julia ships (`nghttp2_jll`); Facil gains
   that dependency and no other.
+- The Router (typed and regex parameters, `group!`, middleware, `cors`),
+  `public_folder`, multipart forms, sessions, signed cookies, CSRF, `HEAD`
+  and bodiless responses are tested over HTTP/2 against their HTTP/1.1
+  answers (`test/http2_features.jl`), with several reactor threads and with
+  both protocols under load on one port.
 - Against Node's `http2` module (`bench/http2`, loopback, macOS): 1.29× to
   2.95× the requests per second with inline handlers and 1.17× to 2.06× with
   task handlers, for 13-byte and 100 KB replies on 1 to 100 connections with
@@ -73,6 +78,11 @@ First version. Nothing has been released or registered yet.
   looked up in the folder and goes to the handler instead. Before, some such
   request targets could be answered with a file from outside the folder.
   Servers with `symlinks = :inside` were not affected. facil.io patch 33.
+- A `HEAD` request for a `public_folder` file that has a `.gz` sibling, from
+  a client that accepts gzip, crashed the server process. It now gets the
+  head the `GET` gets, with `content-encoding: gzip`. HTTP/1.1 and HTTP/2
+  were both affected. A `HEAD` for a file of unknown type now also carries
+  the `application/octet-stream` its `GET` does. facil.io patch 35.
 
 ### Server
 

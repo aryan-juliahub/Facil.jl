@@ -1,0 +1,25 @@
+diff --git a/lib/facil/http/http.c b/lib/facil/http/http.c
+--- a/lib/facil/http/http.c
++++ b/lib/facil/http/http.c
+@@ -815,13 +815,18 @@
+     http_set_header(h, HTTP_HEADER_CONTENT_LENGTH, fiobj_num_new(length));
+     {
+       fio_str_info_s n = fiobj_obj2cstr(filename);
+-      uintptr_t dot = n.len - 1;
++      /* the type is that of the file asked for, not of its .gz sibling */
++      const size_t end = n.len - (is_gz ? 3 : 0);
++      uintptr_t dot = end - 1;
+       while (dot && n.data[dot] != '.')
+         dot--;
+-      FIOBJ mime = http_mimetype_find(n.data + dot + 1,
+-                                      n.len - dot - 1 - (is_gz ? 3 : 0));
++      FIOBJ mime = http_mimetype_find(n.data + dot + 1, end - dot - 1);
+       if (mime)
+         http_set_header(h, HTTP_HEADER_CONTENT_TYPE, mime);
++      if (is_gz)
++        http_set_header(h, HTTP_HEADER_CONTENT_ENCODING,
++                        fiobj_dup(HTTP_HVALUE_GZIP));
++      add_content_type(h);
+     }
+     http_finish(h);
+     return 0;

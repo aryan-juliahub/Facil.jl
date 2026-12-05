@@ -7,7 +7,7 @@ const RESULT_LOCKS = [Threads.SpinLock() for _ in 1:RESULT_SHARDS]
 const NEXT_ID = Threads.Atomic{UInt64}(0)
 const ON_RESUME = Ref{Ptr{Cvoid}}(C_NULL)
 const ON_DROP = Ref{Ptr{Cvoid}}(C_NULL)
-const ON_GONE = Ref{Ptr{Cvoid}}(C_NULL)
+const ON_CLIENT_GONE = Ref{Ptr{Cvoid}}(C_NULL)
 const DROPPED = Threads.Atomic{Int}(0)
 
 @inline shard(id::UInt64) = (id % RESULT_SHARDS) % Int + 1
@@ -276,7 +276,7 @@ end
 function init_async()
     ON_RESUME[] = @cfunction(on_resume, Cvoid, (Ptr{Cvoid}, UInt64))
     ON_DROP[] = @cfunction(on_drop, Cvoid, (UInt64,))
-    ON_GONE[] = @cfunction(on_client_gone, Cvoid, (UInt64,))
-    @ccall LIBFJL.fjl_async_init(ON_RESUME[]::Ptr{Cvoid}, ON_DROP[]::Ptr{Cvoid}, ON_GONE[]::Ptr{Cvoid})::Cvoid
+    ON_CLIENT_GONE[] = @cfunction(on_client_gone, Cvoid, (UInt64,))
+    @ccall LIBFJL.fjl_async_init(ON_RESUME[]::Ptr{Cvoid}, ON_DROP[]::Ptr{Cvoid}, ON_CLIENT_GONE[]::Ptr{Cvoid})::Cvoid
     nothing
 end
