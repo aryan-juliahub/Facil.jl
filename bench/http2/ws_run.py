@@ -2,7 +2,7 @@
 """WebSocket echo throughput over an HTTP/1.1 upgrade and over HTTP/2 streams
 (RFC 8441), against one Facil server, with the load client in wsbench.c.
 
-usage: ws_run.py [--runs 3] [--seconds 6] [--julia julia] [--port 3770] [--out ws_results.json]
+usage: ws_run.py [--runs 3] [--seconds 6] [--julia julia] [--project dir] [--port 3770] [--out ws_results.json]
 
 Every WebSocket sends a binary message, waits for its echo and sends the
 next. Waits for an idle machine (90% idle CPU) before each run and prints a
@@ -32,6 +32,7 @@ def main():
     ap.add_argument("--port", type=int, default=3770)
     ap.add_argument("--out", default=os.path.join(HERE, "ws_results.json"))
     ap.add_argument("--work", default=os.path.join(HERE, "build"))
+    ap.add_argument("--project", default=ROOT, help="Julia project that has Facil (default: this checkout)")
     a = ap.parse_args()
     os.makedirs(a.work, exist_ok=True)
     jlib = subprocess.run([a.julia, "--startup-file=no", "-e", 'print(joinpath(Sys.BINDIR, "..", "lib", "julia"))'],
@@ -40,7 +41,7 @@ def main():
     bench = os.path.join(a.work, "wsbench")
     subprocess.run(["cc", "-O2", "-I" + os.path.join(ROOT, "deps", "shim"), os.path.join(HERE, "wsbench.c"), "-o", bench,
                     lib, "-Wl,-rpath," + jlib, "-lpthread"], check=True)
-    p = start([a.julia, "--startup-file=no", "--project=" + ROOT, "-t", "1", os.path.join(HERE, "ws_server.jl"), str(a.port), "false"])
+    p = start([a.julia, "--startup-file=no", "--project=" + a.project, "-t", "1", os.path.join(HERE, "ws_server.jl"), str(a.port), "false"])
     results = {}
     try:
         for mode in ("h1", "h2"):
