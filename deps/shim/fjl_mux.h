@@ -2,10 +2,11 @@
 #define FJL_MUX_H
 
 #include "fjl.h"
+#include "fjl_http.h"
 #include <http1_body.h>
 
 /* Stream handles for protocols that carry many requests on one connection
- * (HTTP/2 today). Such a protocol gives every request an `http_s` with its
+ * (HTTP/2 and HTTP/3). Such a protocol gives every request an `http_s` with its
  * own vtable and registers the operations below; the rest of the shim then
  * reaches a response stream or a request body through a handle instead of
  * the connection's uuid. An HTTP/1.1 request has no backend: its handle is
@@ -51,6 +52,9 @@ typedef struct {
   int (*drain_notify)(intptr_t handle, size_t lowat,
                       void (*cb)(intptr_t, void *), void *udata);
   void (*body_resume)(intptr_t handle);
+  /* Optional, reactor only: the client of `h`, for a backend whose requests
+   * do not arrive on a socket of their own. */
+  int (*peer)(http_s *h, fjl_peer_s *out, int want_cert);
 } fjl_mux_ops_s;
 
 /* Registers a backend (`ops` must stay valid). Returns the id to put in its

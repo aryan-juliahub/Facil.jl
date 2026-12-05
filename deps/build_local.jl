@@ -10,7 +10,7 @@
 
 Sys.iswindows() && error("Facil.jl requires Linux or macOS (facil.io has no Windows support); on Windows use WSL2. HTTPTypes.jl works on Windows.")
 
-using Libdl, SHA, OpenSSL_jll, nghttp2_jll, Scratch, TOML
+using Libdl, SHA, OpenSSL_jll, nghttp2_jll, nghttp3_jll, Scratch, TOML
 
 const DEPS = @__DIR__
 const PROJECT = TOML.parsefile(joinpath(dirname(DEPS), "Project.toml"))
@@ -38,6 +38,12 @@ const LIBDIR = WRITABLE ? joinpath(DEPS, "usr", "lib") : joinpath(ROOT, "lib")
 const LIBNAME = "libfacil_julia." * Libdl.dlext
 const LIBPATH = joinpath(LIBDIR, LIBNAME)
 const STAMP = LIBPATH * ".sha256"
+
+# HTTP/3: ngtcp2 has no JLL, so its sources are compiled into the library.
+const NGTCP2_VERSION = "1.26.0"
+const NGTCP2_TARBALL_SHA256 = "85174d674e7f8fd911a827c6e483fd417b21b1f54d7853dac464cee446c8d35f"
+# The QUIC interface ngtcp2 drives (SSL_set_quic_tls_cbs) arrived in OpenSSL 3.5.
+const HTTP3_MIN_OPENSSL = (3, 5)
 
 const AS_SCRIPT = abspath(PROGRAM_FILE) == abspath(@__FILE__)
 const FORCE = AS_SCRIPT && "--force" in ARGS
@@ -142,6 +148,23 @@ function facil_source()
     dest
 end
 
+function ngtcp2_source()
+    dest = joinpath(BUILD, "ngtcp2-$NGTCP2_VERSION")
+    isfile(joinpath(dest, "lib", "ngtcp2_conn.c")) && return dest
+    url = "https://github.com/ngtcp2/ngtcp2/releases/download/v$NGTCP2_VERSION/ngtcp2-$NGTCP2_VERSION.tar.gz"
+    mkpath(BUILD)
+    tarball = joinpath(BUILD, "ngtcp2.tar.gz")
+    log("downloading ngtcp2 sources: ", url)
+    Base.download(url, tarball)
+    bytes2hex(open(sha256, tarball)) == NGTCP2_TARBALL_SHA256 || error("checksum mismatch for $tarball")
+    run(`tar -xzf $tarball -C $BUILD`)
+    rm(tarball)
+    dest
+end
+
+# HTTP/3 is built when the OpenSSL this Julia loads can carry QUIC.
+http3_enabled() = get(ENV, "FACIL_NO_HTTP3", "") == "" && runtime_openssl() >= HTTP3_MIN_OPENSSL
+
 function facil_commit()
     ispath(joinpath(FACIL, ".git")) || return FACIL_COMMIT[1:8]
     try
@@ -186,6 +209,8 @@ function build()
     inc_ssl = openssl_include()
     libssl, libcrypto = OpenSSL_jll.libssl_path, OpenSSL_jll.libcrypto_path
     libnghttp2 = nghttp2_jll.libnghttp2_path
+    http3 = http3_enabled()
+    libnghttp3 = http3 ? nghttp3_jll.libnghttp3_path : ""
     have_patches = isfile(joinpath(PATCHES, "apply.sh"))
 
     inputs = vcat(files_under(joinpath(FACIL, "lib")), build_inputs())
@@ -194,7 +219,7 @@ function build()
         SHA.update!(ctx, codeunits(startswith(f, FACIL) ? joinpath("facil.io", relpath(f, FACIL)) : relpath(f, DEPS)))
         SHA.update!(ctx, read(f))
     end
-    SHA.update!(ctx, codeunits(join((cc, inc_ssl, libssl, libcrypto, libnghttp2, string(Sys.ARCH)), '\0')))
+    SHA.update!(ctx, codeunits(join((cc, inc_ssl, libssl, libcrypto, libnghttp2, libnghttp3, http3 ? NGTCP2_VERSION : "no-http3", string(Sys.ARCH)), '\0')))
     digest = bytes2hex(SHA.digest!(ctx))
 
     if !FORCE && isfile(LIBPATH) && isfile(STAMP) && readchomp(STAMP) == digest
@@ -215,6 +240,23 @@ function build()
     defs = ["-DHAVE_OPENSSL", "-DFIO_TLS_FOUND", "-DFJL_BUILD_ID=\"$build_id\""]
     Sys.islinux() && append!(defs, ["-DHAVE_TM_TM_ZONE=1", "-D_LARGEFILE64_SOURCE"])
     cflags = ["-fPIC", "-O2", "-DNDEBUG", "-std=gnu11"]
+    quic = String[]
+    quic_flags = String[]
+    if http3
+        ngtcp2 = ngtcp2_source()
+        qinc = ["-I" * joinpath(ngtcp2, "lib", "includes"), "-I" * joinpath(ngtcp2, "crypto", "includes")]
+        append!(incs, qinc)
+        push!(incs, "-I" * joinpath(nghttp3_jll.artifact_dir, "include"))
+        push!(defs, "-DNGTCP2_STATICLIB")
+        quic = vcat(filter(f -> endswith(f, ".c"), readdir(joinpath(ngtcp2, "lib"); join=true)),
+                    [joinpath(ngtcp2, "crypto", "shared.c"), joinpath(ngtcp2, "crypto", "ossl", "ossl.c")])
+        quic_flags = ["-w", "-fvisibility=hidden", "-DBUILDING_NGTCP2", "-DHAVE_ARPA_INET_H", "-DHAVE_NETINET_IN_H",
+                      "-DHAVE_UNISTD_H", "-DHAVE_DECL_BE64TOH=0", "-DHAVE_DECL_BSWAP_64=0",
+                      "-I" * joinpath(ngtcp2, "lib"), "-I" * joinpath(ngtcp2, "crypto")]
+    else
+        push!(defs, "-DFJL_NO_H3")
+        log("HTTP/3 left out: needs OpenSSL $(join(HTTP3_MIN_OPENSSL, '.')) or newer, this Julia loads $(join(runtime_openssl(), '.'))")
+    end
 
     objdir = joinpath(BUILD, "obj")
     rm(objdir; force=true, recursive=true)
@@ -229,13 +271,18 @@ function build()
         push!(jobs, `$cc $cflags $warn $defs $incs -c $f -o $o`)
         push!(objs, o)
     end
+    for (i, f) in enumerate(quic)
+        o = joinpath(objdir, string("q", i, "_", splitext(basename(f))[1], ".o"))
+        push!(jobs, `$cc $cflags $quic_flags $defs $incs -c $f -o $o`)
+        push!(objs, o)
+    end
     compile_all(cc, jobs)
 
     mkpath(LIBDIR)
     tmp = LIBPATH * ".tmp$(getpid())"
-    ldflags = ["-shared"; ["-Wl,-rpath," * d for d in unique(dirname.((libssl, libnghttp2)))]]
+    ldflags = ["-shared"; ["-Wl,-rpath," * d for d in unique(dirname.(http3 ? (libssl, libnghttp2, libnghttp3) : (libssl, libnghttp2)))]]
     Sys.isapple() && push!(ldflags, "-Wl,-install_name,@rpath/$LIBNAME")
-    run(`$cc $ldflags -o $tmp $objs $libssl $libcrypto $libnghttp2 -lz -lpthread -lm $(Sys.islinux() ? ["-ldl"] : String[])`)
+    run(`$cc $ldflags -o $tmp $objs $libssl $libcrypto $libnghttp2 $(http3 ? [libnghttp3] : String[]) -lz -lpthread -lm $(Sys.islinux() ? ["-ldl"] : String[])`)
     mv(tmp, LIBPATH; force=true)
     write(STAMP, digest * "\n")
     log("built ", LIBPATH, " (", build_id, ", ", length(objs), " objects, ", round(time() - t0; digits=1), " s)")

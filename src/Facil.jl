@@ -65,7 +65,7 @@ export json_response
               :ischunked, :BodyAborted, :pending_bodies, :json_bytes, :json_value, :wait_drain,
               :write_comment, :mime_type, :register_mime!, :compressible_type, :compress_response,
               :gzip, :zstd, :brotli, :connections, :drain_server!, :gc_headroom!, :paused_requests,
-              :pinned_bodies, :live_streams, :test_request, :test_response, :http2_stats,
+              :pinned_bodies, :live_streams, :test_request, :test_response, :http2_stats, :http3_stats, :http3_available,
               :sign, :unsign, :secure_compare, :random_secret, :safe_filename, :multipart_body,
               :load_session, :save_session!, :delete_session!))
 end

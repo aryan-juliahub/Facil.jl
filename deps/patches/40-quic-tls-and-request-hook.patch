@@ -1,0 +1,113 @@
+diff --git a/lib/facil/http/http_internal.c b/lib/facil/http/http_internal.c
+--- a/lib/facil/http/http_internal.c
++++ b/lib/facil/http/http_internal.c
+@@ -20,11 +20,18 @@
+   http_h2c_upgrade_hook = hook;
+ }
+ 
++static void (*http_request_hook)(http_s *h, http_settings_s *settings);
++void http_request_hook_set(void (*hook)(http_s *h, http_settings_s *settings)) {
++  http_request_hook = hook;
++}
++
+ void http_on_request_handler______internal(http_s *h,
+                                            http_settings_s *settings) {
+   if (!http_upgrade_hash)
+     http_upgrade_hash = fiobj_hash_string("upgrade", 7);
+   h->udata = settings->udata;
++  if (http_request_hook)
++    http_request_hook(h, settings);
+ 
+   static uint64_t host_hash = 0;
+   if (!host_hash)
+diff --git a/lib/facil/http/http_internal.h b/lib/facil/http/http_internal.h
+--- a/lib/facil/http/http_internal.h
++++ b/lib/facil/http/http_internal.h
+@@ -160,6 +160,9 @@
+  * HTTP/1.1. Without a hook such a request is served as HTTP/1.1. */
+ void http_h2c_upgrade_hook_set(int (*hook)(http_s *h,
+                                            http_settings_s *settings));
++/** Called for every request before it is routed (static file, upgrade or
++ * `on_request`), on any protocol. It may set response headers. */
++void http_request_hook_set(void (*hook)(http_s *h, http_settings_s *settings));
+ /** Called when a new connection opens with the HTTP/2 preface (or the start
+  * of it). Returns 0 after attaching its own protocol and consuming `data`;
+  * any other value closes the connection. */
+diff --git a/lib/facil/tls/fio_tls.h b/lib/facil/tls/fio_tls.h
+--- a/lib/facil/tls/fio_tls.h
++++ b/lib/facil/tls/fio_tls.h
+@@ -123,6 +123,22 @@
+ void *fio_tls_ctx(fio_tls_s *tls);
+ 
+ /**
++ * Returns a new `SSL` for a QUIC connection, made from the default context:
++ * the certificates, the trust settings and the choice by server name are
++ * those of the TCP listener. No socket is involved; the caller drives the
++ * handshake and frees the object. `udata` (not NULL) is handed to the ALPN
++ * function below.
++ */
++void *fio_tls_quic_ssl(fio_tls_s *tls, void *udata);
++
++/** Sets the function that picks the ALPN protocol of every QUIC `SSL`; it
++ * returns what an OpenSSL ALPN selection callback returns. */
++void fio_tls_quic_alpn_set(int (*select)(void *udata, const unsigned char **out,
++                                         unsigned char *outlen,
++                                         const unsigned char *in,
++                                         unsigned int inlen));
++
++/**
+  * The certificate the peer of a TLS connection presented, as PEM text in a
+  * `malloc` block the caller frees, or NULL (no TLS, no certificate, or the
+  * handshake is not done). Call from a task that holds the connection.
+diff --git a/lib/facil/tls/fio_tls_openssl.c b/lib/facil/tls/fio_tls_openssl.c
+--- a/lib/facil/tls/fio_tls_openssl.c
++++ b/lib/facil/tls/fio_tls_openssl.c
+@@ -556,12 +556,21 @@
+                 fio_str_info(&alpn->name).data, (void *)c->uuid);
+   alpn_select(alpn, c->uuid, c->alpn_arg);
+ }
++static int fio_tls_quic_index = -1;
++static int (*fio_tls_quic_alpn)(void *udata, const unsigned char **out,
++                                unsigned char *outlen, const unsigned char *in,
++                                unsigned int inlen);
++
+ static int fio_tls_alpn_selector_cb(SSL *ssl, const unsigned char **out,
+                                     unsigned char *outlen,
+                                     const unsigned char *in, unsigned int inlen,
+                                     void *tls_) {
+   fio_tls_s *tls = tls_;
+   alpn_s *alpn;
++  void *quic =
++      fio_tls_quic_index < 0 ? NULL : SSL_get_ex_data(ssl, fio_tls_quic_index);
++  if (quic)
++    return fio_tls_quic_alpn(quic, out, outlen, in, inlen);
+   fio_tls_connection_s *c = SSL_get_ex_data(ssl, 0);
+   c->alpn_ok = 1;
+ 
+@@ -1378,6 +1387,26 @@
+ /** Returns the default `SSL_CTX`. A rebuild replaces it. */
+ void *fio_tls_ctx(fio_tls_s *tls) { return tls ? tls->ctx : NULL; }
+ 
++void fio_tls_quic_alpn_set(int (*select)(void *udata, const unsigned char **out,
++                                         unsigned char *outlen,
++                                         const unsigned char *in,
++                                         unsigned int inlen)) {
++  if (fio_tls_quic_index < 0)
++    fio_tls_quic_index = SSL_get_ex_new_index(0, NULL, NULL, NULL, NULL);
++  fio_tls_quic_alpn = select;
++}
++
++void *fio_tls_quic_ssl(fio_tls_s *tls, void *udata) {
++  if (!tls || !udata || fio_tls_quic_index < 0 || !fio_tls_quic_alpn)
++    return NULL;
++  fio_lock(&tls->lock);
++  SSL *ssl = tls->ctx ? SSL_new(tls->ctx) : NULL;
++  fio_unlock(&tls->lock);
++  if (ssl)
++    SSL_set_ex_data(ssl, fio_tls_quic_index, udata);
++  return ssl;
++}
++
+ char *fio_tls_peer_cert_pem(intptr_t uuid, size_t *len) {
+   *len = 0;
+   fio_tls_connection_s *c = fio_rw_hook_udata(uuid, &FIO_TLS_HOOKS);

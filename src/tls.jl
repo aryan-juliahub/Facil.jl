@@ -306,3 +306,6 @@ function check_tls_options(tls, opts)
         throw(ArgumentError("HTTPS needs reactors = 1: TLS connections are not safe on several reactor threads (got reactors = $(opts.reactors))"))
     nothing
 end
+
+# QUIC carries TLS 1.3 only.
+http3_tls_ok(tls) = !(tls isa TLSConfig) || tls.max_version == 0 || tls.max_version >= 0x0304

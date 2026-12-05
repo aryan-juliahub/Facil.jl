@@ -7,7 +7,7 @@
 #include <stdint.h>
 
 #define FJL_VERSION "0.1.0"
-#define FJL_ABI 6
+#define FJL_ABI 7
 
 #ifndef FJL_BUILD_ID
 #define FJL_BUILD_ID "unknown"
@@ -81,6 +81,18 @@ typedef struct {
   uint32_t h2_max_header_list_size;
   uint32_t h2_reset_burst;
   uint32_t h2_reset_rate;
+  /* HTTP/3 on a UDP socket of the same port: `http3` 0 leaves it off, and it
+   * needs `tls`. Zero limits take their defaults (see fjl_h3_opts_s).
+   * `alt_svc_max_age` is the lifetime, in seconds, of the Alt-Svc header
+   * that HTTP/1.1 and HTTP/2 responses then carry; 0 sends none. */
+  uint32_t http3;
+  uint32_t h3_max_concurrent_streams;
+  uint32_t h3_initial_window_size;
+  uint32_t h3_connection_window_size;
+  uint32_t h3_max_header_list_size;
+  uint32_t h3_retry;
+  uint32_t h3_max_connections;
+  uint32_t alt_svc_max_age;
 } fjl_listen_s;
 
 /* Opens a listener on the reactor; call->result is its uuid, or -1 with

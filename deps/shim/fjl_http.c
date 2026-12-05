@@ -3,6 +3,7 @@
 #endif
 #include "fjl_http.h"
 #include "fjl_h2.h"
+#include "fjl_h3.h"
 #include "fjl_mux.h"
 
 #include <http1.h>
@@ -15,6 +16,7 @@
 #include <netdb.h>
 #include <pthread.h>
 #include <stdatomic.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
@@ -43,6 +45,11 @@ struct fjl_server_s {
   int sweep_again;
   int http2;
   fjl_h2_opts_s h2;
+  int http3;
+  fjl_h3_opts_s h3o;
+  fjl_h3_s *h3;
+  uint32_t alt_svc_max_age;
+  FIOBJ alt_svc; /* the Alt-Svc value responses carry while HTTP/3 is served */
 };
 
 #define FJL_RELEASE_GRACE_MS 2000
@@ -78,6 +85,21 @@ static int h2_preface(intptr_t uuid, http_settings_s *st, const void *data,
                                                                         : -1;
 }
 
+static int is_draining(http_settings_s *st);
+
+/* Tells clients of every protocol that the server also speaks HTTP/3. */
+static void advertise_h3(http_s *h, http_settings_s *st) {
+  static FIOBJ name;
+  fjl_server_s *s = server_of(st);
+  if (!s || !s->alt_svc || is_draining(st))
+    return;
+  if (!name) {
+    name = fiobj_str_new("alt-svc", 7);
+    fiobj_obj2hash(name);
+  }
+  http_set_header(h, name, fiobj_dup(s->alt_svc));
+}
+
 __attribute__((constructor)) static void fjl_http2_hooks(void) {
   http_h2c_upgrade_hook_set(h2c_upgrade);
   http1_h2_preface_hook_set(h2_preface);
@@ -105,6 +127,18 @@ fjl_server_s *fjl_http_server_new(const fjl_listen_s *o,
       .reset_burst = o->h2_reset_burst,
       .reset_rate = o->h2_reset_rate,
   };
+  s->http3 = o->http3 != 0 && o->tls && fjl_h3_available();
+  s->h3o = (fjl_h3_opts_s){
+      .max_concurrent_streams = o->h3_max_concurrent_streams,
+      .initial_window_size = o->h3_initial_window_size,
+      .connection_window_size = o->h3_connection_window_size,
+      .max_header_list_size = o->h3_max_header_list_size,
+      .retry = o->h3_retry,
+      .max_connections = o->h3_max_connections,
+  };
+  s->alt_svc_max_age = o->alt_svc_max_age;
+  if (s->http3)
+    http_request_hook_set(advertise_h3);
   st->max_header_size = o->max_header_size ? o->max_header_size : 32 * 1024;
   st->max_body_size = o->max_body_size ? o->max_body_size : HTTP_DEFAULT_BODY_LIMIT;
   st->max_clients = o->max_clients;
@@ -134,6 +168,8 @@ void fjl_http_server_free(fjl_server_s *s) {
   if (!s)
     return;
   pthread_mutex_destroy(&s->mu);
+  fjl_h3_release(s->h3);
+  fiobj_free(s->alt_svc);
   if (s->settings.tls)
     fio_tls_destroy(s->settings.tls);
   free((void *)s->settings.public_folder);
@@ -148,7 +184,7 @@ size_t fjl_http_connections(fjl_server_s *s) {
   pthread_mutex_lock(&s->mu);
   size_t n = s->nconns;
   pthread_mutex_unlock(&s->mu);
-  return n;
+  return n + fjl_h3_connections(s->h3);
 }
 
 static void release_noop(void *s) { (void)s; }
@@ -269,8 +305,16 @@ static void listener_finish(intptr_t uuid, void *udata) {
   }
 }
 
+static void h3_finished(void *udata) { server_unref(udata); }
+
 static intptr_t listen_now(fjl_server_s *s, const char *address,
                            const char *port) {
+  if (s->http3) {
+    s->h3 = fjl_h3_listen(address, port, &s->settings, &s->h3o, h3_finished, s);
+    if (!s->h3)
+      return -1;
+    atomic_fetch_add(&s->refs, 1);
+  }
   if (s->settings.tls)
     fio_tls_alpn_add(s->settings.tls, "http/1.1", tls_open, NULL, NULL);
   if (s->settings.tls && s->http2)
@@ -278,6 +322,21 @@ static intptr_t listen_now(fjl_server_s *s, const char *address,
   intptr_t r = fio_listen(.port = port, .address = address,
                           .tls = s->settings.tls, .on_open = conn_open,
                           .on_finish = listener_finish, .udata = s);
+  if (r < 0 && s->h3) {
+    const int err = errno;
+    fjl_h3_abort(s->h3);
+    fjl_h3_release(s->h3);
+    s->h3 = NULL;
+    atomic_fetch_sub(&s->refs, 1);
+    errno = err;
+  }
+  if (r >= 0 && s->h3 && s->alt_svc_max_age) {
+    char v[64];
+    const int n = snprintf(v, sizeof(v), "h3=\":%s\"; ma=%u", port,
+                           (unsigned)s->alt_svc_max_age);
+    if (n > 0 && (size_t)n < sizeof(v))
+      s->alt_svc = fiobj_str_new(v, (size_t)n);
+  }
   if (r >= 0) {
     s->listener = r;
     if (s->max_pending) {
@@ -346,6 +405,7 @@ static void close_task(void *p, void *b, void *c) {
     websocket_shutdown(uuids[j], 1);
   }
   free(uuids);
+  fjl_h3_close(s->h3);
   (void)b;
   (void)c;
 }
@@ -456,6 +516,7 @@ static void drain_task(void *p, void *secs, void *c) {
       fjl_h2_goaway(x->uuid);
   }
   pthread_mutex_unlock(&s->mu);
+  fjl_h3_drain(s->h3);
   (void)c;
 }
 
@@ -697,6 +758,9 @@ int fjl_req_peer(http_s *h, fjl_peer_s *out, int want_cert) {
   out->cert_len = 0;
   if (!h || IS_FAKE(h) || HTTP_INVALID_HANDLE(h) || !h->private_data.flag)
     return -1;
+  const fjl_mux_ops_s *mux = fjl_mux_of(h);
+  if (mux && mux->peer)
+    return mux->peer(h, out, want_cert);
   const intptr_t uuid = ((http_fio_protocol_s *)h->private_data.flag)->uuid;
   fio_str_info_s a = fio_peer_addr(uuid);
   if (!a.data)

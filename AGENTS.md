@@ -183,7 +183,7 @@ keyword throws an `ArgumentError` that names the closest valid one.
 | `src/signing.jl`, `sessions.jl` | HMAC-SHA256 signing (`Facil.sign`, signed cookies, `Facil.secure_compare`); the `sessions` middleware, `SessionStore` and `MemoryStore`, `csrf`. Pure Julia. |
 | `src/precompile.jl` | PrecompileTools workload, including `serve!`'s keyword path. |
 | `deps/facil.io` | facil.io at commit `51287473`, unpacked by `deps/fetch_facil.sh`. Not in git (ignored). Never edited. |
-| `deps/patches/` | 34 patches, applied in the order of `series` by `apply.sh` to a copy. `README.md` has one row per patch. |
+| `deps/patches/` | 35 patches, applied in the order of `series` by `apply.sh` to a copy. `README.md` has one row per patch. |
 | `deps/shim/` | `fjl_*.c/h`: the C layer Julia calls (`fjl.h` holds `FJL_ABI`, currently 6). `fjl_async.c` also watches connections for `isconnected`. `fjl_h2.c` is the HTTP/2 protocol (nghttp2; its 1.52 header is in `deps/shim/nghttp2`), and `fjl_mux.h` the stream handles it registers. |
 | `deps/build_local.jl` | Builds `deps/usr/lib/libfacil_julia.{dylib,so}` from the patched copy plus the shim. `src/libfjl.jl` includes it and runs it when Facil is precompiled. |
 | `deps/build_tarballs.jl`, `deps/yggdrasil/` | Packaging for a future `facil_julia_jll`. |

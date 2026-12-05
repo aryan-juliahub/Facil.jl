@@ -21,6 +21,13 @@ mutable struct ServerOptions
     const http2_max_frame_size::Int
     const http2_initial_window_size::Int
     const http2_connection_window_size::Int
+    const http3::Bool
+    const http3_max_concurrent_streams::Int
+    const http3_initial_window_size::Int
+    const http3_connection_window_size::Int
+    const http3_max_connections::Int
+    const http3_retry::Symbol
+    const alt_svc_max_age::Int
 end
 
 ServerOptions(; kw...) = (check_keywords(kw); server_options(Dict{Symbol,Any}(kw)))
@@ -48,6 +55,18 @@ function server_options(kw::Dict{Symbol,Any})
     16384 <= h2_frame <= 16777215 || throw(ArgumentError("http2_max_frame_size must be between 16384 and 16777215 bytes"))
     1 <= h2_window <= 2^31 - 1 || throw(ArgumentError("http2_initial_window_size must be between 1 and 2^31 - 1 bytes"))
     65535 <= h2_conn_window <= 2^31 - 1 || throw(ArgumentError("http2_connection_window_size must be between 65535 and 2^31 - 1 bytes"))
+    http3 = get(kw, :http3, false)::Bool
+    h3_streams = get(kw, :http3_max_concurrent_streams, 100)::Integer
+    h3_window = get(kw, :http3_initial_window_size, 1024 * 1024)::Integer
+    h3_conn_window = get(kw, :http3_connection_window_size, 4 * 1024 * 1024)::Integer
+    h3_conns = get(kw, :http3_max_connections, 10_000)::Integer
+    h3_retry = http3_retry_mode(get(kw, :http3_retry, :auto))
+    alt_svc_max_age = get(kw, :alt_svc_max_age, 86_400)::Integer
+    1 <= h3_streams <= 2^31 - 1 || throw(ArgumentError("http3_max_concurrent_streams must be between 1 and 2^31 - 1"))
+    1024 <= h3_window <= 2^31 - 1 || throw(ArgumentError("http3_initial_window_size must be between 1024 and 2^31 - 1 bytes"))
+    h3_window <= h3_conn_window <= 2^31 - 1 || throw(ArgumentError("http3_connection_window_size must be between http3_initial_window_size and 2^31 - 1 bytes"))
+    1 <= h3_conns <= 2^31 - 1 || throw(ArgumentError("http3_max_connections must be between 1 and 2^31 - 1"))
+    0 <= alt_svc_max_age <= 2^31 - 1 || throw(ArgumentError("alt_svc_max_age must be between 0 (no Alt-Svc header) and 2^31 - 1 seconds"))
     reactors >= 1 || throw(ArgumentError("reactors must be at least 1"))
     max_header_size >= 1024 || throw(ArgumentError("max_header_size must be at least 1024 bytes"))
     max_body_size >= 0 || throw(ArgumentError("max_body_size must not be negative"))
@@ -58,7 +77,15 @@ function server_options(kw::Dict{Symbol,Any})
     shutdown_grace >= 0 || throw(ArgumentError("shutdown_grace must not be negative"))
     ServerOptions(inline, reactors, max_header_size, max_body_size, timeout, verbose,
                   body_in_memory, before_body, header_timeout, max_pending_output, shutdown_grace,
-                  http2, h2_streams, h2_frame, h2_window, h2_conn_window)
+                  http2, h2_streams, h2_frame, h2_window, h2_conn_window,
+                  http3, h3_streams, h3_window, h3_conn_window, h3_conns, h3_retry, alt_svc_max_age)
+end
+
+function http3_retry_mode(x)
+    x === :auto && return :auto
+    x === true && return :always
+    x === false && return :never
+    throw(ArgumentError("http3_retry must be :auto, true or false"))
 end
 
 const SERVE_KEYWORDS = (fieldnames(ServerOptions)..., :tls, :public_folder, :dotfiles, :symlinks,
@@ -312,6 +339,65 @@ function http2_stats()
     @ccall LIBFJL.fjl_h2_stats(out::Ptr{UInt64})::Cvoid
     (connections = Int(out[1]), open = Int(out[2]), streams = Int(out[3]), requests = Int(out[4]),
      resets = Int(out[5]), abuse = Int(out[6]), goaways = Int(out[7]), refused = Int(out[8]))
+end
+
+"""
+    Facil.http3_available() -> Bool
+
+Whether the C library was built with HTTP/3. It is when the OpenSSL that
+Julia loads is 3.5 or newer; `serve!(...; http3 = true)` throws otherwise.
+
+# Examples
+```jldoctest
+julia> using Facil
+
+julia> Facil.http3_available() isa Bool
+true
+```
+"""
+http3_available() = (@ccall LIBFJL.fjl_h3_available()::Cint) != 0
+
+"""
+    Facil.http3_stats() -> NamedTuple
+
+Counters of the HTTP/3 (QUIC) connections of every server in the process,
+since it started:
+
+| Field | Counts |
+|:--|:--|
+| `connections` | QUIC connections accepted (a handshake was started) |
+| `open` | QUIC connections open now |
+| `handshakes` | handshakes completed |
+| `streams` | request streams clients opened |
+| `requests` | requests handed to a handler or answered from `public_folder` |
+| `resets` | request streams the client cancelled |
+| `abuse` | connections ended for excessive load (`H3_EXCESSIVE_LOAD`) |
+| `goaways` | `GOAWAY` frames sent |
+| `retries` | Retry packets sent (address validation) |
+| `stateless_resets` | stateless resets sent for packets of unknown connections |
+| `version_negotiations` | Version Negotiation packets sent |
+| `datagrams_in`, `datagrams_out` | UDP datagrams received and sent |
+| `bytes_in`, `bytes_out` | UDP payload bytes received and sent |
+| `send_blocked` | sends the socket refused for the moment and that were retried |
+
+All zero when HTTP/3 was never enabled. See the [HTTP/3 guide](@ref http3-guide).
+
+# Examples
+```jldoctest
+julia> using Facil
+
+julia> Facil.http3_stats().open >= 0
+true
+```
+"""
+function http3_stats()
+    out = zeros(UInt64, 16)
+    @ccall LIBFJL.fjl_h3_stats(out::Ptr{UInt64})::Cvoid
+    (connections = Int(out[1]), open = Int(out[2]), handshakes = Int(out[3]), streams = Int(out[4]),
+     requests = Int(out[5]), resets = Int(out[6]), abuse = Int(out[7]), goaways = Int(out[8]),
+     retries = Int(out[9]), stateless_resets = Int(out[10]), version_negotiations = Int(out[11]),
+     datagrams_in = Int(out[12]), datagrams_out = Int(out[13]), bytes_in = Int(out[14]),
+     bytes_out = Int(out[15]), send_blocked = Int(out[16]))
 end
 
 function on_request(h::Ptr{Cvoid})
@@ -602,6 +688,7 @@ function start_server(@nospecialize(handler), h::String, port::Int, kw::Dict{Sym
     folder_flags = static_flags(dotfiles, symlinks) |
                    (cache_control === nothing ? PUBLIC_NO_CACHE_CONTROL : 0x00)
     tls === nothing || check_tls_options(tls, opts)
+    opts.http3 && check_http3(tls)
     0 <= port <= 65535 || throw(ArgumentError("port must be in 0:65535"))
     occursin('\0', h) && throw(ArgumentError("host must not contain NUL"))
     ensure_reactor(; threads = opts.reactors)
@@ -621,6 +708,13 @@ function start_server(@nospecialize(handler), h::String, port::Int, kw::Dict{Sym
                            h2_max_frame_size = opts.http2_max_frame_size,
                            h2_initial_window_size = opts.http2_initial_window_size,
                            h2_connection_window_size = opts.http2_connection_window_size,
+                           http3 = opts.http3,
+                           h3_max_concurrent_streams = opts.http3_max_concurrent_streams,
+                           h3_initial_window_size = opts.http3_initial_window_size,
+                           h3_connection_window_size = opts.http3_connection_window_size,
+                           h3_max_connections = opts.http3_max_connections,
+                           h3_retry = opts.http3_retry === :always ? 1 : opts.http3_retry === :never ? 2 : 0,
+                           alt_svc_max_age = opts.alt_svc_max_age,
                            public_folder = folder === nothing ? Ptr{UInt8}(C_NULL) : pointer(folder),
                            public_folder_flags = folder_flags,
                            cache_control = cache_control isa String ? pointer(cache_control) : Ptr{UInt8}(C_NULL))
@@ -638,6 +732,13 @@ function start_server(@nospecialize(handler), h::String, port::Int, kw::Dict{Sym
         throw(SystemError("Facil: listening on $h:$p", err))
     end
     error("Facil: no free port on $(repr(h)) after $attempts attempts")
+end
+
+function check_http3(tls)
+    tls === nothing && throw(ArgumentError("http3 = true needs tls: HTTP/3 has no unencrypted form"))
+    http3_available() || throw(ArgumentError("http3 = true needs OpenSSL 3.5 or newer; this Julia loads an older one, so Facil's C library was built without HTTP/3"))
+    http3_tls_ok(tls) || throw(ArgumentError("http3 = true needs TLS 1.3; this TLSConfig allows nothing newer than TLS 1.2"))
+    nothing
 end
 
 const GC_HEADROOM = Ref{Vector{UInt8}}(UInt8[])
