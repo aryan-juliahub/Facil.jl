@@ -173,7 +173,7 @@ those frames before they are processed and ends the connection with
 | CONTINUATION flood (CVE-2024-28182 and others) | A request head may span 16 `CONTINUATION` frames and four times `max_header_size` (at least 64 KiB) of compressed bytes. |
 | HPACK bomb: a small frame that expands into huge headers | Decoding stops storing fields at `max_header_size` (the request gets `431`) and ends the connection at four times that. |
 | `PING`, `SETTINGS`, `PRIORITY` and empty-frame floods (CVE-2019-9512, -9513, -9515, -9518) | These frames, unknown frame types and frames nghttp2 rejects share a budget of 1000 at once and 100 per second. Unanswered acknowledgements are capped as well. |
-| Slow or stalled reader (CVE-2019-9511, -9517): large responses requested, nothing read | Responses wait in bounded queues; a connection over `max_pending_output` that does not drain is closed. |
+| Slow or stalled reader (CVE-2019-9511, -9517): large responses requested, nothing read | A stream stays open until its response is sent, so a connection holds at most `http2_max_concurrent_streams` unsent responses; one with more than `max_pending_output` bytes waiting that does not drain for about 3 seconds is closed. |
 | Slow sender | A connection with nothing in progress is closed after `timeout` seconds without bytes. |
 | Frames on a stream the client already closed | Connection error (`STREAM_CLOSED`), as the protocol requires. |
 

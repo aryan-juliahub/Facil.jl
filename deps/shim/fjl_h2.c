@@ -61,6 +61,7 @@ struct h2_stream_s {
   uint8_t rst_after; /* response ends before the request did */
   uint8_t hdr_over;
   uint8_t abort_req;
+  uint8_t in_handler; /* its handler is being called right now */
   uint16_t reject;
   uint32_t hdr_count;
   size_t hdr_bytes;
@@ -380,10 +381,15 @@ static void body_abort(h2_stream_s *s) {
     cfg->on_abort(s->body.udata, s->body.mode);
 }
 
-static void stream_free(h2_stream_s *s) {
-  slot_release(s);
+static void stream_unlink(h2_stream_s *s) {
   s->prev->next = s->next;
   s->next->prev = s->prev;
+  s->next = s->prev = s;
+}
+
+static void stream_free(h2_stream_s *s) {
+  slot_release(s);
+  stream_unlink(s);
   out_clear(s);
   if (s->body.mode == HTTP1_BODY_MALLOC)
     free(s->body.data);
@@ -1472,11 +1478,18 @@ static void h2_dispatch(h2_conn_s *c) {
       c->napp++;
       s->body.delivered = 1;
       atomic_fetch_add(&st_requests, 1);
+      s->in_handler = 1;
       UNLOCK(c);
       http_on_request_handler______internal(&s->h, c->p.settings);
       LOCK(c);
+      s->in_handler = 0;
       if (s->app && !s->paused)
         http_finish(&s->h);
+      if (c->dead && s->app) {
+        /* closed under the handler: a paused request is never resumed */
+        s->app = 0;
+        s->holds--;
+      }
     }
     stream_drop(s);
   }
@@ -1590,7 +1603,14 @@ static void h2_on_close(intptr_t uuid, fio_protocol_s *pr) {
   while (c->streams.next != &c->streams) {
     h2_stream_s *s = c->streams.next;
     stream_dead(s);
-    stream_free(s);
+    if (s->in_handler) {
+      /* the dispatching thread frees it when the handler returns */
+      stream_unlink(s);
+      s->touched = 0;
+      s->holds = 1 + (s->app != 0);
+    } else {
+      stream_free(s);
+    }
   }
   nghttp2_session_del(c->session);
   c->session = NULL;
@@ -1760,9 +1780,12 @@ static void conn_settings(h2_conn_s *c) {
                                         (int32_t)c->o.connection_window_size);
 }
 
+/* Runs under the lock of the protocol being replaced, not this one's: the
+ * new connection may close on another thread meanwhile, hence the reference. */
 static void conn_start(h2_conn_s *c, const void *data, size_t len) {
   atomic_fetch_add(&st_conns, 1);
   atomic_fetch_add(&st_open, 1);
+  atomic_fetch_add(&c->refs, 1);
   fio_attach(c->p.uuid, &c->p.protocol);
   fio_timeout_set(c->p.uuid, c->p.settings->timeout);
   LOCK(c);
@@ -1772,6 +1795,7 @@ static void conn_start(h2_conn_s *c, const void *data, size_t len) {
   h2_pump(c);
   h2_maybe_close(c);
   UNLOCK(c);
+  conn_unref(c);
 }
 
 fio_protocol_s *fjl_h2_attach(intptr_t uuid, http_settings_s *settings,
