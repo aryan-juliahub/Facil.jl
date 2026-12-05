@@ -7,7 +7,7 @@
 #include <stdint.h>
 
 #define FJL_VERSION "0.1.0"
-#define FJL_ABI 5
+#define FJL_ABI 6
 
 #ifndef FJL_BUILD_ID
 #define FJL_BUILD_ID "unknown"
@@ -71,6 +71,16 @@ typedef struct {
   uint8_t public_folder_flags; /* HTTP_PUBLIC_* */
   /* cache-control for public_folder files; NULL keeps facil.io's default */
   const char *cache_control;
+  /* HTTP/2: `http2` 0 leaves the server on HTTP/1.1 only; the limits take
+   * their defaults when 0 (see fjl_h2_opts_s). */
+  uint32_t http2;
+  uint32_t h2_max_concurrent_streams;
+  uint32_t h2_max_frame_size;
+  uint32_t h2_initial_window_size;
+  uint32_t h2_connection_window_size;
+  uint32_t h2_max_header_list_size;
+  uint32_t h2_reset_burst;
+  uint32_t h2_reset_rate;
 } fjl_listen_s;
 
 /* Opens a listener on the reactor; call->result is its uuid, or -1 with

@@ -24,6 +24,7 @@
         "WebSockets" => "guide/websockets.md",
         "Pub/sub" => "guide/pubsub.md",
         "HTTPS" => "guide/tls.md",
+        "HTTP/2" => "guide/http2.md",
         "Timers" => "guide/timers.md",
         "Shutdown and signals" => "guide/shutdown.md",
         "Errors and logging" => "guide/errors.md",

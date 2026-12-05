@@ -133,9 +133,10 @@ way to end it, and it is the end `EventSource` expects.
 ## Limits
 
 - Event streams are never compressed, whatever `compress` says.
-- Each open stream holds a connection and a task. Browsers allow only six
-  HTTP/1.1 connections per host, shared by all tabs; Facil has no HTTP/2 to
-  lift that.
+- Each open stream holds a task, and over HTTP/1.1 a connection. Browsers
+  allow only six HTTP/1.1 connections per host, shared by all tabs. Over
+  [HTTP/2](http2.md), which browsers use with HTTPS, event streams share one
+  connection and the limit is `http2_max_concurrent_streams` (100).
 - [`Facil.live_streams`](@ref)`()` counts open event streams and streamed
   responses, for monitoring.
 

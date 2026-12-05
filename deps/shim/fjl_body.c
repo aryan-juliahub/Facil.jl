@@ -1,4 +1,5 @@
 #include "fjl_body.h"
+#include "fjl_mux.h"
 
 #include <http_internal.h>
 
@@ -18,7 +19,22 @@ int fjl_body_configure(void (*on_headers)(http_s *, int64_t,
   return 0;
 }
 
+int fjl_body_info(http_s *h, http1_body_info_s *out) {
+  const fjl_mux_ops_s *mux = fjl_mux_of(h);
+  return mux ? mux->body_info(h, out) : http1_body_info(h, out);
+}
+
+intptr_t fjl_body_uuid(http_s *h) {
+  const fjl_mux_ops_s *mux = fjl_mux_of(h);
+  return mux ? mux->handle(h) : http1_body_uuid(h);
+}
+
 void fjl_body_resume(intptr_t uuid) {
+  const fjl_mux_ops_s *mux = fjl_mux_by_handle(uuid);
+  if (mux) {
+    mux->body_resume(uuid);
+    return;
+  }
   http1_body_resume(uuid);
   fjl_wake();
 }

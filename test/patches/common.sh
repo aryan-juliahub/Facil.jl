@@ -1,5 +1,5 @@
 # Server helpers for the patch suites. Sourced by each suite's run.sh.
-# Ports 3400-3419 only. A started server is killed by its own pid only.
+# Ports 3400-3419, and 3745-3749 for the h2 suite. A started server is killed by its own pid only.
 T=${T:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
 . "$T/env.sh"
 export NODE_NO_WARNINGS=1
@@ -12,7 +12,7 @@ port_owner() { lsof -nP -t -iTCP:"$1" -sTCP:LISTEN 2>/dev/null | head -1; }
 # port is taken, the server dies, or another process owns the listener.
 srv_start() {
   local log=$1 port=$2 probe=$3 i; shift 3
-  case $port in 340[0-9]|341[0-9]) ;; *) echo "port $port outside 3400-3419" >&2; return 1 ;; esac
+  case $port in 340[0-9]|341[0-9]|374[5-9]) ;; *) echo "port $port outside 3400-3419 and 3745-3749" >&2; return 1 ;; esac
   port_free "$port" || { echo "port $port taken by pid $(port_owner "$port")" >&2; return 1; }
   "$@" > "$log" 2>&1 &
   SRV_PID=$!

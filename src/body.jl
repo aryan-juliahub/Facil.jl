@@ -615,7 +615,7 @@ end
 
 function body_info(h::Ptr{Cvoid})
     r = Ref{BodyInfoC}()
-    @ccall LIBFJL.http1_body_info(h::Ptr{Cvoid}, r::Ptr{BodyInfoC})::Cint
+    @ccall LIBFJL.fjl_body_info(h::Ptr{Cvoid}, r::Ptr{BodyInfoC})::Cint
     r[]
 end
 
@@ -755,7 +755,7 @@ function plan_body!(@nospecialize(srv::Server), h::Ptr{Cvoid}, clen::Int64, plan
         else
             st = PendingBody(srv, head, K_QUEUE)
             early = !srv.options.inline
-            uuid = Int(@ccall LIBFJL.http1_body_uuid(h::Ptr{Cvoid})::Int)
+            uuid = Int(@ccall LIBFJL.fjl_body_uuid(h::Ptr{Cvoid})::Int)
             st.stream = BodyStream(; pausable = early, high_water = s.high_water, uuid)
             early && start_stream_handler!(srv, st, h)
         end

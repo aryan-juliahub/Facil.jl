@@ -6,9 +6,11 @@ nothing here is hidden elsewhere.
 
 ## Protocol and platform
 
-- **HTTP/1.1 and HTTP/1.0 only.** No HTTP/2, no HTTP/3. Put a reverse proxy
-  in front if browsers must reach you over HTTP/2
-  ([Deployment](../guide/deployment.md)).
+- **HTTP/1.0, HTTP/1.1 and HTTP/2.** No HTTP/3; put a reverse proxy in front
+  for it ([Deployment](../guide/deployment.md)).
+- **HTTP/2 without** server push, WebSockets over HTTP/2 (RFC 8441),
+  priorities, trailers, and `Upgrade: h2c` for a request that has a body
+  (such a request is answered over HTTP/1.1). See [HTTP/2](../guide/http2.md).
 - **Linux and macOS only.** On Windows, run Facil inside WSL2. See
   [Platform support](platforms.md).
 - **A C compiler is needed to install**, until the prebuilt library is
@@ -31,6 +33,28 @@ nothing here is hidden elsewhere.
 | Distinct header names in a `HeaderMap` | 24,576 | [`MaxSizeReached`](@ref) | |
 
 The keyword limits are per server; see [Configuration](configuration.md).
+
+Over HTTP/2 the same keywords apply to each request (stream), and a request
+over a limit does not cost the connection:
+
+| Limit (HTTP/2) | Default | Over the limit | Connection |
+|:--|:--|:--|:--|
+| Request head, as name and value bytes plus 32 per field | `max_header_size = 32 KiB` | `431` | kept |
+| Number of header fields | 128 | `431` | kept |
+| Compressed request head | 4 × `max_header_size` (at least 64 KiB), in at most 16 `CONTINUATION` frames | `GOAWAY` (`ENHANCE_YOUR_CALM`) | closed |
+| Request body | `max_body_size = 50 MiB` | `413`, then the stream is reset | kept |
+| Body held in memory by `Buffer()` | `body_in_memory = 16 MiB` | `413` | kept |
+| Requests in progress on a connection | `http2_max_concurrent_streams = 100` | `REFUSED_STREAM` | kept |
+| Frame size | `http2_max_frame_size = 16384` | `GOAWAY` (`FRAME_SIZE_ERROR`) | closed |
+| `RST_STREAM` frames | 1000 at once, then 33 per second | `GOAWAY` (`ENHANCE_YOUR_CALM`) | closed |
+| `PING`, `SETTINGS`, `PRIORITY`, empty and unknown frames | 1000 at once, then 100 per second | `GOAWAY` (`ENHANCE_YOUR_CALM`) | closed |
+| Idle connection, nothing in progress | `timeout = 40 s` | `GOAWAY` | closed |
+| `host` header that differs from `:authority` | | `400` | kept |
+| Malformed request: no `:authority` and no `host`, an upper-case field name, a `connection` field | | stream reset (`PROTOCOL_ERROR`) | kept |
+| A final status below 200 from a handler | | sent as `500` | kept |
+
+`header_timeout` applies to HTTP/1.1 request heads only; a stalled HTTP/2
+connection is closed by `timeout`.
 
 - The `408` is sent to a client that is still trickling its request head when
   `header_timeout` expires. A client that sends part of a head and then
@@ -77,11 +101,16 @@ both; a body over one gets a `413` ([Uploads](../guide/uploads.md)):
 - **Response bodies are sent without a copy.** Do not change a `Vector{UInt8}`
   after returning it from a handler or writing it to a stream.
 - **Each `write` to a streamed response is one chunk on the wire.**
+- **Over HTTP/2** `connection`, `keep-alive`, `transfer-encoding` and
+  `upgrade` headers of a response are dropped, a body of unknown length is
+  sent as DATA frames without `transfer-encoding`, and a streamed body that
+  fails resets its stream instead of closing the connection.
 - **A streamed response keeps the connection** for the next request on
   HTTP/1.1, pipelined ones included, unless the client or the handler sent
   `connection: close` or the body function threw. To an HTTP/1.0 client it
   ends by closing the connection.
-- After an event stream ([`sse`](@ref)) the connection is closed. An event
+- After an event stream ([`sse`](@ref)) the connection is closed; over
+  HTTP/2 only its stream ends. An event
   stream has no end marker, and `EventSource` reads a close as the end.
 
 ## Handlers, threads and the reactor
@@ -109,6 +138,9 @@ both; a body over one gets a `413` ([Uploads](../guide/uploads.md)):
     closed client answers it with a reset. **HTTP/1.0 and upgrade requests**
     cannot be sent one, so for them only a reset or a server-side close
     counts as gone; a client that sent its FIN is treated as still there.
+  - Over HTTP/2 a client can cancel one request and keep the connection:
+    that counts as gone too. A request cancelled before its handler started
+    never reaches the handler.
   - Streamed responses and event streams notice through `isopen`. See
     [A client that goes away](../guide/handlers.md#A-client-that-goes-away).
 - **Garbage collection pauses request handling.** A collection stops every

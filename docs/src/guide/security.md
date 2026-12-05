@@ -32,6 +32,8 @@ of [`serve`](@ref) / [`serve!`](@ref). The complete table is in
 | Idle connections piling up | `timeout` | 40 s | connection closed |
 | Client that requests but never reads | `max_pending_output` | 16 MiB | disconnected after about 3 s without reading |
 | Huge WebSocket message | `max_message_size` of [`websocket`](@ref) | 1 MiB | close code `1009` |
+| Too many requests at once on an HTTP/2 connection | `http2_max_concurrent_streams` | 100 | `REFUSED_STREAM` |
+| HTTP/2 floods: rapid reset, `CONTINUATION`, `PING`, `SETTINGS`, HPACK bombs | built-in budgets | [see HTTP/2](http2.md#Protection-against-HTTP/2-attacks) | `GOAWAY`, connection closed |
 
 The defaults suit a general API. Tighten them to what your application needs;
 a JSON API rarely needs 50 MiB bodies. This server does that, and decides per

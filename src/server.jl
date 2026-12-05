@@ -16,6 +16,11 @@ mutable struct ServerOptions
     const header_timeout::Int
     const max_pending_output::Int
     const shutdown_grace::Float64
+    const http2::Bool
+    const http2_max_concurrent_streams::Int
+    const http2_max_frame_size::Int
+    const http2_initial_window_size::Int
+    const http2_connection_window_size::Int
 end
 
 ServerOptions(; kw...) = (check_keywords(kw); server_options(Dict{Symbol,Any}(kw)))
@@ -34,6 +39,15 @@ function server_options(kw::Dict{Symbol,Any})
     header_timeout = get(kw, :header_timeout, 30)::Integer
     max_pending_output = get(kw, :max_pending_output, 16 * 1024 * 1024)::Integer
     shutdown_grace = get(kw, :shutdown_grace, 10)::Real
+    http2 = get(kw, :http2, true)::Bool
+    h2_streams = get(kw, :http2_max_concurrent_streams, 100)::Integer
+    h2_frame = get(kw, :http2_max_frame_size, 16384)::Integer
+    h2_window = get(kw, :http2_initial_window_size, 1024 * 1024)::Integer
+    h2_conn_window = get(kw, :http2_connection_window_size, 4 * 1024 * 1024)::Integer
+    1 <= h2_streams <= 2^31 - 1 || throw(ArgumentError("http2_max_concurrent_streams must be between 1 and 2^31 - 1"))
+    16384 <= h2_frame <= 16777215 || throw(ArgumentError("http2_max_frame_size must be between 16384 and 16777215 bytes"))
+    1 <= h2_window <= 2^31 - 1 || throw(ArgumentError("http2_initial_window_size must be between 1 and 2^31 - 1 bytes"))
+    65535 <= h2_conn_window <= 2^31 - 1 || throw(ArgumentError("http2_connection_window_size must be between 65535 and 2^31 - 1 bytes"))
     reactors >= 1 || throw(ArgumentError("reactors must be at least 1"))
     max_header_size >= 1024 || throw(ArgumentError("max_header_size must be at least 1024 bytes"))
     max_body_size >= 0 || throw(ArgumentError("max_body_size must not be negative"))
@@ -43,7 +57,8 @@ function server_options(kw::Dict{Symbol,Any})
     max_pending_output >= 0 || throw(ArgumentError("max_pending_output must not be negative"))
     shutdown_grace >= 0 || throw(ArgumentError("shutdown_grace must not be negative"))
     ServerOptions(inline, reactors, max_header_size, max_body_size, timeout, verbose,
-                  body_in_memory, before_body, header_timeout, max_pending_output, shutdown_grace)
+                  body_in_memory, before_body, header_timeout, max_pending_output, shutdown_grace,
+                  http2, h2_streams, h2_frame, h2_window, h2_conn_window)
 end
 
 const SERVE_KEYWORDS = (fieldnames(ServerOptions)..., :tls, :public_folder, :dotfiles, :symlinks,
@@ -264,6 +279,41 @@ connections, requests in progress, streams, and WebSockets upgraded on it.
 connections(s::Server) = (@atomic s.state) == CLOSED ? 0 :
     with_cserver(cs -> Int(@ccall LIBFJL.fjl_http_connections(cs::Ptr{Cvoid})::Csize_t), s, 0)
 
+"""
+    Facil.http2_stats() -> NamedTuple
+
+Counters of the HTTP/2 connections of every server in the process, since it
+started:
+
+| Field | Counts |
+|:--|:--|
+| `connections` | HTTP/2 connections accepted |
+| `open` | HTTP/2 connections open now |
+| `streams` | streams (requests) clients opened |
+| `requests` | requests handed to a handler or answered from `public_folder` |
+| `resets` | streams the client cancelled with `RST_STREAM` |
+| `abuse` | connections ended for spending a frame budget (`ENHANCE_YOUR_CALM`) |
+| `goaways` | `GOAWAY` frames sent |
+| `refused` | streams refused because too many requests were in progress |
+
+`streams - requests` is what never reached a handler: cancelled first,
+malformed, refused or rejected. See the [HTTP/2 guide](@ref http2-guide).
+
+# Examples
+```jldoctest
+julia> using Facil
+
+julia> Facil.http2_stats().open >= 0
+true
+```
+"""
+function http2_stats()
+    out = zeros(UInt64, 8)
+    @ccall LIBFJL.fjl_h2_stats(out::Ptr{UInt64})::Cvoid
+    (connections = Int(out[1]), open = Int(out[2]), streams = Int(out[3]), requests = Int(out[4]),
+     resets = Int(out[5]), abuse = Int(out[6]), goaways = Int(out[7]), refused = Int(out[8]))
+end
+
 function on_request(h::Ptr{Cvoid})
     try
         srv = unsafe_pointer_to_objref(fjl_server_udata(h))::Server
@@ -421,6 +471,19 @@ Responses:
 HTTPS:
 - `tls = nothing`: a [`TLSConfig`](@ref) makes this an HTTPS server. Needs `reactors = 1`.
 
+HTTP/2 (see the [HTTP/2 guide](@ref http2-guide)):
+- `http2::Bool = true`: answer HTTP/2 beside HTTP/1.1 on the same port, with
+  the same handler. Clients reach it by ALPN on HTTPS, and on plain HTTP by
+  prior knowledge or `Upgrade: h2c`. `false` leaves the server on HTTP/1.1.
+- `http2_max_concurrent_streams::Integer = 100`: requests a client may have
+  in progress on one connection; more are refused and the client retries.
+- `http2_max_frame_size::Integer = 16384`: largest frame a client may send,
+  `16384` to `16777215`.
+- `http2_initial_window_size::Integer = 1 MiB`: bytes of request body a
+  client may send on a stream before the server has taken them.
+- `http2_connection_window_size::Integer = 4 MiB`: the same for all streams
+  of a connection together, at least `65535`.
+
 Operation:
 - `shutdown_grace::Real = 10`: seconds [`serve`](@ref) gives requests in
   progress when the process gets SIGTERM. See [`serve`](@ref) for what
@@ -453,13 +516,15 @@ client may connect at once.
   instead and is not logged.
 - A request whose target or header names HTTPTypes rejects gets a `400`
   without reaching the handler. So does a request without a `Host` header,
-  and one whose request line has a space inside the target.
+  and one whose request line has a space inside the target. (An HTTP/2
+  request without `:authority` or `host` has its stream reset instead.)
 - The status line carries the status you return, with
   `canonical_reason(status)` as its phrase, or `Unknown` when it has none.
   A `1xx`, `204` or `304` response is sent without its body and without
   `content-length`.
 - `content-length` (or chunked framing) is always set by Facil; a
-  `content-length` or `transfer-encoding` you set is ignored. A non-empty body
+  `content-length` or `transfer-encoding` you set is ignored. Over HTTP/2
+  `connection`, `keep-alive`, `transfer-encoding` and `upgrade` are not sent. A non-empty body
   without `content-type` gets `text/plain; charset=utf-8` (a `String`) or
   `application/octet-stream` (bytes). facil.io adds `date`, `last-modified`
   and `connection` when you did not set them.
@@ -551,7 +616,11 @@ function start_server(@nospecialize(handler), h::String, port::Int, kw::Dict{Sym
         ctls = tls === nothing ? C_NULL : tls_object(tls)
         lo = ListenOptions(ON_REQUEST[]; on_upgrade = ON_UPGRADE[], on_finish = ON_CLOSED[], udata = key,
                            max_header_size = opts.max_header_size, max_body_size = opts.max_body_size,
-                           timeout = opts.timeout, log = false, tls = ctls,
+                           timeout = opts.timeout, log = false, tls = ctls, http2 = opts.http2,
+                           h2_max_concurrent_streams = opts.http2_max_concurrent_streams,
+                           h2_max_frame_size = opts.http2_max_frame_size,
+                           h2_initial_window_size = opts.http2_initial_window_size,
+                           h2_connection_window_size = opts.http2_connection_window_size,
                            public_folder = folder === nothing ? Ptr{UInt8}(C_NULL) : pointer(folder),
                            public_folder_flags = folder_flags,
                            cache_control = cache_control isa String ? pointer(cache_control) : Ptr{UInt8}(C_NULL))

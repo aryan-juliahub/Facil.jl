@@ -14,6 +14,10 @@ int fjl_body_configure(void (*on_headers)(http_s *h, int64_t content_length,
                        size_t mem_limit, size_t read_chunk,
                        uint8_t *(*stream_buf)(void *udata, size_t want,
                                               size_t *cap));
+/* The body of the request `h`, whatever protocol carries it. */
+int fjl_body_info(http_s *h, http1_body_info_s *out);
+/* What fjl_body_resume takes for `h`: its connection's uuid, or its stream handle. */
+intptr_t fjl_body_uuid(http_s *h);
 /* Any thread: resumes reading a body whose on_data returned 1. */
 void fjl_body_resume(intptr_t uuid);
 /* Answers with `status` and closes the connection after the reply. */

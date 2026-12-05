@@ -2,6 +2,7 @@
 #define _GNU_SOURCE
 #endif
 #include "fjl_async.h"
+#include "fjl_mux.h"
 
 #include <http_internal.h>
 
@@ -22,6 +23,7 @@ struct fjl_async_s {
   struct fjl_async_s *prev, *next;
   http_pause_handle_s *handle;
   intptr_t uuid;
+  intptr_t stream; /* stream handle on a multiplexed connection, else 0 */
   uint64_t id;
   atomic_int refs;
   atomic_int mem;
@@ -192,6 +194,8 @@ fjl_async_s *fjl_async_pause(http_s *h, uint64_t id) {
   if (!a)
     return NULL;
   a->uuid = ((http_fio_protocol_s *)h->private_data.flag)->uuid;
+  const fjl_mux_ops_s *mux = fjl_mux_of(h);
+  a->stream = mux ? mux->handle(h) : 0;
   a->id = id;
   a->handle = NULL;
   a->shard = (int)(fio_uuid2fd(a->uuid) % FJL_SHARDS);
@@ -255,6 +259,11 @@ static const char probe_msg[] = "HTTP/1.1 100 Continue\r\n\r\n";
 static int watch_one(fjl_async_s *a) {
   if (atomic_load(&a->client) != FJL_CLIENT_GONE) {
     int st = atomic_load(&a->gone) ? 2 : peer_state(fio_uuid2fd(a->uuid));
+    if (a->stream && st != 2) {
+      /* the raw socket carries frames: no probe, and a FIN ends the stream */
+      const fjl_mux_ops_s *mux = fjl_mux_by_handle(a->stream);
+      st = (st == 1 || !mux || mux->state(a->stream)) ? 2 : 0;
+    }
     if (st == 2) {
       atomic_store(&a->client, FJL_CLIENT_GONE);
     } else if (st == 1 && atomic_load(&a->probe) &&
@@ -326,7 +335,7 @@ static void watch_start_cancel(void *a, void *b, void *c) {
 int fjl_async_watch(fjl_async_s *a, int notify, int probe) {
   if (!a)
     return FJL_CLIENT_GONE;
-  if (probe)
+  if (probe && !a->stream)
     atomic_store(&a->probe, 1);
   int want = notify ? 2 : 1;
   int was = atomic_load(&a->watch);

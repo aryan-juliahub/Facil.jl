@@ -15,6 +15,57 @@ First version. Nothing has been released or registered yet.
 > so `every(f, 100)` must become `every(f, 0.1)`. Nothing warns about an old
 > call: `every(f, 100)` now means every 100 seconds.
 
+> **Behaviour change:** servers answer HTTP/2 as well as HTTP/1.1. An HTTPS
+> server now offers `h2` before `http/1.1` through ALPN, so browsers and
+> `curl` switch to HTTP/2; a plain-HTTP request with `Upgrade: h2c` is
+> upgraded (it got a `400` before), and a connection that opens with the
+> HTTP/2 preface is served instead of closed. Pass `http2 = false` to keep a
+> server on HTTP/1.1.
+
+### HTTP/2
+
+- Every server answers HTTP/2 (RFC 9113) beside HTTP/1.1 on the same port:
+  by ALPN (`h2`) on HTTPS, by prior knowledge and by `Upgrade: h2c` on plain
+  HTTP. An upgrade request with a body stays on HTTP/1.1.
+- The same handlers run for both. `version(req)` is `Versions.HTTP_2`,
+  `:authority` arrives as the `host` header, split `cookie` fields are joined,
+  and `connection`, `keep-alive`, `transfer-encoding` and `upgrade` response
+  headers are dropped.
+- Requests on one connection run at the same time on a server with task
+  handlers. Streamed responses, event streams, `sendfile`, `public_folder`,
+  compression and every `before_body` choice work per stream.
+- Flow control is tied to the existing back-pressure: `write` on a streamed
+  response blocks at its `high_water` while the client's window is closed,
+  and a `Stream()` upload gets window only as its handler reads.
+- A cancelled request (`RST_STREAM`) that has not started never reaches the
+  handler; for one that is running, `isconnected` turns `false`. A response
+  given before the request body has arrived resets the stream with
+  `NO_ERROR` and keeps the connection.
+- `close(server; grace)` sends `GOAWAY` and lets streams in progress finish.
+  An idle connection is closed with `GOAWAY` after `timeout`; a connection
+  with a handler or an open stream gets a `PING` instead.
+- Keywords `http2` (default `true`), `http2_max_concurrent_streams` (100),
+  `http2_max_frame_size` (16384), `http2_initial_window_size` (1 MiB) and
+  `http2_connection_window_size` (4 MiB). `max_header_size` is announced as
+  the header list size; a larger request head gets `431` and keeps the
+  connection.
+- Floods end the connection with `GOAWAY` (`ENHANCE_YOUR_CALM`): rapid reset
+  (1000 `RST_STREAM` at once, 33 per second after), `CONTINUATION` (16 frames
+  per head), `PING`, `SETTINGS`, `PRIORITY`, empty and unknown frames (1000
+  at once, 100 per second), and HPACK bombs (four times `max_header_size`).
+  A reader that never opens its window is dropped by `max_pending_output`.
+- Not included: server push, WebSockets over HTTP/2 (RFC 8441), priorities,
+  trailers.
+- h2spec 2.6.0 passes 145 of 146 cases over TLS and 144 on a plain port; the
+  [HTTP/2 guide](docs/src/guide/http2.md) names the two.
+- Framing is nghttp2, the library Julia ships (`nghttp2_jll`); Facil gains
+  that dependency and no other.
+- Against Node's `http2` module (`bench/http2`, loopback, macOS): 1.29× to
+  2.95× the requests per second with inline handlers and 1.17× to 2.06× with
+  task handlers, for 13-byte and 100 KB replies on 1 to 100 connections with
+  1 to 100 streams each. On a plain connection a body of 4 KiB or more is
+  sent without a copy.
+
 ### Security
 
 - `public_folder` checks request paths more strictly: a path that does not
@@ -347,6 +398,15 @@ dependency beyond the `Random` standard library.
   peer info, static files, pipelined requests, file dates, the WebSocket ping
   interval, a reset found by a write, aligned WebSocket unmasking, and final
   replies sent with their FIN.
+- Patch 34 (`http2-hooks`) and `deps/shim/fjl_h2.c`: HTTP/2. The patch gives
+  facil.io the hand-over points (the HTTP/2 preface, `Upgrade: h2c`, a vtable
+  entry for the no-copy send); the protocol itself is in the shim and frames
+  with nghttp2. Requests on a multiplexed connection are reached through
+  stream handles (`deps/shim/fjl_mux.h`) that the stream, body and
+  client-watch calls accept in place of a connection uuid. Shim ABI 6
+  (`fjl_listen_s` has the HTTP/2 settings; `fjl_stream_pending`,
+  `fjl_stream_drain_notify`, `fjl_stream_abort`, `fjl_body_info`,
+  `fjl_body_uuid`). The library now links `libnghttp2`.
 - Patch 32 (`stream-body-direct`): a streamed body with a `content-length`
   is read straight into memory Facil lends for each read (a pooled block), so
   the bytes are not copied again and no read buffer is allocated per body.

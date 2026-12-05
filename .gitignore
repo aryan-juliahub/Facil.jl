@@ -39,3 +39,7 @@ Manifest.toml
 # multipart benchmark: installed Node packages
 /bench/multipart/node_modules/
 /bench/multipart/package-lock.json
+
+# HTTP/2 benchmark build and results
+bench/http2/build/
+bench/http2/results.json

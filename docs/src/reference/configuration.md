@@ -57,6 +57,20 @@ See [Limits](limits.md) and [Security](../guide/security.md).
 |:--|:--|:--|:--|
 | `tls` | `Nothing` or [`TLSConfig`](@ref) | `nothing` | Serve HTTPS with these certificates and settings. Needs `reactors = 1`. [Guide](../guide/tls.md) |
 
+### HTTP/2
+
+| Keyword | Type | Default | Effect |
+|:--|:--|:--|:--|
+| `http2` | `Bool` | `true` | Serve HTTP/2 beside HTTP/1.1 on the same port: by ALPN on HTTPS, by prior knowledge and by `Upgrade: h2c` on plain HTTP. `false`: HTTP/1.1 only. [Guide](../guide/http2.md) |
+| `http2_max_concurrent_streams` | `Integer`, 1 to 2^31 - 1 | `100` | Requests a client may have in progress on one connection; more are refused with `REFUSED_STREAM`. |
+| `http2_max_frame_size` | `Integer`, 16384 to 16777215 | `16384` | Largest frame a client may send. |
+| `http2_initial_window_size` | `Integer`, 1 to 2^31 - 1 | `1048576` (1 MiB) | Flow-control window of each stream: request-body bytes a client may send before the server has taken them. |
+| `http2_connection_window_size` | `Integer`, 65535 to 2^31 - 1 | `4194304` (4 MiB) | The same window for all streams of a connection together. |
+
+`max_header_size` is announced as the header list size, and `max_body_size`,
+`body_in_memory`, `timeout` and `max_pending_output` apply to HTTP/2 as well;
+see [Limits](limits.md).
+
 ### Operation
 
 | Keyword | Type | Default | Effect |

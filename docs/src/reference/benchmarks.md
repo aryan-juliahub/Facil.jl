@@ -286,6 +286,35 @@ The scoreboard starts every Facil server with `JULIA_NUM_GC_THREADS=4`
 - Row 20 runs a task-handler server on one Julia thread. With one thread Facil
   runs handlers inline, so this row measures inline handlers.
 
+## HTTP/2
+
+HTTP/2 is measured apart from the scoreboard, against Node's `http2` module,
+with a load client built on nghttp2 (`bench/http2`: plain TCP, prior
+knowledge, one thread per connection). Requests per second, median of 3 runs
+(min–max), on the machine above with Julia 1.13.4, 5 December 2026. No run
+had an error.
+
+| Shape | Node `http2`, stream API | Node `http2`, compat API | Facil, inline | Facil, task handlers | Facil inline ÷ best Node | Facil tasks ÷ best Node |
+|:--|--:|--:|--:|--:|--:|--:|
+| Tiny reply, 100 connections × 1 stream | 119,422 (119,191–120,385) | 73,247 (73,162–73,679) | 215,469 (215,284–216,207) | 142,095 (141,887–142,938) | 1.80× | 1.19× |
+| Tiny reply, 1 connection × 100 streams | 258,663 (256,777–259,482) | 166,979 (155,060–168,691) | 576,136 (574,036–580,145) | 526,649 (525,614–529,690) | 2.23× | 2.04× |
+| Tiny reply, 8 connections × 100 streams | 252,112 (251,726–252,651) | 161,039 (151,077–162,302) | 744,790 (738,316–747,879) | 520,205 (514,745–526,063) | 2.95× | 2.06× |
+| 100 KB reply, 100 connections × 1 stream | 64,488 (64,351–64,555) | 46,889 (45,919–46,945) | 83,375 (79,526–84,966) | 75,734 (74,403–77,989) | 1.29× | 1.17× |
+| 100 KB reply, 1 connection × 100 streams | 96,798 (96,117–97,219) | 78,198 (77,646–79,543) | 136,055 (135,792–136,257) | 113,530 (113,255–113,626) | 1.41× | 1.17× |
+
+- *Stream API* is `server.on('stream', ...)`, Node's fastest; *compat API* is
+  the `(req, res)` handler that Express-style code uses. The ratios use the
+  faster of the two for each shape.
+- Node runs on one thread. Facil with inline handlers uses the reactor
+  thread; with task handlers it uses four Julia threads beside it.
+- With one connection the load client is a single thread and close to its
+  limit, so the 100-stream numbers are lower bounds for every server.
+- Plain TCP over loopback on macOS only; nothing here was measured over TLS
+  or on Linux.
+
+99th percentile latency (ms) and how to rerun it are in
+[`bench/http2/README.md`](https://github.com/aryan-juliahub/Facil.jl/blob/main/bench/http2/README.md).
+
 ## [One GC thread on Apple silicon](@id bench-gc1)
 
 Julia 1.12 and 1.13 can crash in GC marking on Apple silicon when the collector
