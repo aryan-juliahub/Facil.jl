@@ -265,6 +265,16 @@ Add a new patch on top rather than rewriting an earlier one.
   and Ubuntu), `lsof` and `node` on `PATH`. Most files run alone as
   shown; they bind fixed ports between 3400 and 4049, so run one suite at a
   time per machine.
+- **A test file has 15 minutes** in the full suite (`test/watchdog.jl`;
+  `FACIL_TEST_FILE_TIMEOUT` in seconds, `0` for no limit). A file still
+  running then gets an error thrown into it, so the run goes on and names
+  it; one that cannot be interrupted is killed a minute later. A file run
+  alone has no limit: wrap it in `timeout`.
+- **Julia 1.13.0 and 1.13.1** ship nghttp2 1.67.1, which closes the
+  connection for a malformed HTTP/2 request where every other release resets
+  the stream. `MALFORMED_ENDS_CONNECTION` in `test/h2_client.jl` and
+  `test/http2.jl` picks the expected answer; a new test of a malformed
+  request needs both branches.
 - **Julia 1.10** ignores `[sources]` in `Project.toml`, so `--project=.` cannot
   find HTTPTypes. Develop both packages into a scratch environment, as CI does:
 
