@@ -20,6 +20,9 @@
 #define H2_OBUF (64 * 1024)
 /* Frames are not taken from nghttp2 while this much waits for the socket. */
 #define H2_SOCK_HIGH (512 * 1024)
+/* A DATA frame whose first piece is at least this long leaves from the
+ * response's own memory on a plain socket; smaller ones are copied together. */
+#define H2_NOCOPY_MIN 4096
 #define H2_MAX_CONTINUATIONS 16
 #define H2_PREFACE_LEN 24
 #define H2_RECENT 64
@@ -30,11 +33,13 @@ enum { H2_ABUSE = 1 };
 typedef struct h2_conn_s h2_conn_s;
 typedef struct h2_stream_s h2_stream_s;
 
+/* `refs`: the stream's queue, and every socket packet that points into it. */
 typedef struct h2_chunk_s {
   struct h2_chunk_s *next;
   const uint8_t *data;
   size_t len;
   void (*dealloc)(void *);
+  atomic_int refs;
 } h2_chunk_s;
 
 /* `holds` counts what keeps the memory: the nghttp2 stream, the handle given
@@ -136,6 +141,7 @@ struct h2_conn_s {
   uint8_t want_pump;
   atomic_uchar pump_due;
   uint8_t blocked;
+  uint8_t nocopy; /* plain socket: large DATA frames are not copied */
   uint8_t closing;
   uint8_t dead;
   uint8_t goaway;
@@ -321,7 +327,10 @@ static h2_stream_s *stream_new(h2_conn_s *c, int32_t id) {
   return s;
 }
 
-static void chunk_free(h2_chunk_s *ch) {
+static void chunk_free(void *p) {
+  h2_chunk_s *ch = p;
+  if (atomic_fetch_sub(&ch->refs, 1) != 1)
+    return;
   if (ch->dealloc)
     ch->dealloc((void *)ch->data);
   free(ch);
@@ -354,6 +363,7 @@ static int out_push(h2_stream_s *s, const void *data, size_t len,
   }
   ch->next = NULL;
   ch->len = len;
+  atomic_init(&ch->refs, 1);
   if (copy) {
     memcpy(ch + 1, data, len);
     ch->data = (const uint8_t *)(ch + 1);
@@ -735,6 +745,7 @@ static struct http_vtable_s H2_VTABLE = {
 
 /* ---- output ---- */
 
+/* Queues the collected frames; h2_pump flushes the socket once at its end. */
 static void obuf_flush(h2_conn_s *c) {
   if (!c->olen)
     return;
@@ -742,7 +753,12 @@ static void obuf_flush(h2_conn_s *c) {
   const size_t n = c->olen;
   c->obuf = NULL;
   c->olen = c->ocap = 0;
-  fio_write2(c->p.uuid, .data.buffer = b, .length = n, .after.dealloc = free);
+  fio_write_framed(c->p.uuid,
+                   (fio_write_framed_args_s){.buffer = b,
+                                             .length = n,
+                                             .dealloc = free,
+                                             .mode = FIO_WRITE_CORK},
+                   NULL);
 }
 
 static int obuf_room(h2_conn_s *c, size_t need) {
@@ -765,7 +781,55 @@ static int h2_send_data_cb(nghttp2_session *session, nghttp2_frame *frame,
     c->blocked = 1;
     return NGHTTP2_ERR_WOULDBLOCK;
   }
-  if (frame->data.padlen || obuf_room(c, 9 + length))
+  if (frame->data.padlen)
+    return NGHTTP2_ERR_TEMPORAL_CALLBACK_FAILURE;
+  if (c->nocopy && s->file_fd < 0 && s->out_head &&
+      s->out_head->len - s->out_off >= H2_NOCOPY_MIN &&
+      length >= H2_NOCOPY_MIN) {
+    /* the frame header, then pieces of the queued buffers themselves */
+    obuf_flush(c);
+    const char *hd = (const char *)framehd;
+    size_t left = length;
+    while (left) {
+      h2_chunk_s *ch = s->out_head;
+      if (!ch)
+        return NGHTTP2_ERR_CALLBACK_FAILURE;
+      size_t k = ch->len - s->out_off;
+      if (k > left)
+        k = left;
+      atomic_fetch_add(&ch->refs, 1);
+      fio_write_framed(
+          c->p.uuid,
+          (fio_write_framed_args_s){
+              .buffer = ch,
+              .offset = (uintptr_t)(ch->data + s->out_off) - (uintptr_t)ch,
+              .length = k,
+              .dealloc = chunk_free,
+              .pre = hd,
+              .pre_len = hd ? 9 : 0,
+              .mode = FIO_WRITE_CORK},
+          NULL);
+      hd = NULL;
+      left -= k;
+      s->out_off += k;
+      if (s->out_off == ch->len) {
+        s->out_head = ch->next;
+        if (!s->out_head)
+          s->out_tail = &s->out_head;
+        s->out_off = 0;
+        chunk_free(ch);
+      }
+    }
+    atomic_fetch_sub(&c->queued, length);
+    const size_t now = atomic_fetch_sub(&s->out_bytes, length) - length;
+    if (s->drain_cb && now <= s->drain_low) {
+      void (*cb)(intptr_t, void *) = s->drain_cb;
+      s->drain_cb = NULL;
+      cb(s->handle, s->drain_udata);
+    }
+    return 0;
+  }
+  if (obuf_room(c, 9 + length))
     return NGHTTP2_ERR_TEMPORAL_CALLBACK_FAILURE;
   uint8_t *d = c->obuf + c->olen;
   memcpy(d, framehd, 9);
@@ -842,23 +906,30 @@ static void h2_pump(h2_conn_s *c) {
   }
   c->want_pump = 0;
   touch_run(c);
-  c->in_ng = 1;
   for (;;) {
-    if (fio_pending_bytes(c->p.uuid) + c->olen > H2_SOCK_HIGH) {
-      c->blocked = 1;
-      break;
+    c->in_ng = 1;
+    for (;;) {
+      if (fio_pending_bytes(c->p.uuid) + c->olen > H2_SOCK_HIGH) {
+        c->blocked = 1;
+        break;
+      }
+      const uint8_t *data;
+      const ssize_t n = nghttp2_session_mem_send(c->session, &data);
+      if (n <= 0)
+        break;
+      if (obuf_room(c, (size_t)n))
+        break;
+      memcpy(c->obuf + c->olen, data, (size_t)n);
+      c->olen += (size_t)n;
     }
-    const uint8_t *data;
-    const ssize_t n = nghttp2_session_mem_send(c->session, &data);
-    if (n <= 0)
+    c->in_ng = 0;
+    obuf_flush(c);
+    fio_flush_or_schedule(c->p.uuid);
+    /* held back by the queue, and the socket has taken it meanwhile: go on */
+    if (!c->blocked || fio_pending_bytes(c->p.uuid) > H2_SOCK_HIGH / 4)
       break;
-    if (obuf_room(c, (size_t)n))
-      break;
-    memcpy(c->obuf + c->olen, data, (size_t)n);
-    c->olen += (size_t)n;
+    c->blocked = 0;
   }
-  c->in_ng = 0;
-  obuf_flush(c);
 }
 
 static void pump_task(intptr_t uuid, fio_protocol_s *pr, void *udata) {
@@ -959,7 +1030,9 @@ static void h2_sync(h2_conn_s *c, size_t upto) {
                                upto - c->in_fed);
   c->in_ng = 0;
   c->in_fed = upto;
-  if (rv < 0)
+  if (rv == NGHTTP2_ERR_FLOODED)
+    c->abuse = H2_ABUSE;
+  else if (rv < 0)
     c->in_err = 1;
 }
 
@@ -1705,6 +1778,7 @@ static h2_conn_s *conn_new(intptr_t uuid, http_settings_s *settings,
                                    .ping = h2_ping};
   c->p.uuid = uuid;
   c->p.settings = settings;
+  c->nocopy = settings->tls == NULL;
   if (o)
     c->o = *o;
   if (!c->o.max_concurrent_streams)
