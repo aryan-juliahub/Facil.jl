@@ -4,8 +4,8 @@
 #include "fjl.h"
 
 /* Streamed responses (unknown length) on a live keep-alive connection, and
- * EventSource (SSE) connections. Writes are addressed by uuid and may come
- * from any thread; `h` is only touched by the begin/upgrade calls, which run
+ * EventSource (SSE) connections. Writes are addressed by uuid (the
+ * connection's, or a stream handle of fjl_mux.h) and may come from any thread; `h` is only touched by the begin/upgrade calls, which run
  * on the reactor. */
 
 enum {
@@ -38,6 +38,15 @@ ssize_t fjl_stream_write(intptr_t uuid, const char *data, size_t len,
 void fjl_stream_end(intptr_t uuid, void *udata, int chunked, int how);
 /* Flushes on this thread (plain sockets), or asks the reactor to. */
 void fjl_stream_flush(intptr_t uuid, int on_caller);
+/* Bytes written and not yet taken by the socket (or, on a multiplexed
+ * connection, not yet framed). Never waits. */
+size_t fjl_stream_pending(intptr_t uuid);
+/* `cb(uuid, udata)` runs once, on the reactor, when no more than `lowat`
+ * bytes are pending. 1 when armed, 0 when already there, -1 when gone. */
+int fjl_stream_drain_notify(intptr_t uuid, size_t lowat,
+                            void (*cb)(intptr_t, void *), void *udata);
+/* Cuts a body short: closes the connection, or resets the stream. */
+void fjl_stream_abort(intptr_t uuid);
 
 /* SSE: upgrades `h` (reactor only). Returns a handle of our own (released
  * with fjl_sse_free) or NULL; `*uuid` is the connection. `on_close(udata)`

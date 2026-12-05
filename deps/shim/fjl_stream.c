@@ -1,4 +1,5 @@
 #include "fjl_stream.h"
+#include "fjl_mux.h"
 
 #include <http1.h>
 #include <http_internal.h>
@@ -43,6 +44,12 @@ intptr_t fjl_stream_begin(http_s *h, int status, int *info) {
     flags |= FJL_STREAM_HEAD;
   h->status = (uintptr_t)status;
   date_if_missing(h);
+  const fjl_mux_ops_s *mux = fjl_mux_of(h);
+  if (mux) {
+    const intptr_t handle = mux->begin(h);
+    *info = flags;
+    return handle;
+  }
   if (is_http11(h)) {
     flags |= FJL_STREAM_CHUNKED;
     http_set_header2(
@@ -59,6 +66,9 @@ intptr_t fjl_stream_begin(http_s *h, int status, int *info) {
 }
 
 int fjl_stream_link(intptr_t uuid, void *udata, void (*on_gone)(void *)) {
+  const fjl_mux_ops_s *mux = fjl_mux_by_handle(uuid);
+  if (mux)
+    return mux->link(uuid, udata, on_gone);
   fio_uuid_link(uuid, udata, on_gone);
   return 0;
 }
@@ -84,6 +94,10 @@ static void wake_if(int scheduled, int flags) {
 
 ssize_t fjl_stream_write(intptr_t uuid, const char *data, size_t len,
                          void (*dealloc)(void *), int flags) {
+  const fjl_mux_ops_s *mux = fjl_mux_by_handle(uuid);
+  if (mux)
+    return mux->write(uuid, data, len, dealloc, !!(flags & FJL_W_COPY),
+                      (flags & FJL_W_MODE) != FIO_WRITE_CORK);
   char pre[20];
   int sched = 0;
   const int chunked = flags & FJL_W_CHUNKED;
@@ -110,6 +124,11 @@ ssize_t fjl_stream_write(intptr_t uuid, const char *data, size_t len,
 }
 
 void fjl_stream_end(intptr_t uuid, void *udata, int chunked, int how) {
+  const fjl_mux_ops_s *mux = fjl_mux_by_handle(uuid);
+  if (mux) {
+    mux->end(uuid, udata);
+    return;
+  }
   if (udata)
     fio_uuid_unlink(uuid, udata);
   (void)chunked;
@@ -128,6 +147,11 @@ static void flush_task(void *uuid, void *ignr) {
 }
 
 void fjl_stream_flush(intptr_t uuid, int on_caller) {
+  const fjl_mux_ops_s *mux = fjl_mux_by_handle(uuid);
+  if (mux) {
+    mux->flush(uuid);
+    return;
+  }
   if (on_caller) {
     if (fio_flush_or_schedule(uuid))
       fjl_wake();
@@ -137,7 +161,35 @@ void fjl_stream_flush(intptr_t uuid, int on_caller) {
   }
 }
 
+size_t fjl_stream_pending(intptr_t uuid) {
+  const fjl_mux_ops_s *mux = fjl_mux_by_handle(uuid);
+  return mux ? mux->pending(uuid) : fio_pending_bytes(uuid);
+}
+
+int fjl_stream_drain_notify(intptr_t uuid, size_t lowat,
+                            void (*cb)(intptr_t, void *), void *udata) {
+  const fjl_mux_ops_s *mux = fjl_mux_by_handle(uuid);
+  return mux ? mux->drain_notify(uuid, lowat, cb, udata)
+             : fio_drain_notify(uuid, lowat, cb, udata);
+}
+
+void fjl_stream_abort(intptr_t uuid) {
+  const fjl_mux_ops_s *mux = fjl_mux_by_handle(uuid);
+  if (mux)
+    mux->abort(uuid);
+  else
+    fio_close(uuid);
+}
+
 /* ---- SSE ---- */
+
+/* An event stream on a multiplexed connection is a response stream of that
+ * connection; its handle has the low bit set to tell it from facil.io's. */
+typedef struct {
+  intptr_t handle;
+} mux_sse_s;
+#define MUX_SSE(p) ((mux_sse_s *)((uintptr_t)(p) & ~(uintptr_t)1))
+#define IS_MUX_SSE(p) (((uintptr_t)(p) & 1) != 0)
 
 typedef struct {
   http_sse_s **out;
@@ -196,6 +248,26 @@ http_sse_s *fjl_sse_upgrade(http_s *h, void *udata, void (*on_close)(void *),
   c->on_close = on_close;
   *tls = http_settings(h)->tls != NULL;
   date_if_missing(h);
+  const fjl_mux_ops_s *mux = fjl_mux_of(h);
+  if (mux) {
+    free(c);
+    mux_sse_s *m = malloc(sizeof(*m));
+    if (!m)
+      return NULL;
+    h->status = 200;
+    http_set_header(h, HTTP_HEADER_CONTENT_TYPE,
+                    fiobj_dup(HTTP_HVALUE_SSE_MIME));
+    http_set_header(h, HTTP_HEADER_CACHE_CONTROL,
+                    fiobj_dup(HTTP_HVALUE_NO_CACHE));
+    m->handle = mux->begin(h);
+    if (m->handle == -1) {
+      free(m);
+      return NULL;
+    }
+    mux->link(m->handle, udata, on_close);
+    *uuid = m->handle;
+    return (http_sse_s *)((uintptr_t)m | 1);
+  }
   /* on_open runs inside the call; c may be freed (by on_close) before it
    * returns, so only the local is read afterwards. */
   if (http_upgrade2sse(h, .on_open = sse_open, .on_close = sse_close,
@@ -210,6 +282,13 @@ http_sse_s *fjl_sse_upgrade(http_s *h, void *udata, void (*on_close)(void *),
 int fjl_sse_close(http_sse_s *sse) {
   if (!sse)
     return -1;
+  if (IS_MUX_SSE(sse)) {
+    const intptr_t handle = MUX_SSE(sse)->handle;
+    const fjl_mux_ops_s *mux = fjl_mux_by_handle(handle);
+    if (mux)
+      mux->end(handle, NULL);
+    return 0;
+  }
   int r = http_sse_close(sse);
   if (!fjl_on_reactor())
     fjl_wake();
@@ -217,7 +296,9 @@ int fjl_sse_close(http_sse_s *sse) {
 }
 
 void fjl_sse_free(http_sse_s *sse) {
-  if (sse)
+  if (sse && IS_MUX_SSE(sse))
+    free(MUX_SSE(sse));
+  else if (sse)
     http_sse_free(sse);
 }
 

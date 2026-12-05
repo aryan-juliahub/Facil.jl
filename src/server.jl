@@ -16,6 +16,11 @@ mutable struct ServerOptions
     const header_timeout::Int
     const max_pending_output::Int
     const shutdown_grace::Float64
+    const http2::Bool
+    const http2_max_concurrent_streams::Int
+    const http2_max_frame_size::Int
+    const http2_initial_window_size::Int
+    const http2_connection_window_size::Int
 end
 
 ServerOptions(; kw...) = (check_keywords(kw); server_options(Dict{Symbol,Any}(kw)))
@@ -34,6 +39,15 @@ function server_options(kw::Dict{Symbol,Any})
     header_timeout = get(kw, :header_timeout, 30)::Integer
     max_pending_output = get(kw, :max_pending_output, 16 * 1024 * 1024)::Integer
     shutdown_grace = get(kw, :shutdown_grace, 10)::Real
+    http2 = get(kw, :http2, true)::Bool
+    h2_streams = get(kw, :http2_max_concurrent_streams, 100)::Integer
+    h2_frame = get(kw, :http2_max_frame_size, 16384)::Integer
+    h2_window = get(kw, :http2_initial_window_size, 1024 * 1024)::Integer
+    h2_conn_window = get(kw, :http2_connection_window_size, 4 * 1024 * 1024)::Integer
+    1 <= h2_streams <= 2^31 - 1 || throw(ArgumentError("http2_max_concurrent_streams must be between 1 and 2^31 - 1"))
+    16384 <= h2_frame <= 16777215 || throw(ArgumentError("http2_max_frame_size must be between 16384 and 16777215 bytes"))
+    1 <= h2_window <= 2^31 - 1 || throw(ArgumentError("http2_initial_window_size must be between 1 and 2^31 - 1 bytes"))
+    65535 <= h2_conn_window <= 2^31 - 1 || throw(ArgumentError("http2_connection_window_size must be between 65535 and 2^31 - 1 bytes"))
     reactors >= 1 || throw(ArgumentError("reactors must be at least 1"))
     max_header_size >= 1024 || throw(ArgumentError("max_header_size must be at least 1024 bytes"))
     max_body_size >= 0 || throw(ArgumentError("max_body_size must not be negative"))
@@ -43,7 +57,8 @@ function server_options(kw::Dict{Symbol,Any})
     max_pending_output >= 0 || throw(ArgumentError("max_pending_output must not be negative"))
     shutdown_grace >= 0 || throw(ArgumentError("shutdown_grace must not be negative"))
     ServerOptions(inline, reactors, max_header_size, max_body_size, timeout, verbose,
-                  body_in_memory, before_body, header_timeout, max_pending_output, shutdown_grace)
+                  body_in_memory, before_body, header_timeout, max_pending_output, shutdown_grace,
+                  http2, h2_streams, h2_frame, h2_window, h2_conn_window)
 end
 
 const SERVE_KEYWORDS = (fieldnames(ServerOptions)..., :tls, :public_folder, :dotfiles, :symlinks,
@@ -549,7 +564,11 @@ function start_server(@nospecialize(handler), h::String, port::Int, kw::Dict{Sym
         ctls = tls === nothing ? C_NULL : tls_object(tls)
         lo = ListenOptions(ON_REQUEST[]; on_upgrade = ON_UPGRADE[], on_finish = ON_CLOSED[], udata = key,
                            max_header_size = opts.max_header_size, max_body_size = opts.max_body_size,
-                           timeout = opts.timeout, log = false, tls = ctls,
+                           timeout = opts.timeout, log = false, tls = ctls, http2 = opts.http2,
+                           h2_max_concurrent_streams = opts.http2_max_concurrent_streams,
+                           h2_max_frame_size = opts.http2_max_frame_size,
+                           h2_initial_window_size = opts.http2_initial_window_size,
+                           h2_connection_window_size = opts.http2_connection_window_size,
                            public_folder = folder === nothing ? Ptr{UInt8}(C_NULL) : pointer(folder),
                            public_folder_flags = folder_flags,
                            cache_control = cache_control isa String ? pointer(cache_control) : Ptr{UInt8}(C_NULL))

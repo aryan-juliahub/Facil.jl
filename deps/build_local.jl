@@ -10,7 +10,7 @@
 
 Sys.iswindows() && error("Facil.jl requires Linux or macOS (facil.io has no Windows support); on Windows use WSL2. HTTPTypes.jl works on Windows.")
 
-using Libdl, SHA, OpenSSL_jll, Scratch, TOML
+using Libdl, SHA, OpenSSL_jll, nghttp2_jll, Scratch, TOML
 
 const DEPS = @__DIR__
 const PROJECT = TOML.parsefile(joinpath(dirname(DEPS), "Project.toml"))
@@ -185,6 +185,7 @@ function build()
     cc = get(ENV, "CC", "cc")
     inc_ssl = openssl_include()
     libssl, libcrypto = OpenSSL_jll.libssl_path, OpenSSL_jll.libcrypto_path
+    libnghttp2 = nghttp2_jll.libnghttp2_path
     have_patches = isfile(joinpath(PATCHES, "apply.sh"))
 
     inputs = vcat(files_under(joinpath(FACIL, "lib")), build_inputs())
@@ -193,7 +194,7 @@ function build()
         SHA.update!(ctx, codeunits(startswith(f, FACIL) ? joinpath("facil.io", relpath(f, FACIL)) : relpath(f, DEPS)))
         SHA.update!(ctx, read(f))
     end
-    SHA.update!(ctx, codeunits(join((cc, inc_ssl, libssl, libcrypto, string(Sys.ARCH)), '\0')))
+    SHA.update!(ctx, codeunits(join((cc, inc_ssl, libssl, libcrypto, libnghttp2, string(Sys.ARCH)), '\0')))
     digest = bytes2hex(SHA.digest!(ctx))
 
     if !FORCE && isfile(LIBPATH) && isfile(STAMP) && readchomp(STAMP) == digest
@@ -232,9 +233,9 @@ function build()
 
     mkpath(LIBDIR)
     tmp = LIBPATH * ".tmp$(getpid())"
-    ldflags = ["-shared", "-Wl,-rpath," * dirname(libssl)]
+    ldflags = ["-shared"; ["-Wl,-rpath," * d for d in unique(dirname.((libssl, libnghttp2)))]]
     Sys.isapple() && push!(ldflags, "-Wl,-install_name,@rpath/$LIBNAME")
-    run(`$cc $ldflags -o $tmp $objs $libssl $libcrypto -lz -lpthread -lm`)
+    run(`$cc $ldflags -o $tmp $objs $libssl $libcrypto $libnghttp2 -lz -lpthread -lm`)
     mv(tmp, LIBPATH; force=true)
     write(STAMP, digest * "\n")
     log("built ", LIBPATH, " (", build_id, ", ", length(objs), " objects, ", round(time() - t0; digits=1), " s)")

@@ -17,6 +17,7 @@ ZlibNG_jll = "c62bbaca-5768-5b75-85e2-9a0ea54e1624"
 Zstd_jll = "3161d3a3-bdf6-5164-811a-617609db77b4"
 brotli_jll = "4611771a-a7d2-5e23-8d00-b1becdba1aae"
 libdeflate_jll = "46979653-d7f6-5232-b59e-dd310c4598de"
+nghttp2_jll = "8e850ede-7688-5339-a07c-302acd2aaf8d"
 
 [sources]
 HTTPTypes = {path = "lib/HTTPTypes"}
@@ -37,6 +38,7 @@ ZlibNG_jll = "2"
 Zstd_jll = "1.5"
 brotli_jll = "1.1"
 libdeflate_jll = "1.20"
+nghttp2_jll = "1.52"
 julia = "1.10"
 
 [extras]

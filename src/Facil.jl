@@ -32,6 +32,7 @@ module Facil
 
 using Libdl
 using OpenSSL_jll
+using nghttp2_jll
 using Preferences: @load_preference
 import Scratch
 using HTTPTypes

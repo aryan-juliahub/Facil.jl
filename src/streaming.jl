@@ -61,12 +61,12 @@ function on_stream_drain(uuid::Int, udata::Ptr{Cvoid})
     nothing
 end
 
-pending_bytes(uuid::Int) = Int(@ccall LIBFJL.fio_pending_bytes(uuid::Int)::Csize_t)
+pending_bytes(uuid::Int) = Int(@ccall LIBFJL.fjl_stream_pending(uuid::Int)::Csize_t)
 
 fjl_stream_write(uuid::Int, p::Ptr{UInt8}, n::Integer, dealloc::Ptr{Cvoid}, flags::Cint) =
     Int(@gcsafe_ccall LIBFJL.fjl_stream_write(uuid::Int, p::Ptr{UInt8}, n::Csize_t, dealloc::Ptr{Cvoid}, flags::Cint)::Cssize_t)
 fjl_stream_flush(uuid::Int, on_caller::Bool) = @gcsafe_ccall LIBFJL.fjl_stream_flush(uuid::Int, Cint(on_caller)::Cint)::Cvoid
-fio_close_any(uuid::Int) = (@gcsafe_ccall LIBFJL.fio_close(uuid::Int)::Cvoid; fjl_on_reactor() || fjl_wake(); nothing)
+fio_close_any(uuid::Int) = (@gcsafe_ccall LIBFJL.fjl_stream_abort(uuid::Int)::Cvoid; fjl_on_reactor() || fjl_wake(); nothing)
 
 # Queues one buffer: copied when small, otherwise pinned until facil.io is done.
 function queue_bytes(uuid::Int, buf::Union{String,Vector{UInt8}}, flags::Cint)
@@ -228,7 +228,7 @@ function wait_drain(s)
     low = max(s.high_water >> 2, 0)
     s isa ResponseStream && s.corked > 0 && sock_flush(s)
     while !(@atomic s.gone)
-        r = @gcsafe_ccall LIBFJL.fio_drain_notify(s.uuid::Int, low::Csize_t, ON_DRAIN[]::Ptr{Cvoid}, Ptr{Cvoid}(s.key)::Ptr{Cvoid})::Cint
+        r = @gcsafe_ccall LIBFJL.fjl_stream_drain_notify(s.uuid::Int, low::Csize_t, ON_DRAIN[]::Ptr{Cvoid}, Ptr{Cvoid}(s.key)::Ptr{Cvoid})::Cint
         r == 1 || break
         wait(s.drained)
     end

@@ -1,0 +1,173 @@
+diff --git a/lib/facil/http/http_internal.c b/lib/facil/http/http_internal.c
+--- a/lib/facil/http/http_internal.c
++++ b/lib/facil/http/http_internal.c
+@@ -14,6 +14,12 @@
+ 
+ static uint64_t http_upgrade_hash = 0;
+ /** Use this function to handle HTTP requests.*/
++static int (*http_h2c_upgrade_hook)(http_s *h, http_settings_s *settings);
++void http_h2c_upgrade_hook_set(int (*hook)(http_s *h,
++                                           http_settings_s *settings)) {
++  http_h2c_upgrade_hook = hook;
++}
++
+ void http_on_request_handler______internal(http_s *h,
+                                            http_settings_s *settings) {
+   if (!http_upgrade_hash)
+@@ -35,8 +41,13 @@
+   }
+ 
+   FIOBJ t = fiobj_hash_get2(h->headers, http_upgrade_hash);
+-  if (t)
+-    goto upgrade;
++  if (t) {
++    fio_str_info_s val = fiobj_obj2cstr(t);
++    if (val.len < 2 || val.data[0] != 'h' || val.data[1] != '2')
++      goto upgrade;
++    if (http_h2c_upgrade_hook && !http_h2c_upgrade_hook(h, settings))
++      return;
++  }
+ 
+   if (fiobj_iseq(
+           fiobj_hash_get2(h->headers, fiobj_obj2hash(HTTP_HEADER_ACCEPT)),
+@@ -61,11 +72,7 @@
+   if (1) {
+     fiobj_dup(t); /* allow upgrade name access after http_finish */
+     fio_str_info_s val = fiobj_obj2cstr(t);
+-    if (val.data[0] == 'h' && val.data[1] == '2') {
+-      http_send_error(h, 400);
+-    } else {
+-      settings->on_upgrade(h, val.data, val.len);
+-    }
++    settings->on_upgrade(h, val.data, val.len);
+     fiobj_free(t);
+     return;
+   }
+diff --git a/lib/facil/http/http_internal.h b/lib/facil/http/http_internal.h
+--- a/lib/facil/http/http_internal.h
++++ b/lib/facil/http/http_internal.h
+@@ -56,6 +56,9 @@
+   int (*http_sse_write)(http_sse_s *sse, FIOBJ str);
+   /** Closes an EventSource (SSE) connection. */
+   int (*http_sse_close)(http_sse_s *sse);
++  /** Sends headers and the caller's buffer; `dealloc(data)` runs once. */
++  int (*http_send_body_nocopy)(http_s *h, void *data, uintptr_t length,
++                               void (*dealloc)(void *), int gather);
+ };
+ 
+ struct http_fio_protocol_s {
+@@ -149,6 +152,22 @@
+ int http_send_error2(size_t error, intptr_t uuid, http_settings_s *settings);
+ 
+ /* *****************************************************************************
++HTTP/2 hand-over hooks (the HTTP/2 protocol lives outside facil.io)
++***************************************************************************** */
++
++/** Called for an HTTP/1.1 request that asks for `Upgrade: h2c`. Returns 0
++ * after taking the connection over; any other value serves the request as
++ * HTTP/1.1. Without a hook such a request is served as HTTP/1.1. */
++void http_h2c_upgrade_hook_set(int (*hook)(http_s *h,
++                                           http_settings_s *settings));
++/** Called when a new connection opens with the HTTP/2 preface (or the start
++ * of it). Returns 0 after attaching its own protocol and consuming `data`;
++ * any other value closes the connection. */
++void http1_h2_preface_hook_set(int (*hook)(intptr_t uuid,
++                                           http_settings_s *settings,
++                                           const void *data, size_t len));
++
++/* *****************************************************************************
+ EventSource Support (SSE)
+ ***************************************************************************** */
+ 
+diff --git a/lib/facil/http/http.c b/lib/facil/http/http.c
+--- a/lib/facil/http/http.c
++++ b/lib/facil/http/http.c
+@@ -338,8 +338,6 @@
+   return ((http_vtable_s *)r->private_data.vtbl)
+       ->http_send_body(r, data, length);
+ }
+-int http1_send_body_nocopy(http_s *h, void *data, uintptr_t length,
+-                           void (*dealloc)(void *), int gather);
+ /* Like `http_send_body`, but the body is sent from the caller's buffer and
+  * `dealloc(data)` is called exactly once when the socket is done with it. */
+ int http_send_body_nocopy(http_s *r, void *data, uintptr_t length,
+@@ -352,7 +350,8 @@
+   }
+   add_content_length(r, length);
+   add_date(r);
+-  return http1_send_body_nocopy(r, data, length, dealloc, gather);
++  return ((http_vtable_s *)r->private_data.vtbl)
++      ->http_send_body_nocopy(r, data, length, dealloc, gather);
+ }
+ 
+ /* A file's modification time as an HTTP date; a time in the future is sent
+diff --git a/lib/facil/http/http1_body.h b/lib/facil/http/http1_body.h
+--- a/lib/facil/http/http1_body.h
++++ b/lib/facil/http/http1_body.h
+@@ -40,6 +40,8 @@
+ 
+ /* Call once before the server starts. Without it the stock behaviour applies. */
+ void http1_body_configure(http1_body_config_s cfg);
++/* The configuration in force, or NULL before http1_body_configure. */
++const http1_body_config_s *http1_body_config(void);
+ 
+ typedef struct {
+   int32_t mode;
+diff --git a/lib/facil/http/http1.c b/lib/facil/http/http1.c
+--- a/lib/facil/http/http1.c
++++ b/lib/facil/http/http1.c
+@@ -729,6 +729,7 @@
+     .http_upgrade2sse = http1_upgrade2sse,
+     .http_sse_write = http1_sse_write,
+     .http_sse_close = http1_sse_close,
++    .http_send_body_nocopy = http1_send_body_nocopy,
+ };
+ 
+ void *http1_vtable(void) { return (void *)&HTTP1_VTABLE; }
+@@ -865,6 +866,10 @@
+     cfg.read_chunk = 256u << 10;
+   h1_body_cfg = cfg;
+   h1_body_on = 1;
++}
++
++const http1_body_config_s *http1_body_config(void) {
++  return h1_body_on ? &h1_body_cfg : NULL;
+ }
+ 
+ static void h1_body_clear(http1pr_s *p) {
+@@ -1418,6 +1423,14 @@
+   (void)protocol;
+ }
+ 
++static int (*http1_h2_preface_hook)(intptr_t uuid, http_settings_s *settings,
++                                    const void *data, size_t len);
++void http1_h2_preface_hook_set(int (*hook)(intptr_t uuid,
++                                           http_settings_s *settings,
++                                           const void *data, size_t len)) {
++  http1_h2_preface_hook = hook;
++}
++
+ /** called when a data is available for the first time */
+ static void h1_on_data_first_now(intptr_t uuid, http1pr_s *p) {
+   ssize_t i;
+@@ -1431,9 +1444,17 @@
+ 
+   /* ensure future reads skip this first time HTTP/2.0 test */
+   p->p.protocol.on_data = http1_on_data;
+-  if (i >= 24 && !memcmp(p->rbuf, "PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n", 24)) {
+-    FIO_LOG_WARNING("client claimed unsupported HTTP/2 prior knowledge.");
+-    fio_close(uuid);
++  if (p->buf_len >= 14 && !p->is_client &&
++      !memcmp(p->rbuf, "PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n",
++              p->buf_len < 24 ? p->buf_len : 24)) {
++    const size_t len = p->buf_len;
++    p->buf_len = 0;
++    p->stop = 3;
++    if (!http1_h2_preface_hook ||
++        http1_h2_preface_hook(uuid, p->p.settings, p->rbuf, len)) {
++      FIO_LOG_DEBUG("client claimed unsupported HTTP/2 prior knowledge.");
++      fio_close(uuid);
++    }
+     return;
+   }
+ 

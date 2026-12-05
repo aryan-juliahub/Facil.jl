@@ -30,3 +30,4 @@
 30-final-reply-with-fin.patch
 32-stream-body-direct.patch
 33-public-path-segments.patch
+34-http2-hooks.patch

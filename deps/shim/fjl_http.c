@@ -2,6 +2,8 @@
 #define _GNU_SOURCE
 #endif
 #include "fjl_http.h"
+#include "fjl_h2.h"
+#include "fjl_mux.h"
 
 #include <http1.h>
 #include <http_internal.h>
@@ -39,6 +41,8 @@ struct fjl_server_s {
   intptr_t listener;
   size_t max_pending; /* output cap per connection, 0 for none */
   int sweep_again;
+  int http2;
+  fjl_h2_opts_s h2;
 };
 
 #define FJL_RELEASE_GRACE_MS 2000
@@ -54,6 +58,31 @@ static void on_upgrade_fallback(http_s *h, char *p, size_t n) {
   (void)n;
 }
 
+/* Marks the settings of a server made here, as the HTTP/2 hooks get settings
+ * of any HTTP listener in the process. */
+static void server_marker(http_settings_s *st) { (void)st; }
+
+static fjl_server_s *server_of(http_settings_s *st) {
+  return st && st->on_finish == server_marker ? (fjl_server_s *)st : NULL;
+}
+
+static int h2c_upgrade(http_s *h, http_settings_s *st) {
+  fjl_server_s *s = server_of(st);
+  return (s && s->http2) ? fjl_h2_upgrade(h, st, &s->h2) : -1;
+}
+
+static int h2_preface(intptr_t uuid, http_settings_s *st, const void *data,
+                      size_t len) {
+  fjl_server_s *s = server_of(st);
+  return (s && s->http2 && fjl_h2_attach(uuid, st, &s->h2, data, len)) ? 0
+                                                                        : -1;
+}
+
+__attribute__((constructor)) static void fjl_http2_hooks(void) {
+  http_h2c_upgrade_hook_set(h2c_upgrade);
+  http1_h2_preface_hook_set(h2_preface);
+}
+
 fjl_server_s *fjl_http_server_new(const fjl_listen_s *o,
                                   void (*on_release)(void *)) {
   if (!o || !o->on_request)
@@ -65,6 +94,17 @@ fjl_server_s *fjl_http_server_new(const fjl_listen_s *o,
   st->on_request = o->on_request;
   st->on_upgrade = o->on_upgrade ? o->on_upgrade : on_upgrade_fallback;
   st->udata = o->udata;
+  st->on_finish = server_marker;
+  s->http2 = o->http2 != 0;
+  s->h2 = (fjl_h2_opts_s){
+      .max_concurrent_streams = o->h2_max_concurrent_streams,
+      .max_frame_size = o->h2_max_frame_size,
+      .initial_window_size = o->h2_initial_window_size,
+      .connection_window_size = o->h2_connection_window_size,
+      .max_header_list_size = o->h2_max_header_list_size,
+      .reset_burst = o->h2_reset_burst,
+      .reset_rate = o->h2_reset_rate,
+  };
   st->max_header_size = o->max_header_size ? o->max_header_size : 32 * 1024;
   st->max_body_size = o->max_body_size ? o->max_body_size : HTTP_DEFAULT_BODY_LIMIT;
   st->max_clients = o->max_clients;
@@ -150,7 +190,12 @@ static void conn_closed(void *p) {
 
 static uint8_t at_capacity;
 
+static void conn_open_as(intptr_t uuid, void *udata, int h2);
 static void conn_open(intptr_t uuid, void *udata) {
+  conn_open_as(uuid, udata, 0);
+}
+
+static void conn_open_as(intptr_t uuid, void *udata, int h2) {
   fjl_server_s *s = udata;
   http_settings_s *st = &s->settings;
   fio_timeout_set(uuid, st->timeout);
@@ -185,7 +230,8 @@ static void conn_open(intptr_t uuid, void *udata) {
   s->nconns++;
   pthread_mutex_unlock(&s->mu);
   fio_uuid_link(uuid, c, conn_closed);
-  if (!http1_new(uuid, st, NULL, 0))
+  if (h2 ? !fjl_h2_attach(uuid, st, &s->h2, NULL, 0)
+         : !http1_new(uuid, st, NULL, 0))
     fio_close(uuid);
 }
 
@@ -202,6 +248,18 @@ static void tls_open(intptr_t uuid, void *udata, void *ignr) {
   (void)ignr;
 }
 
+static void tls_open_h2(intptr_t uuid, void *udata, void *ignr) {
+  fjl_server_s *s = udata;
+  if (uuid < 0)
+    return;
+  if (s->listener < 0) {
+    fio_close(uuid);
+    return;
+  }
+  conn_open_as(uuid, udata, 1);
+  (void)ignr;
+}
+
 /* A failed fio_listen also lands here, with uuid -1; that server was never
  * referenced by a listener and is freed by its creator. */
 static void listener_finish(intptr_t uuid, void *udata) {
@@ -215,6 +273,8 @@ static intptr_t listen_now(fjl_server_s *s, const char *address,
                            const char *port) {
   if (s->settings.tls)
     fio_tls_alpn_add(s->settings.tls, "http/1.1", tls_open, NULL, NULL);
+  if (s->settings.tls && s->http2)
+    fio_tls_alpn_add(s->settings.tls, "h2", tls_open_h2, NULL, NULL);
   intptr_t r = fio_listen(.port = port, .address = address,
                           .tls = s->settings.tls, .on_open = conn_open,
                           .on_finish = listener_finish, .udata = s);
@@ -313,6 +373,8 @@ static void sweep_task(void *p) {
   intptr_t *drop = n ? malloc(n * sizeof(*drop)) : NULL;
   for (fjl_conn_s *x = s->conns.next; drop && x != &s->conns; x = x->next) {
     size_t pending = fio_pending_bytes(x->uuid);
+    if (s->http2)
+      pending += fjl_h2_queued(x->uuid);
     if (pending > s->max_pending && pending >= x->last_pending) {
       if (++x->stalls >= FJL_STALL_SWEEPS)
         drop[i++] = x->uuid;
@@ -387,6 +449,8 @@ static void drain_task(void *p, void *secs, void *c) {
   for (fjl_conn_s *x = s->conns.next; x != &s->conns; x = x->next) {
     fio_timeout_set(x->uuid, (uint8_t)(uintptr_t)secs);
     websocket_shutdown(x->uuid, 0);
+    if (s->http2)
+      fjl_h2_goaway(x->uuid);
   }
   pthread_mutex_unlock(&s->mu);
   (void)c;
@@ -504,6 +568,10 @@ static inline int32_t version_code(fjl_slice_s v) {
   }
   if (v.len == 8 && !memcmp(v.ptr, "HTTP/0.9", 8))
     return 1;
+  if (v.len == 6 && !memcmp(v.ptr, "HTTP/2", 6))
+    return 4;
+  if (v.len == 6 && !memcmp(v.ptr, "HTTP/3", 6))
+    return 5;
   return 0;
 }
 
