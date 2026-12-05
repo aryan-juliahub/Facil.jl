@@ -55,10 +55,12 @@ port `0` picks a free port (`port(server)` tells which).
 | Input | `req::Request{String}`: `method(req)`, `uri(req)`, `headers(req)`, `body(req)` |
 | Output | a `Response` whose body is a `String`, `Vector{UInt8}` or `nothing`; or a plain `String` (sent as 200 `text/plain`) |
 | Also valid outputs | what `stream`, `sse`, `sendfile` and `websocket` return |
-| Throwing, or returning anything else | 500; logged to stderr once per error type and call site every 10 s |
-| Routing | none built in: branch on `method(req)` and `path(uri(req))` |
+| Throwing, or returning anything else | 500; logged to stderr once per error type and call site every 10 s. A `MultipartError` is answered with its own status (400, 413, 415) and not logged |
+| Routing | branch on `method(req)` and `path(uri(req))`, or use a `Router`: `route!(r, "GET", "/users/:id::Int", f)`, `route_param(Int, req, "id")`, `use!(r, middleware)`, `group!(r, "/api", mw) do g ... end`, `mount!` |
 | Query string, path | `query(uri(req))` and `path(uri(req))` are raw. `query_param(req, "q"; default)`, `query_params(req)` and `decoded_path(req)` decode them; `parse_form(req)` reads a URL-encoded body |
-| Cookies | `cookies(req)` is a `Dict`; `set_cookie!(res, name, value; ...)`, `delete_cookie!(res, name)` |
+| Cookies | `cookies(req)` is a `Dict`; `set_cookie!(res, name, value; ...)`, `delete_cookie!(res, name)`; signed: `set_signed_cookie!(res, name, value, secret)`, `signed_cookie(req, name, secret)` |
+| Form with files (`multipart/form-data`) | `form = multipart(req)`: `form.fields` (pairs), `form.files` (`FormFile`: `filename`, `content_type`, `data`), `form["name"]` |
+| Sessions | `use!(router, sessions(secret))`, then `session(req)["user"] = "ada"`; values are strings; `secret` is 32 bytes or more |
 | Client | `client_address(req)` is `(ip, port)`; `client_certificate(req)` the mutual-TLS PEM or `nothing` |
 | Headers Facil sets | `content-length` always; `content-type` when a non-empty body has none (`text/plain; charset=utf-8` for strings, `application/octet-stream` for bytes) |
 
@@ -90,6 +92,9 @@ server = serve!(app, "127.0.0.1", 8080)
 | Large upload, read in the handler | `before_body = head -> Stream()` | Read with `body_chunks(req)` or `body_stream(req)`; a task handler starts when the head arrives. |
 | Large upload, fastest | `Stream(on_chunk)` | `on_chunk(bytes)` runs on the reactor; `bytes` is valid only during the call; must not block. |
 | Upload to disk | `Spool()` | `body_stream(req)` is an `IOStream` on an unlinked temp file. |
+| Large multipart upload | `before_body = head -> Stream()`, then `for part in multipart_parts(req)` | Each `FormPart` is an `IO` read while it uploads: `write(file, part)`. Read a part before the loop moves on. Limits: `max_parts`, `max_files`, `max_field_size`, `max_file_size`, `max_header_size`. Never use `part.filename` as a path: `Facil.safe_filename`. |
+| Per-visitor state | `sessions(secret)` middleware | In the signed cookie by default (client-readable, 4096 bytes); `store = MemoryStore()` keeps it in the process. `regenerate!(session(req))` at login, `empty!(session(req))` at logout. Behind a TLS proxy pass `secure = true`. |
+| CSRF protection | `use!(router, csrf())` after `sessions` | `csrf_token(req)` goes in a hidden `_csrf` field or the `x-csrf-token` header. `GET` is not checked. |
 | Refuse early | `Reject(status)` | 4xx or 5xx only; decided from the `RequestHead` (`head.content_length`, `-1` if chunked). |
 | JSON response | `json_response(x; status, headers)` | Writes named tuples, structs, `Dict`s, vectors, strings, numbers, `Bool`, `nothing` into the bytes that are sent; sets `content-type: application/json`. `NaN`/`Inf` throw; invalid UTF-8 becomes U+FFFD. `Facil.json_bytes(x)` gives the bytes alone. Reading JSON needs a package (JSON.jl). |
 | Body of unknown length | `stream(req) do io ... end` | Chunked on HTTP/1.1. `write`, `flush`; `isopen(io)` is false once the client left. |
@@ -134,8 +139,12 @@ keyword throws an `ArgumentError` that names the closest valid one.
 - **A handler is not cancelled when its client disconnects.** In a task
   handler, check `isconnected(req)` or register `on_disconnect(f, req)`; an
   inline handler cannot tell. In `stream` and `sse`, check `isopen`.
-- **HTTP/1.1 only.** No HTTP/2, no router, no HTTP client, no sessions, no
-  worker processes. A `Host` header is required (400 without it).
+- **HTTP/1.1 only.** No HTTP/2, no HTTP client, no templates, no
+  authentication, no worker processes. A `Host` header is required (400
+  without it).
+- **Session values are strings,** and a session is saved when the handler
+  returns: `session(req)["n"] = string(n)`, and no changes inside a `stream`
+  or `sse` body. Never write the session secret in the source.
 - **HTTP.jl handlers do not port unchanged;** see
   [`docs/src/guide/from-http-jl.md`](docs/src/guide/from-http-jl.md).
 
@@ -144,7 +153,7 @@ keyword throws an `ArgumentError` that names the closest valid one.
 | Topic | File |
 |---|---|
 | Install, first server, tutorial | [`docs/src/getting-started/`](docs/src/getting-started/) |
-| One page per feature, each with a tested example | [`docs/src/guide/`](docs/src/guide/) (`handlers`, `requests`, `urls-and-forms`, `cookies`, `responses`, `bodies`, `routing`, `json`, `streaming`, `sse`, `websockets`, `pubsub`, `tls`, `static`, `compression`, `timers`, `errors`, `shutdown`, `security`, `performance`, `testing-handlers`, `testing`, `deployment`, `from-http-jl`, `from-node`) |
+| One page per feature, each with a tested example | [`docs/src/guide/`](docs/src/guide/) (`handlers`, `requests`, `urls-and-forms`, `cookies`, `sessions`, `responses`, `bodies`, `uploads`, `routing`, `json`, `streaming`, `sse`, `websockets`, `pubsub`, `tls`, `static`, `compression`, `timers`, `errors`, `shutdown`, `security`, `performance`, `testing-handlers`, `testing`, `deployment`, `from-http-jl`, `from-node`) |
 | HTTPTypes names, Rust to Julia | [`docs/src/api/httptypes/`](docs/src/api/httptypes/index.md) |
 | Limits and what is not included | [`docs/src/reference/limits.md`](docs/src/reference/limits.md) |
 | Every keyword and its default | [`docs/src/reference/configuration.md`](docs/src/reference/configuration.md) |
@@ -168,6 +177,9 @@ keyword throws an `ArgumentError` that names the closest valid one.
 | `src/json.jl` | The JSON writer behind `json_response`, `Facil.json_bytes` and the `Facil.json_value` hook. Pure Julia. |
 | `src/testing.jl` | `Facil.test_request` and `Facil.test_response`: handlers tested without a server. Pure Julia. |
 | `src/url.jl`, `cookies.jl` | Query, path and form decoding (`query_param`, `decoded_path`, `parse_form`, `percent_decode`); cookie parsing and `set_cookie!`. Pure Julia. |
+| `src/router.jl` | `Router`: the route tree, typed and regex parameters, `use!`, `mount!`, `group!`, `cors`, `access_log`. Pure Julia. |
+| `src/multipart.jl` | `multipart/form-data`: one pull parser (`MultipartReader`) behind `multipart` and `multipart_parts`, `MultipartError`, `Facil.safe_filename`, `Facil.multipart_body`. Pure Julia; `test/multipart.jl` fuzzes it. |
+| `src/signing.jl`, `sessions.jl` | HMAC-SHA256 signing (`Facil.sign`, signed cookies, `Facil.secure_compare`); the `sessions` middleware, `SessionStore` and `MemoryStore`, `csrf`. Pure Julia. |
 | `src/precompile.jl` | PrecompileTools workload, including `serve!`'s keyword path. |
 | `deps/facil.io` | facil.io at commit `51287473`, unpacked by `deps/fetch_facil.sh`. Not in git (ignored). Never edited. |
 | `deps/patches/` | 32 patches, applied in the order of `series` by `apply.sh` to a copy. `README.md` has one row per patch. |

@@ -779,8 +779,9 @@ function start_stream_handler!(@nospecialize(srv::Server), st::PendingBody, h::P
         r.res = try
             srv.handler(req)
         catch e
-            e isa BodyAborted || log_error("a request handler", e, catch_backtrace())
-            HandlerFailed()
+            code = error_status(e)
+            e isa BodyAborted || code != 500 || log_error("a request handler", e, catch_backtrace())
+            HandlerFailed(code)
         finally
             discard!(s)
         end

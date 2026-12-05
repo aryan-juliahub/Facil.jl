@@ -7,9 +7,12 @@ checklist, not a guarantee: read it before you put a server on the internet.
 ## What Facil is, and is not
 
 Facil is an HTTP server library. It parses requests strictly, enforces size and
-time limits, and speaks TLS. It has **no** authentication, sessions, cookie
-signing, CORS, CSRF protection, rate limiting or request filtering. Those are
-yours to write (examples below) or to put in a reverse proxy.
+time limits, and speaks TLS. On top of that it has the pieces most
+applications need and should not write themselves: signed cookies, sessions,
+CSRF tokens, a constant-time comparison, a CORS middleware and a multipart
+parser with limits (sections below). It has **no** authentication (who a user
+is and how they prove it), no password hashing, no rate limiting and no
+request filtering. Those are yours to write or to put in a reverse proxy.
 
 Facil has not had an independent security audit. The C core is facil.io 0.7
 with this project's patches (see `deps/patches` in the repository).
@@ -63,6 +66,34 @@ Points to know:
   starts expensive work on every request can be made to do that work with
   cheap, abandoned requests. Bound such work yourself, or stop it with
   [`isconnected`](@ref) in a task handler.
+
+## Uploads
+
+[`multipart`](@ref) and [`multipart_parts`](@ref) read
+`multipart/form-data` ([Forms with files and uploads](uploads.md)).
+
+| Threat | Setting | Default |
+|---|---|---|
+| Thousands of parts | `max_parts` | 1000 |
+| Many files | `max_files` | `max_parts` |
+| A huge text field held in memory | `max_field_size` | 1 MiB |
+| A huge file | `max_file_size` | none: the body limits above apply |
+| Huge part headers | `max_header_size` | 8 KiB |
+
+- A body over a limit gets a `413`, a malformed one a `400`, by default
+  without any code of yours.
+- The parser refuses what is ambiguous (bare line feeds, repeated `name` or
+  `filename` parameters, control characters in headers) instead of guessing,
+  and its running time is linear in the size of the body for any input.
+- **A file name is client input.** Facil strips the directory, nothing more.
+  Store uploads under names you generate, or pass the name through
+  [`Facil.safe_filename`](@ref).
+- **A file's `content_type` is a claim.** Do not serve uploads back from the
+  origin of your pages with the type the uploader chose: use
+  `content-disposition: attachment`, `x-content-type-options: nosniff`, or
+  another host name.
+- `multipart(req)` holds the whole form in memory. For large files, stream
+  the body and write each part to disk as it arrives.
 
 ## Request parsing
 
@@ -140,11 +171,37 @@ The mark is not applied to incoming requests automatically, and `print`,
 `string` and `as_str` still give the real bytes. It protects values you mark
 yourself from ending up in `show` output; it is not a general defence.
 
+## Cookies, sessions and CSRF
+
+- **Sign what the client must not change.** [`set_signed_cookie!`](@ref) and
+  [`signed_cookie`](@ref) use HMAC-SHA256 and compare signatures in constant
+  time ([Cookies](cookies.md#Signed-cookies)). Signed is not encrypted: the
+  client can read the value.
+- **The secret is the whole defence.** At least 32 random bytes
+  ([`Facil.random_secret`](@ref)), read from the environment or a secret
+  store, never committed. Rotate it with a vector, new secret first.
+- **[`sessions`](@ref) sets its cookie `HttpOnly` and `SameSite=Lax`, and
+  `Secure` when the request came over this server's TLS.** Behind a proxy
+  that ends TLS, Facil sees plain HTTP: pass `secure = true`, or the session
+  cookie can travel unencrypted.
+- **Call [`regenerate!`](@ref) at login** and `empty!(session(req))` at
+  logout ([Sessions](sessions.md#Logging-in-and-out)).
+- **A cookie session cannot be revoked.** A copy of the cookie works until
+  it expires, even after logout. When that matters, use a store
+  (`sessions(secret; store = MemoryStore())`) and a short `max_age`.
+- **[`csrf`](@ref) protects state-changing requests** of cookie-authenticated
+  routes ([Sessions](sessions.md#CSRF-protection)). `GET` requests are not
+  checked and must not change anything.
+- **`show` of a [`Session`](@ref) prints only the number of keys**, so a
+  logged session does not leak its content; the cookie header of a logged
+  request does (see [Secrets in logs](#Secrets-in-logs)).
+
 ## Authentication and CORS
 
-Neither is built in. Both fit in a wrapper around your handler. This example
-requires a bearer token on every request and answers CORS preflight requests
-for one allowed origin:
+Authentication is not built in; it fits in a wrapper around your handler.
+[`cors`](@ref) is the built-in CORS middleware for a [`Router`](@ref). This
+example does both by hand: it requires a bearer token on every request and
+answers CORS preflight requests for one allowed origin:
 
 ```@eval
 Main.example("security_wrappers.jl")
@@ -158,9 +215,11 @@ $ curl -H 'Authorization: Bearer change-me' http://127.0.0.1:8080/
 the secret data
 ```
 
-Compare secrets in constant time, as `same_secret` does; `==` on strings stops
-at the first difference and leaks how much of a guess was right. Read real
-tokens from the environment or a secret store, never from source code.
+Compare secrets in constant time, as `same_secret` does;
+[`Facil.secure_compare`](@ref) is the same function, ready made. `==` on
+strings stops at the first difference and leaks how much of a guess was
+right. Read real tokens from the environment or a secret store, never from
+source code.
 
 ## Behind a reverse proxy
 

@@ -1,0 +1,8 @@
+{
+  "name": "facil-multipart-bench",
+  "private": true,
+  "description": "busboy, the Node.js multipart parser Facil's is measured against",
+  "dependencies": {
+    "busboy": "1.6.0"
+  }
+}

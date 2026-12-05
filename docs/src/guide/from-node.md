@@ -46,11 +46,13 @@ Julia threads at once, so shared state needs a lock or atomics.
 | `new URL(req.url, base).pathname`, `req.path` | `path(uri(req))` as sent; [`decoded_path`](@ref)`(req)` percent-decoded |
 | `url.searchParams.get('k')`, `req.query.k` | [`query_param`](@ref)`(req, "k")`; [`query_params`](@ref)`(req)` for every pair (see [Query strings and forms](urls-and-forms.md)) |
 | `express.urlencoded()`, then `req.body` | [`parse_form`](@ref)`(req)` |
+| multer, busboy, formidable (`multipart/form-data`) | [`multipart`](@ref)`(req)` for a whole form, [`multipart_parts`](@ref)`(req)` to stream files (see [Forms with files and uploads](uploads.md)) |
 | `req.headers['content-type']` | `get(headers(req), header.CONTENT_TYPE, nothing)` or `get(headers(req), "content-type", nothing)` |
 | `req.headers` (lower-cased object) | `headers(req)`, a [`HeaderMap`](@ref); iterate it for `name => value` pairs |
 | `req.httpVersion` | `version(req)` |
 | `app.get('/users/:id', ...)`, `req.params.id` (Express) | [`route!`](@ref)`(app, "GET", "/users/:id", f)` on a [`Router`](@ref), [`route_param`](@ref)`(req, "id")` (see [Routing](routing.md)) |
-| `app.use(mw)`, `express.Router()` mounted with `app.use('/api', r)` | [`use!`](@ref)`(app, mw)`, [`mount!`](@ref)`(app, "/api", r)` |
+| `app.use(mw)`, `express.Router()` mounted with `app.use('/api', r)` | [`use!`](@ref)`(app, mw)`, [`mount!`](@ref)`(app, "/api", r)`, or [`group!`](@ref)`(app, "/api", mw) do api ... end` |
+| `app.get('/users/:id(\d+)', ...)` | `route!(app, "GET", "/users/:id::Int", f)` or `"/users/:id([0-9]+)"` |
 | `req.body` after `express.json()` | `JSON.parse(body(req))` with a JSON package |
 | `req.on('data', chunk => ...)`, `req.on('end', ...)` | by default nothing to do: `body(req)` is the whole body as a `String`. To read it as it arrives, see [Request bodies](bodies.md): `before_body = head -> Stream()` and `for chunk in body_chunks(req)` |
 | `req.socket.remoteAddress`, `req.socket.remotePort` | [`client_address`](@ref)`(req)`, a named tuple `(ip, port)` |
@@ -78,6 +80,10 @@ strings; use `as_str(value)` when you need a `String`.
 | `res.redirect(url)` | `Response(StatusCodes.FOUND; headers = [header.LOCATION => url])` |
 | `req.cookies` (cookie-parser) | [`cookies`](@ref)`(req; unescape = true)` |
 | `res.cookie(name, value, opts)`, `res.clearCookie(name)` | [`set_cookie!`](@ref)`(res, name, value; ...)`, [`delete_cookie!`](@ref)`(res, name)` (see [Cookies](cookies.md)) |
+| `res.cookie(name, value, {signed: true})`, `req.signedCookies` | [`set_signed_cookie!`](@ref)`(res, name, value, secret)`, [`signed_cookie`](@ref)`(req, name, secret)` |
+| express-session, cookie-session: `req.session.user = u` | [`sessions`](@ref)`(secret)` middleware, `session(req)["user"] = u` (see [Sessions](sessions.md)) |
+| csurf | [`csrf`](@ref)`()` middleware, [`csrf_token`](@ref)`(req)` |
+| `res.render(view, data)` (EJS, Pug, Handlebars) | not included: build the string with a template package such as [Mustache.jl](https://github.com/jverzani/Mustache.jl), [HypertextLiteral.jl](https://github.com/JuliaPluto/HypertextLiteral.jl) or [OteraEngine.jl](https://github.com/MommaWatasu/OteraEngine.jl) and return it with a `text/html` content type |
 
 Differences to keep in mind:
 
@@ -101,7 +107,7 @@ change what goes in or comes out.
 
 | Express | Facil |
 |---|---|
-| `app.use(mw)` | `serve(mw(app), ...)` |
+| `app.use(mw)` | `serve(mw(app), ...)`, or [`use!`](@ref)`(app, mw)` on a [`Router`](@ref) |
 | `app.use(a); app.use(b)` | `serve(a(b(app)), ...)` — `a` sees the request first and the response last |
 | error-handling middleware `(err, req, res, next)` | a wrapper with `try`/`catch` around the inner handler |
 

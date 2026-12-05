@@ -92,8 +92,8 @@ These apply to every server in the process. Set them before serving.
 
 ## Per-response options
 
-The functions that build special responses take their own keywords,
-documented with each function:
+The functions that build special responses, read forms and make middleware
+take their own keywords, documented with each function:
 
 | Function | Keywords |
 |:--|:--|
@@ -102,6 +102,11 @@ documented with each function:
 | [`sendfile`](@ref) | `status`, `headers` |
 | [`websocket`](@ref) | `on_open`, `on_message`, `on_close`, `on_ready`, `on_shutdown`, `max_message_size`, `deflate`, `utf8_check`, `spawn`, `borrow`, `subprotocol`, `ping_interval` |
 | [`Stream`](@ref) | `on_chunk`, `high_water` |
+| [`multipart`](@ref), [`multipart_parts`](@ref) | `max_parts`, `max_files`, `max_field_size`, `max_file_size`, `max_header_size` |
+| [`sessions`](@ref) | `store`, `cookie`, `max_age`, `path`, `domain`, `secure`, `http_only`, `same_site`, `rolling` |
+| [`MemoryStore`](@ref) | `max_entries` |
+| [`csrf`](@ref) | `header`, `field` |
+| [`cors`](@ref) | `origin`, `methods`, `headers`, `expose`, `credentials`, `max_age` |
 | [`CompressOptions`](@ref) | `prefer`, `gzip`, `br`, `zstd`, `min_size`, `compressible` |
 | [`TLSConfig`](@ref) | `password`, `sni`, `min_version`, `max_version`, `ciphers`, `ciphersuites`, `prefer_server_ciphers`, `client_ca`, `require_client_cert` |
 

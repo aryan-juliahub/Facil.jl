@@ -23,6 +23,11 @@ message.
 A handler that returns something that is neither a [`Response`](@ref) nor a
 string gives the same `500`, with a log line that names the type.
 
+One exception is not a server error: a [`MultipartError`](@ref), which
+[`multipart`](@ref) throws for a form body it refuses. When it leaves the
+handler the client gets the error's own status (`400`, `413` or `415`), and
+nothing is logged. See [Forms with files and uploads](uploads.md#Errors).
+
 ```@eval
 Main.example("errors_default.jl")
 ```
@@ -59,6 +64,7 @@ handler as shown below.
 | Where the error is thrown | Client sees | Logged as `Facil: uncaught error in ...` | Afterwards |
 |---|---|---|---|
 | Handler | `500` | `a request handler` | connection kept |
+| Handler, a [`MultipartError`](@ref) | the error's status: `400`, `413` or `415` | not logged | connection kept |
 | Handler returns a wrong type | `500` | `a request handler's result` | connection kept |
 | `before_body` function | `500` | `before_body` | connection closed |
 | `Stream(on_chunk)` callback | `500` after the upload | `a Stream on_chunk callback` | later chunks are not passed on; connection closed |

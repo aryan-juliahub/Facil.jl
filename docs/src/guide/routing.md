@@ -1,9 +1,10 @@
 # [Routing](@id routing-guide)
 
 This page shows how to send requests to different code by method and path
-with Facil's [`Router`](@ref): routes with path parameters, what the router
-answers on its own (`404`, `405`, `HEAD`, `OPTIONS`), middleware, and
-mounting one router inside another. It ends with routing by hand, for a
+with Facil's [`Router`](@ref): routes with path parameters (plain, typed or
+matched by a regular expression), what the router answers on its own (`404`,
+`405`, `HEAD`, `OPTIONS`), middleware, route groups, and mounting one router
+inside another. It ends with routing by hand, for a
 handful of routes, and with what is known about router packages.
 
 ## A router
@@ -38,13 +39,18 @@ may be a vector (`["PUT", "PATCH"]`) or `"*"` for every method.
 |:--|:--|:--|
 | `/users` | `/users`, `/users/` | |
 | `/users/:id` | `/users/7`, `/users/ada` | `route_param(req, "id")` |
+| `/users/:id::Int` | `/users/7`, `/users/-3`, not `/users/ada` | `route_param(Int, req, "id")` |
+| `/items/:id::UUID` | `/items/123e4567-e89b-12d3-a456-426614174000` | `route_param(Base.UUID, req, "id")` |
+| `/archive/:year([0-9]{4})` | `/archive/2026`, not `/archive/26` | `route_param(req, "year")` |
 | `/users/*/posts` | `/users/7/posts` | `route_param(req, "*")` |
 | `/files/**` | `/files`, `/files/a`, `/files/a/b.txt` | `route_param(req, "**")`, the rest of the path |
 
-- **Precedence.** When several patterns match, a literal segment wins over
-  `:name`, which wins over `*`, which wins over `**`, segment by segment from
-  the left. Registration order does not matter: `/users/me` beats
-  `/users/:id` whichever was added first. A pattern without a handler for the
+- **Precedence.** When several patterns match, a literal segment wins over a
+  typed or regex parameter, which wins over `:name`, which wins over `*`,
+  which wins over `**`, segment by segment from the left. Registration order
+  does not matter: `/users/me` beats `/users/:id` whichever was added first.
+  The one exception is between typed and regex parameters at the same
+  place, where the one added first is tried first. A pattern without a handler for the
   method gives way to the next one that has one, so `GET /users/new` and
   `DELETE /users/:id` both work for `/users/new`.
 - **Raw path.** Patterns are matched against `path(uri(req))`, before
@@ -59,8 +65,43 @@ may be a vector (`["PUT", "PATCH"]`) or `"*"` for every method.
   them all as a `Dict`. A decoded `**` value can hold `..` or a `/` that was
   `%2F`; check it before you use it as a file path.
 - **Mistakes throw.** Adding the same method and pattern twice is an
-  `ArgumentError`, as are a pattern without a leading `/` and `**` before the
-  last segment.
+  `ArgumentError`, as are a pattern without a leading `/`, `**` before the
+  last segment, an unknown parameter type and an invalid regular expression.
+
+### Typed and regex parameters
+
+A parameter can say what it accepts. A segment that does not fit is not an
+error: the route simply does not match, and the request goes to the next
+route that does, or gets a `404`.
+
+```@eval
+Main.example("routing_groups.jl", "typed")
+```
+
+```sh
+$ curl http://127.0.0.1:8080/users/42
+user number 42
+$ curl http://127.0.0.1:8080/users/ada
+user named ada
+$ curl http://127.0.0.1:8080/archive/2026/12
+posts of 2026-12
+$ curl -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8080/archive/2026/13
+404
+```
+
+- `:name::Int` accepts a decimal integer that fits an `Int`: digits with an
+  optional `-`. `:name::UUID` accepts the 36-character form of a UUID.
+  These are the two types; for anything else there is a regex.
+- [`route_param`](@ref)`(Int, req, "id")` returns the value parsed. For a
+  parameter declared `::Int` it cannot fail, so the handler needs no check.
+  It works for any type with a `parse` method, on any parameter:
+  `route_param(Float64, req, "lat")` throws for a value that is not a number.
+- `:name(regex)` accepts a segment the regular expression matches from start
+  to end. It is matched against the raw segment, before percent-decoding,
+  and cannot contain `/`, because a pattern is split into segments first.
+- Keep the expressions simple. They run on input clients choose, and an
+  expression with nested repetition (`(a+)+`) can be made to take a very
+  long time.
 
 ### What the router answers itself
 
@@ -134,6 +175,28 @@ writes one line per request to stderr:
 ```text
 127.0.0.1 GET /admin 401 0.02ms
 ```
+
+## Groups
+
+[`group!`](@ref) adds routes that share a prefix and, optionally,
+middleware. Its block gets a router to add the group's routes to, written
+without the prefix; groups nest:
+
+```@eval
+Main.example("routing_groups.jl", "groups")
+```
+
+```sh
+$ curl http://127.0.0.1:8080/api/v1/orders/7
+key required
+$ curl -H 'X-API-Key: k-123' http://127.0.0.1:8080/api/v1/admin/stats
+42 orders
+```
+
+A group is a sub-router that is mounted when the block ends, so the rules
+of [Mounting](#Mounting) apply: the group's middleware wraps its routes
+only, and a path under the prefix that matches none of them is answered by
+the outer router.
 
 ## Mounting
 

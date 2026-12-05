@@ -1,14 +1,16 @@
 # [Cookies](@id cookies-guide)
 
 This page shows how to read the cookies a client sends and how to set and
-delete cookies in a response. Facil parses and writes the headers; sessions,
-signing and encryption are up to you.
+delete cookies in a response, and how to sign one so the client cannot change
+it. Sessions, which are built on signed cookies, have
+[their own page](sessions.md). Encryption is up to you.
 
 | You want | Call |
 |---|---|
 | the request's cookies | [`cookies`](@ref)`(req)`, a `Dict{String,String}` |
 | set a cookie | [`set_cookie!`](@ref)`(res, name, value; attributes...)` |
 | delete a cookie | [`delete_cookie!`](@ref)`(res, name; path, domain)` |
+| a cookie the client cannot change | [`set_signed_cookie!`](@ref)`(res, name, value, secret)`, read with [`signed_cookie`](@ref)`(req, name, secret)` |
 
 ## A login cookie
 
@@ -60,6 +62,8 @@ cookies(req; unescape = true)["note"]
 
 A cookie value is whatever the client chose to send. Treat it as untrusted
 input: a session id must be looked up, a signed value must be verified.
+[Signed cookies](#Signed-cookies) below and [`sessions`](@ref) do that for
+you.
 
 ## Setting cookies
 
@@ -126,6 +130,31 @@ String(headers(res)["set-cookie"])
 Pass the same `path` and `domain` the cookie was set with; otherwise the browser
 treats it as a different cookie and keeps the old one.
 
+## Signed cookies
+
+`set_signed_cookie!(res, name, value, secret; ...)` sets a cookie whose value
+carries an HMAC-SHA256 signature, and `signed_cookie(req, name, secret)`
+returns the value only when the signature is right. A client can read such a
+cookie but cannot change it or make one up:
+
+```@example cookies
+secret = "0123456789abcdef0123456789abcdef"   # at least 32 bytes, from ENV in a real server
+
+res = set_signed_cookie!(Response(StatusCodes.OK, ""), "uid", "7", secret; path = "/", http_only = true)
+String(headers(res)["set-cookie"])
+```
+
+```@example cookies
+honest = Request(; headers = ["cookie" => "uid=Nw.F3Fj4lnCL-ggoKfP8iooYuUufzXeCc67bRk9K_Z-NCs"])
+forged = Request(; headers = ["cookie" => "uid=OA.F3Fj4lnCL-ggoKfP8iooYuUufzXeCc67bRk9K_Z-NCs"])
+signed_cookie(honest, "uid", secret), signed_cookie(forged, "uid", secret; default = "nobody")
+```
+
+The value needs no escaping and takes the other keywords of `set_cookie!`.
+It is signed, not encrypted, and the signature is tied to the cookie's name.
+Secrets, their rotation and per-visitor sessions are covered in
+[Sessions and signed cookies](sessions.md).
+
 ## Coming from other libraries
 
 | Elsewhere | Facil |
@@ -133,6 +162,7 @@ treats it as a different cookie and keeps the old one.
 | Express `req.cookies` (cookie-parser) | `cookies(req; unescape = true)` |
 | Express `res.cookie(name, value, {httpOnly: true, sameSite: 'lax'})` | `set_cookie!(res, name, value; http_only = true, same_site = :lax, escape = true)` |
 | Express `res.clearCookie(name, {path})` | `delete_cookie!(res, name; path)` |
+| Express `res.cookie(name, value, {signed: true})`, `req.signedCookies` | `set_signed_cookie!(res, name, value, secret)`, `signed_cookie(req, name, secret)` |
 | HTTP.jl `HTTP.Cookies.cookies(req)` | `cookies(req)` |
 | HTTP.jl `HTTP.Cookies.Cookie(...)`, `HTTP.Cookies.addcookie!(res, c)` | `set_cookie!(res, name, value; ...)` |
 | Rust `cookie::Cookie::build(...)` | `set_cookie!` with keywords |

@@ -112,7 +112,8 @@ roles: admin, dev&ops
 
 `parse_form` also takes a `String` or bytes, for example a body you read with
 [`body_stream`](@ref). `multipart/form-data` (file uploads from a form) is a
-different format and is not parsed by Facil.
+different format, read with [`multipart`](@ref): see
+[Forms with files and uploads](uploads.md).
 
 ## Decoding rules
 

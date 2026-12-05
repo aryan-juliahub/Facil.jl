@@ -23,3 +23,6 @@ cookies
 set_cookie!
 delete_cookie!
 ```
+
+Signed cookies are on the [Sessions and signing](sessions.md) page, and
+`multipart/form-data` bodies on the [Multipart forms](multipart.md) page.

@@ -239,6 +239,129 @@ allow(res) = String(as_str(headers(res)["allow"]))
         @test text(call(root, "GET", "/")) == "api root"
     end
 
+    @testset "typed and regex parameters" begin
+        r = Router()
+        route!(r, "GET", "/users/me", req -> "me")
+        route!(r, "GET", "/users/:id::Int", req -> "int " * string(route_param(Int, req, "id")))
+        route!(r, "GET", "/users/:u::UUID", req -> "uuid " * string(route_param(Base.UUID, req, :u)))
+        route!(r, "GET", "/users/:slug([a-z]+-[a-z]+)", req -> "slug " * route_param(req, "slug"))
+        route!(r, "GET", "/users/:name", req -> "name " * route_param(req, "name"))
+        route!(r, "DELETE", "/users/:id::Int", req -> "deleted " * route_param(req, "id"))
+        route!(r, "GET", "/users/:id::Int/posts/:post::Int", req -> string(route_param(Int, req, "id") + route_param(Int, req, "post")))
+        route!(r, "GET", "/y/:year([0-9]{4})/:month(0[1-9]|1[0-2])", req -> route_param(req, "year") * "-" * route_param(req, "month"))
+        route!(r, "GET", "/files/:name(.+\\.png)", req -> "png " * route_param(req, "name"))
+        route!(r, "GET", "/files/:name(.+\\.(?:jpg|jpeg))", req -> "jpeg " * route_param(req, "name"))
+        route!(r, "GET", "/i/:n((?i)abc)", req -> "ci " * route_param(req, "n"))
+        @test text(call(r, "GET", "/users/me")) == "me"
+        for (p, n) in (("7", 7), ("0", 0), ("-12", -12), ("007", 7), ("9223372036854775807", typemax(Int)), ("-9223372036854775808", typemin(Int)))
+            @test text(call(r, "GET", "/users/$p")) == "int $n"
+        end
+        for p in ("9223372036854775808", "-9223372036854775809", "99999999999999999999999", "1.5", "+7", "-", "--1", "1e3", "0x1f", "1_000", "%37", "7a", " 7", "７")
+            @test text(call(r, "GET", "/users/" * replace(p, " " => "%20"))) == "name " * replace(p, "%37" => "7")
+        end
+        u = "123e4567-e89b-12d3-a456-426614174000"
+        @test text(call(r, "GET", "/users/$u")) == "uuid $u"
+        @test text(call(r, "GET", "/users/" * uppercase(u))) == "uuid $u"
+        for p in (u[1:end-1], u * "0", replace(u, "-" => "_"), replace(u, "e" => "g"), replace(u, "-" => ""), "123e4567e-89b-12d3-a456-426614174000")
+            @test text(call(r, "GET", "/users/$p")) == "name $p"
+        end
+        @test text(call(r, "GET", "/users/ada-lovelace")) == "slug ada-lovelace"
+        @test text(call(r, "GET", "/users/ada-lovelace-x")) == "name ada-lovelace-x"
+        @test text(call(r, "GET", "/users/Ada-lovelace")) == "name Ada-lovelace"
+        @test text(call(r, "GET", "/users/3/posts/4")) == "7"
+        @test code(call(r, "GET", "/users/3/posts/x")) == 404
+        @test code(call(r, "GET", "/users/x/posts/4")) == 404
+        @test text(call(r, "GET", "/y/2026/12")) == "2026-12"
+        # Raw non-ASCII bytes in a segment reach every kind of matcher.
+        @test text(call(r, "GET", "/users/caf\u00e9")) == "name caf\u00e9"
+        @test text(call(r, "GET", "/users/\u65e5\u672c/")) == "name \u65e5\u672c"
+        many = Router()
+        foreach(i -> route!(many, "GET", "/s$i", req -> "s$i"), 1:12)
+        route!(many, "GET", "/:any", req -> "any " * route_param(req, "any"))
+        route!(many, "GET", "/t/**", req -> "tail " * route_param(req, "**"))
+        @test text(call(many, "GET", "/s12")) == "s12" && text(call(many, "GET", "/\uff17")) == "any \uff17"
+        @test text(call(many, "GET", "/t/a/\u00e9")) == "tail a/\u00e9" && code(call(many, "GET", "/\u00e9/x")) == 404
+        for p in ("/y/202/12", "/y/20261/12", "/y/2026/13", "/y/2026/1", "/y/2026/012", "/y/x2026/12")
+            @test code(call(r, "GET", p)) == 404
+        end
+        @test text(call(r, "GET", "/files/a.b.png")) == "png a.b.png"
+        @test text(call(r, "GET", "/files/a.jpeg")) == "jpeg a.jpeg"
+        @test code(call(r, "GET", "/files/a.gif")) == 404 && code(call(r, "GET", "/files/.png")) == 404
+        @test text(call(r, "GET", "/i/AbC")) == "ci AbC"
+        # 405 and allow come from the routes whose constraint the path satisfies.
+        @test text(call(r, "DELETE", "/users/7")) == "deleted 7"
+        res = call(r, "DELETE", "/users/ada")
+        @test code(res) == 405 && allow(res) == "GET, HEAD, OPTIONS"
+        res = call(r, "PUT", "/users/7")
+        @test code(res) == 405 && allow(res) == "DELETE, GET, HEAD, OPTIONS"
+        @test code(call(r, "OPTIONS", "/y/2026/12")) == 204 && code(call(r, "OPTIONS", "/y/2026/13")) == 404
+        @test text(call(r, "HEAD", "/users/7")) == "int 7"
+
+        # The constraint added first is tried first; a later one still catches what it lets through.
+        r = Router()
+        route!(r, "GET", "/a/:x([0-9]+)", req -> "digits")
+        route!(r, "GET", "/a/:x::Int", req -> "int")
+        route!(r, "GET", "/a/:x([0-9]+)/more", req -> "digits more")
+        route!(r, "GET", "/a/:y::Int/other", req -> "int other")
+        @test text(call(r, "GET", "/a/5")) == "digits" && text(call(r, "GET", "/a/-5")) == "int"
+        @test text(call(r, "GET", "/a/5/more")) == "digits more" && text(call(r, "GET", "/a/5/other")) == "int other"
+        @test length(r.root.statics[1].second.checks) == 2
+
+        @test route_param(Int, Facil.test_request("GET", "/"; route_params = ["n" => "12"]), "n") == 12
+        @test route_param(Float64, Facil.test_request("GET", "/"; route_params = ["n" => "1.5"]), :n) == 1.5
+        @test route_param(Int, Facil.test_request("GET", "/"), "n") === nothing
+        @test route_param(Int, Facil.test_request("GET", "/"), "n"; default = 0) == 0
+        @test_throws ArgumentError route_param(Int, Facil.test_request("GET", "/"; route_params = ["n" => "x"]), "n")
+        r = Router()
+        route!(r, "GET", "/:a::Int/:b(x+)/**", req -> repr(sort(collect(route_params(req)))))
+        @test text(call(r, "GET", "/1/xx/rest/of")) == repr(["**" => "rest/of", "a" => "1", "b" => "xx"])
+
+        r = Router()
+        for bad in ("/a/:id::Float64", "/a/:id::", "/a/:::Int", "/a/:(x)", "/a/:id([0-9]+", "/a/:id(a/b)", "/a/:id(x)y", "/a/:id(", "/a/:id((x)", "/a/:id::int")
+            @test_throws ArgumentError route!(r, "GET", bad, req -> "x")
+        end
+        route!(r, "GET", "/a/:id::Int", req -> "x")
+        @test_throws ArgumentError route!(r, "GET", "/a/:other::Int", req -> "y")
+        @test route!(r, "GET", "/a/:id", req -> "z") === r
+    end
+
+    @testset "group!" begin
+        seen = String[]
+        tag(name) = next -> req -> (push!(seen, name); next(req))
+        app = Router()
+        route!(app, "GET", "/", req -> "home")
+        out = group!(app, "/api/v1", tag("api"), tag("auth")) do api
+            route!(api, "GET", "/", req -> "api root")
+            route!(api, "GET", "/users/:id::Int", req -> "user " * route_param(req, "id"))
+            group!(api, "/admin", tag("admin")) do admin
+                route!(admin, "GET", "/stats", req -> "stats")
+                use!(admin, tag("late"))
+            end
+            group!(api, "/orgs/:org") do org
+                route!(org, "GET", "/members", req -> "members of " * route_param(req, "org"))
+            end
+        end
+        @test out === app
+        @test text(call(app, "GET", "/")) == "home" && isempty(seen)
+        @test text(call(app, "GET", "/api/v1")) == "api root" && seen == ["api", "auth"]
+        empty!(seen)
+        @test text(call(app, "GET", "/api/v1/users/7")) == "user 7" && seen == ["api", "auth"]
+        @test code(call(app, "GET", "/api/v1/users/x")) == 404 && length(seen) == 2
+        empty!(seen)
+        @test text(call(app, "GET", "/api/v1/admin/stats")) == "stats" && seen == ["api", "auth", "admin", "late"]
+        empty!(seen)
+        @test text(call(app, "GET", "/api/v1/orgs/acme/members")) == "members of acme" && seen == ["api", "auth"]
+        @test code(call(app, "POST", "/api/v1/admin/stats")) == 405
+        @test sprint(show, app) == "Router(5 routes)"
+        stop = next -> req -> Response(StatusCodes.UNAUTHORIZED)
+        group!(app, "/private", stop) do g
+            route!(g, "GET", "/x", req -> "secret")
+        end
+        @test code(call(app, "GET", "/private/x")) == 401 && code(call(app, "GET", "/private/y")) == 404
+        @test_throws ArgumentError group!(g -> route!(g, "GET", "/", req -> "dup"), app, "/")
+        @test_throws ArgumentError group!(g -> route!(g, "GET", "/x", req -> "x"), app, "noslash")
+    end
+
     @testset "server" begin
         r = Router()
         route!(r, "GET", "/users/:id", req -> Response(StatusCodes.OK, "user " * route_param(req, "id")))

@@ -50,8 +50,10 @@ export websocket, WebSocket, send, subscribe, unsubscribe, publish
 export stream, ResponseStream, sse, SSEStream, write_event, last_event_id, sendfile, CompressOptions
 export client_address, client_certificate, isconnected, on_disconnect
 export query_params, query_param, parse_query, parse_form, decoded_path, percent_encode, percent_decode
-export cookies, set_cookie!, delete_cookie!
-export Router, route!, use!, mount!, route_param, route_params, cors, access_log
+export cookies, set_cookie!, delete_cookie!, set_signed_cookie!, signed_cookie
+export multipart, multipart_parts, MultipartForm, FormFile, FormPart, MultipartError
+export Router, route!, use!, mount!, group!, route_param, route_params, cors, access_log
+export sessions, session, Session, SessionStore, MemoryStore, regenerate!, csrf, csrf_token
 export json_response
 
 # Documented names that are not exported, mostly because Base or another
@@ -62,7 +64,9 @@ export json_response
               :ischunked, :BodyAborted, :pending_bodies, :json_bytes, :json_value, :wait_drain,
               :write_comment, :mime_type, :register_mime!, :compressible_type, :compress_response,
               :gzip, :zstd, :brotli, :connections, :drain_server!, :gc_headroom!, :paused_requests,
-              :pinned_bodies, :live_streams, :test_request, :test_response))
+              :pinned_bodies, :live_streams, :test_request, :test_response,
+              :sign, :unsign, :secure_compare, :random_secret, :safe_filename, :multipart_body,
+              :load_session, :save_session!, :delete_session!))
 end
 
 include("libfjl.jl")
@@ -83,7 +87,10 @@ include("sse.jl")
 include("static.jl")
 include("url.jl")
 include("cookies.jl")
+include("signing.jl")
+include("multipart.jl")
 include("router.jl")
+include("sessions.jl")
 include("json.jl")
 include("testing.jl")
 

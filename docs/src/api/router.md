@@ -10,6 +10,7 @@ so [`serve`](@ref) and [`serve!`](@ref) take it as they are. The
 ```@docs
 Router
 route!
+group!
 mount!
 ```
 

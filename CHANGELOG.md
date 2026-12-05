@@ -107,8 +107,71 @@ First version. Nothing has been released or registered yet.
   `STANDARD_HEADER_TABLE`, `unchecked`, `uri_from_target`). Julia 1.10 loads
   both packages as before. Facil re-exports only what HTTPTypes exports.
 
+#### Forms with files, sessions, signed cookies
+
+All of this is pure Julia: no change to the C library or its ABI, and no new
+dependency beyond the `Random` standard library.
+
+- `multipart(req)` parses a `multipart/form-data` body into a
+  `MultipartForm`: `form.fields` (pairs, as `parse_form` gives) and
+  `form.files` (`FormFile`s with `filename`, `content_type`, `data`).
+  `multipart_parts(req)` iterates the parts as `FormPart`s, each an `IO`;
+  with a streamed request body (`before_body = head -> Stream()`) a part is
+  read from the connection while it uploads, so a file of any size passes
+  through a few megabytes of memory. Both take `max_parts`, `max_files`,
+  `max_field_size`, `max_file_size` and `max_header_size`, and also parse a
+  string, bytes or an `IO` given with its `content-type`.
+- The parser is strict: CRLF line ends, one `content-disposition: form-data`
+  with one `name` per part, no control characters or folded lines in part
+  headers. It reads `filename*=UTF-8''...` (RFC 5987), reads names that are
+  not valid UTF-8 as ISO-8859-1, honours `_charset_` and a part's ISO-8859-1
+  charset, and strips the directory from file names. Its boundary scan is
+  linear in the size of the body for any input. Fuzzed with generated and
+  damaged bodies under every chunking.
+- `bench/multipart/run.sh` measures the parser against busboy 1.6.0 (the
+  parser under multer). Fed from memory in 64 KiB pieces, `multipart_parts`
+  read 7,772 to 8,762 MiB/s and busboy 3,877 to 4,617 (1 MiB and 100 MiB
+  bodies, random bytes and text); real 100 MiB uploads with `curl -F` over
+  loopback ran at 4,755 MiB/s against 3,680 for Node with busboy, and 1 MiB
+  uploads at 2,277 against 2,106 (Apple M5 Pro, 5 December 2026, medians
+  of three runs).
+- `MultipartError` carries the status to answer with (`400`, `413` or
+  `415`). **A `MultipartError` that leaves a handler is answered with that
+  status instead of a `500`**, and is not logged.
+- `Facil.safe_filename(name)` makes a client's file name safe to create in a
+  directory; `Facil.multipart_body(parts)` builds a body for tests.
+- Signed cookies: `set_signed_cookie!(res, name, value, secret)` and
+  `signed_cookie(req, name, secret)`, HMAC-SHA256 over the value and the
+  cookie's name, compared in constant time. A vector of secrets rotates
+  them: the first signs, all verify. `Facil.sign` and `Facil.unsign` do the
+  same for values outside cookies, `Facil.secure_compare` is the
+  constant-time comparison, `Facil.random_secret()` makes a secret. Secrets
+  shorter than 32 bytes are refused.
+- Sessions: `use!(app, sessions(secret))` and `session(req)`, a dictionary
+  of strings loaded on first use and saved when changed. The data is kept in
+  the signed cookie by default, or on the server with
+  `store = MemoryStore()` (time to live, `max_entries` with
+  least-recently-used eviction) or any `SessionStore` subtype
+  (`Facil.load_session`, `Facil.save_session!`, `Facil.delete_session!`).
+  The cookie is `HttpOnly`, `SameSite=Lax` and, when the request came over
+  the server's TLS, `Secure`. `regenerate!(session)` gives a new id at
+  login; `empty!(session)` logs out.
+- CSRF: `csrf_token(req)` and the `csrf()` middleware, which answers `403`
+  to a `POST`, `PUT`, `PATCH` or `DELETE` without the session's token in the
+  `x-csrf-token` header or the `_csrf` form field.
+
 #### Routing
 
+- Typed and regex route parameters: `:id::Int` and `:id::UUID` match only
+  segments of that form (anything else falls through to the next route or a
+  `404`), and `:year([0-9]{4})` matches by regular expression.
+  `route_param(Int, req, "id")` returns the value parsed.
+- `group!(router, prefix, middleware...) do g ... end` adds routes that
+  share a prefix and middleware; groups nest.
+- Fixed: a request path with a raw non-ASCII segment (`/users/café`, not
+  percent-encoded) made `route_param` throw, and made a router with more
+  than eight literal routes at one level throw while matching; both gave a
+  `500`.
 - `Router`, a handler that routes by method and path: `route!(r, method,
   pattern, handler)` with literal, `:name`, `*` and tail `**` segments
   (literal wins over parameter over wildcard, whatever the order of

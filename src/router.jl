@@ -4,15 +4,25 @@ mutable struct RouteEntry
     names::Vector{String}
 end
 
+# What a constrained parameter (`:id::Int`, `:slug([a-z]+)`) accepts.
+struct SegmentCheck
+    key::String
+    kind::Int
+    re::Union{Nothing,Regex}
+end
+
+const CHECK_INT, CHECK_UUID, CHECK_REGEX = 1, 2, 3
+
 mutable struct RouteNode
     statics::Vector{Pair{String,RouteNode}}
     index::Union{Nothing,Dict{String,RouteNode}}
+    checks::Union{Nothing,Vector{Pair{SegmentCheck,RouteNode}}}
     param::Union{Nothing,RouteNode}
     star::Union{Nothing,RouteNode}
     tail::Union{Nothing,RouteNode}
     entries::Vector{RouteEntry}
 end
-RouteNode() = RouteNode(Pair{String,RouteNode}[], nothing, nothing, nothing, nothing, RouteEntry[])
+RouteNode() = RouteNode(Pair{String,RouteNode}[], nothing, nothing, nothing, nothing, nothing, RouteEntry[])
 
 """
     Router(; not_found = nothing, options = true)
@@ -43,12 +53,23 @@ A pattern is a path whose segments are matched one by one against the raw
 
 - a literal segment (`users`) matches itself;
 - `:name` matches any one non-empty segment and captures it as `name`;
+- `:name::Int` matches a segment that is a decimal integer that fits an
+  `Int` (`42`, `-7`), and `:name::UUID` one that is a UUID
+  (`123e4567-e89b-12d3-a456-426614174000`); a segment that is neither does
+  not match, so the request falls through to another route or a `404`.
+  [`route_param`](@ref)`(Int, req, "name")` reads the value parsed;
+- `:name(regex)` matches a segment that the regular expression matches from
+  its first to its last character, such as `:year([0-9]{4})` or
+  `:file(.+\\.png)`. The expression sees the raw segment and cannot
+  contain `/`;
 - `*` matches any one non-empty segment and captures it as `"*"`;
 - `**`, only as the last segment, matches the rest of the path, zero or more
   segments, and captures it as `"**"`.
 
-When several patterns match a path, a literal segment wins over `:name`, which
-wins over `*`, which wins over `**`, segment by segment from the left. A
+When several patterns match a path, a literal segment wins over a typed or
+regex parameter (the one added first, when several accept the segment),
+which wins over `:name`, which wins over `*`, which wins over `**`, segment
+by segment from the left. A
 pattern that matches but has no handler for the method gives way to the next
 one that has. One trailing slash is ignored: `/users/` matches `/users`. Empty
 segments are not: `//users` matches no pattern but `/**`. The query string
@@ -120,8 +141,9 @@ send them: non-ASCII characters in a literal segment are percent-encoded here
 
 # Throws
 `ArgumentError` when the pattern does not start with `/`, has `**` before its
-last segment, an empty `:` name, or when the same method and pattern were
-already added.
+last segment, an empty `:` name, a parameter type other than `Int` and
+`UUID`, an invalid regular expression or one with a `/`, or when the same
+method and pattern were already added.
 
 # Examples
 ```jldoctest
@@ -169,10 +191,17 @@ function _route_node!(root::RouteNode, pattern::String)
             node = node.star
             push!(names, "*")
         elseif startswith(s, ':')
-            length(s) > 1 || throw(ArgumentError("route!: empty parameter name in $(repr(pattern))"))
-            node.param === nothing && (node.param = RouteNode())
-            node = node.param
-            push!(names, String(s[2:end]))
+            name, check = _route_param_spec(s, pattern)
+            if check === nothing
+                node.param === nothing && (node.param = RouteNode())
+                node = node.param
+            else
+                node.checks === nothing && (node.checks = Pair{SegmentCheck,RouteNode}[])
+                i = findfirst(p -> p.first.key == check.key, node.checks)
+                i === nothing && push!(node.checks, check => RouteNode())
+                node = node.checks[something(i, length(node.checks))].second
+            end
+            push!(names, name)
         else
             key = _encode_literal(s)
             i = findfirst(p -> p.first == key, node.statics)
@@ -187,6 +216,55 @@ function _route_node!(root::RouteNode, pattern::String)
         end
     end
     node, names
+end
+
+# The name and the constraint of a `:name`, `:name::Type` or `:name(regex)` segment.
+function _route_param_spec(s::AbstractString, pattern::String)
+    bad(msg) = throw(ArgumentError("route!: $msg in $(repr(pattern))"))
+    spec = SubString(s, 2)
+    open, colons = findfirst('(', spec), findfirst("::", spec)
+    if open !== nothing && (colons === nothing || open < first(colons))
+        endswith(spec, ')') || bad("a parameter's regex must end its segment and cannot contain /")
+        name, src = String(SubString(spec, 1, open - 1)), String(SubString(spec, open + 1, lastindex(spec) - 1))
+        isempty(name) && bad("empty parameter name")
+        re = try
+            Regex("\\A(?:" * src * ")\\z")
+        catch
+            bad("invalid regex $(repr(src))")
+        end
+        return name, SegmentCheck("(" * src * ")", CHECK_REGEX, re)
+    elseif colons !== nothing
+        name, T = String(SubString(spec, 1, first(colons) - 1)), SubString(spec, last(colons) + 1)
+        isempty(name) && bad("empty parameter name")
+        T == "Int" && return name, SegmentCheck("::Int", CHECK_INT, nothing)
+        T == "UUID" && return name, SegmentCheck("::UUID", CHECK_UUID, nothing)
+        bad("unknown parameter type $(repr(String(T))) (Int and UUID are supported; use a regex for others)")
+    end
+    isempty(spec) && bad("empty parameter name")
+    String(spec), nothing
+end
+
+@inline _digit(b::UInt8) = UInt8('0') <= b <= UInt8('9')
+@inline _hexdigit(b::UInt8) = _digit(b) | (UInt8('a') <= b <= UInt8('f')) | (UInt8('A') <= b <= UInt8('F'))
+
+# Whether bytes `i:j` of the path satisfy `c`.
+function _segment_ok(c::SegmentCheck, cu, i::Int, j::Int)
+    if c.kind == CHECK_INT
+        a = @inbounds(cu[i]) == UInt8('-') ? i + 1 : i
+        a > j && return false
+        @inbounds for k in a:j
+            _digit(cu[k]) || return false
+        end
+        return j - a < 18 || tryparse(Int, SubString(cu.s, i, j)) !== nothing
+    elseif c.kind == CHECK_UUID
+        j - i == 35 || return false
+        @inbounds for k in 0:35
+            b = cu[i+k]
+            (k == 8 || k == 13 || k == 18 || k == 23) ? (b == UInt8('-') || return false) : (_hexdigit(b) || return false)
+        end
+        return true
+    end
+    occursin(c.re::Regex, SubString(cu.s, i, thisind(cu.s, j)))
 end
 
 function _encode_literal(s::AbstractString)
@@ -286,6 +364,48 @@ function mount!(r::Router, prefix::AbstractString, sub::Router)
 end
 mount!(r::Router, prefix::AbstractString, handler) = route!(r, "*", rstrip(String(prefix), '/') * "/**", handler)
 
+"""
+    group!(f, router, prefix, middleware...) -> router
+
+Add a group of routes that share a path `prefix` and, optionally,
+middleware. `f` gets a new [`Router`](@ref) to add the routes to, written
+without the prefix; they are then mounted on `router` under `prefix` (see
+[`mount!`](@ref)), each wrapped in `middleware`, first one outermost.
+
+It is a shorter way to write a sub-router and mount it. Groups nest, and
+inside `f` the group is a router like any other: [`use!`](@ref) on it adds
+middleware for the group's routes only. `prefix` may have parameters.
+
+As with `mount!`, the group's middleware wraps the group's routes: a request
+under `prefix` that matches none of them is answered by `router` without it.
+
+# Examples
+```jldoctest
+julia> app = Router();
+
+julia> key(next) = req -> haskey(headers(req), "x-api-key") ? next(req) : Response(StatusCodes.UNAUTHORIZED);
+
+julia> group!(app, "/api/v1", key) do api
+           route!(api, "GET", "/users/:id::Int", req -> "user " * route_param(req, "id"))
+           group!(api, "/admin") do admin
+               route!(admin, "GET", "/stats", req -> "stats")
+           end
+       end;
+
+julia> status(app(Request(Methods.GET, "/api/v1/users/7")))
+StatusCodes.UNAUTHORIZED
+
+julia> body(app(Request(; uri = "/api/v1/admin/stats", headers = HeaderMap("x-api-key" => "k"))))
+"stats"
+```
+"""
+function group!(f, r::Router, prefix::AbstractString, middleware...)
+    g = Router()
+    foreach(mw -> use!(g, mw), middleware)
+    f(g)
+    mount!(r, prefix, g)
+end
+
 (r::Router)(req::Request) = (app = r.app; app === nothing ? _dispatch(r, req) : app(req))
 
 const _RouteCaps = Union{Nothing,Vector{UnitRange{Int}}}
@@ -303,7 +423,7 @@ function _route_static(node::RouteNode, cu, i::Int, j::Int)
     n = j - i + 1
     idx = node.index
     if idx !== nothing
-        return get(idx, SubString(cu.s, i, j), nothing)
+        return get(idx, SubString(cu.s, i, thisind(cu.s, j)), nothing)
     end
     for (k, child) in node.statics
         ncodeunits(k) == n || continue
@@ -337,6 +457,14 @@ function _route_find(node::RouteNode, cu, i::Int, n::Int, m::HTTPMethod, caps::_
         e === nothing || return e
     end
     if j > i
+        checks = node.checks
+        if checks !== nothing
+            for (check, child) in checks
+                _segment_ok(check, cu, i, j - 1) || continue
+                e = _route_find(child, cu, next, n, m, caps)
+                e === nothing || (caps === nothing || push!(caps, i:j-1); return e)
+            end
+        end
         child = node.param
         if child !== nothing
             e = _route_find(child, cu, next, n, m, caps)
@@ -366,6 +494,11 @@ function _route_allowed!(out::Vector{String}, node::RouteNode, cu, i::Int, n::In
     child = _route_static(node, cu, i, j - 1)
     child === nothing || _route_allowed!(out, child, cu, next, n)
     if j > i
+        if node.checks !== nothing
+            for (check, child) in node.checks
+                _segment_ok(check, cu, i, j - 1) && _route_allowed!(out, child, cu, next, n)
+            end
+        end
         node.param === nothing || _route_allowed!(out, node.param, cu, next, n)
         node.star === nothing || _route_allowed!(out, node.star, cu, next, n)
     end
@@ -452,7 +585,37 @@ function route_param(req::Request, name::Union{AbstractString,Symbol}; default =
     i = findlast(==(key), rp.names)
     i === nothing && return default
     rg = rp.ranges[i]
-    percent_decode(SubString(rp.path.string, rp.path.offset + first(rg), rp.path.offset + last(rg)))
+    str = rp.path.string
+    percent_decode(SubString(str, rp.path.offset + first(rg), thisind(str, rp.path.offset + last(rg))))
+end
+
+"""
+    route_param(T::Type, req, name; default = nothing) -> Union{T,typeof(default)}
+
+The parameter `name` parsed as a `T` with `parse(T, value)`, or `default`
+when the pattern has no such parameter. For a parameter the pattern declared
+as `:name::Int` or `:name::UUID`, parsing as that type cannot fail: the
+route only matched because the segment is one.
+
+# Throws
+What `parse` throws (an `ArgumentError`) when the value is not a `T`, which
+can only happen for a parameter the pattern did not constrain.
+
+# Examples
+```jldoctest
+julia> r = Router();
+
+julia> route!(r, "GET", "/users/:id::Int", req -> "user number " * string(route_param(Int, req, "id") + 1));
+
+julia> route!(r, "GET", "/users/:name", req -> "user named " * route_param(req, "name"));
+
+julia> r(Request(Methods.GET, "/users/41")), r(Request(Methods.GET, "/users/ada"))
+("user number 42", "user named ada")
+```
+"""
+function route_param(::Type{T}, req::Request, name::Union{AbstractString,Symbol}; default = nothing) where {T}
+    v = route_param(req, name)
+    v === nothing ? default : parse(T, v)
 end
 
 """

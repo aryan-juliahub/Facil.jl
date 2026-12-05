@@ -188,6 +188,20 @@ want cached.
 Behind a reverse proxy that is the proxy's address: read the
 `x-forwarded-for` header the proxy sets instead.
 
+### How do I read an uploaded file?
+
+[`multipart`](@ref)`(req)` parses a `multipart/form-data` body (an HTML form
+with a file input, `curl -F`): `form.fields` are the text fields and
+`form["avatar"]` a [`FormFile`](@ref) with `filename`, `content_type` and
+`data`. For files too large for memory, stream the request body and read
+the parts with [`multipart_parts`](@ref). See
+[Forms with files and uploads](../guide/uploads.md).
+
+### How do I keep a user logged in?
+
+Add the [`sessions`](@ref) middleware to a [`Router`](@ref) and keep the
+user in [`session`](@ref)`(req)`. See [Sessions](../guide/sessions.md).
+
 ### How do I read a query parameter or a decoded path?
 
 [`query_param`](@ref)`(req, "name")` is the decoded first value of a query

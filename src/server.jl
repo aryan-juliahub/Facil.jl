@@ -289,8 +289,9 @@ function handle(@nospecialize(srv::Server), h::Ptr{Cvoid})
         srv.handler(req)
     catch e
         inline_end()
-        log_error("a request handler", e, catch_backtrace())
-        fail(h, 500)
+        code = error_status(e)
+        code == 500 && log_error("a request handler", e, catch_backtrace())
+        fail(h, code)
         return nothing
     end
     res isa Response{String} || res isa Response{Nothing} || keep_connection!(req, res)
@@ -448,7 +449,8 @@ client may connect at once.
 - A handler that throws, or returns anything not listed above, gives a `500`
   with the body `Internal Server Error`. The error and its stack trace are
   written to stderr, at most once per error type and call site every 10
-  seconds.
+  seconds. A [`MultipartError`](@ref) is answered with its own status
+  instead and is not logged.
 - A request whose target or header names HTTPTypes rejects gets a `400`
   without reaching the handler. So does a request without a `Host` header,
   and one whose request line has a space inside the target.

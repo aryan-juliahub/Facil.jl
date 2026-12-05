@@ -35,3 +35,7 @@ Manifest.toml
 
 # facil.io sources, fetched by deps/fetch_facil.sh
 /deps/facil.io/
+
+# multipart benchmark: installed Node packages
+/bench/multipart/node_modules/
+/bench/multipart/package-lock.json

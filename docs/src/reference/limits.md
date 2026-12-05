@@ -43,6 +43,20 @@ The keyword limits are per server; see [Configuration](configuration.md).
 - A request line must be `method SP target SP version`: one with a further
   space (`GET /a b HTTP/1.1`) gets a `400`.
 
+### Multipart forms
+
+Limits of [`multipart`](@ref) and [`multipart_parts`](@ref), all keywords of
+both; a body over one gets a `413` ([Uploads](../guide/uploads.md)):
+
+| Limit | Default |
+|:--|:--|
+| Parts in a body | `max_parts = 1000` |
+| Files in a body | `max_files = max_parts` |
+| One field's value | `max_field_size = 1 MiB` |
+| One file | `max_file_size`: none, the body limits above apply |
+| Headers of one part | `max_header_size = 8 KiB` |
+| Boundary | 1 to 70 characters (RFC 2046) |
+
 ## Response behaviour to know about
 
 - **Every status from 100 to 999 is sent as given**, with HTTPTypes'
@@ -135,15 +149,30 @@ See [Static files](../guide/static.md).
 
 ## Not included
 
-- **A small router only.** [`Router`](@ref) has literal, `:name`, `*` and
-  `**` segments, middleware, mounting and a CORS helper, but no typed or
-  regex parameters and no route groups beyond mounting
-  ([Routing](../guide/routing.md)).
-- No templates, no sessions or cookie signing, no multipart parser. Handlers
-  are plain functions; the guides show how to write these in a few lines
-  where it is short ([Security](../guide/security.md)).
-  Cookies and URL-encoded forms do have helpers ([Cookies](../guide/cookies.md),
-  [Query strings and forms](../guide/urls-and-forms.md)).
+- **A small router.** [`Router`](@ref) has literal, `:name`, typed
+  (`:id::Int`, `:id::UUID`), regex (`:year([0-9]{4})`), `*` and `**`
+  segments, middleware, groups, mounting and a CORS helper
+  ([Routing](../guide/routing.md)). It has no named routes or URL
+  generation, no per-host routing, and a regex cannot span `/`.
+- **No templates.** A handler returns a string; build HTML with a package
+  such as [Mustache.jl](https://github.com/jverzani/Mustache.jl),
+  [HypertextLiteral.jl](https://github.com/JuliaPluto/HypertextLiteral.jl)
+  or [OteraEngine.jl](https://github.com/MommaWatasu/OteraEngine.jl).
+- **No authentication, password hashing or rate limiting.** Sessions, signed
+  cookies and CSRF tokens are included
+  ([Sessions](../guide/sessions.md)); who a user is and how they prove it is
+  yours ([Security](../guide/security.md)).
+- **Cookies are signed, not encrypted.** A cookie session's data is readable
+  by the client and limited to 4096 bytes; session values are strings.
+  [`MemoryStore`](@ref) is the only store included: it is per process and
+  lost on restart. A database or Redis store is a
+  [`SessionStore`](@ref) subtype you write.
+- **Multipart is `multipart/form-data` only** ([Uploads](../guide/uploads.md)):
+  no `multipart/mixed` or `multipart/byteranges` bodies, no nested multipart,
+  and no `content-transfer-encoding` decoding (browsers do not use it).
+  Of the charsets a part can declare, ISO-8859-1 is converted to UTF-8 and
+  the others are left as sent. Percent escapes in file names (`%22`) are
+  kept as sent.
 - **No HTTP client.** Use `Downloads` (bundled with Julia) or HTTP.jl as a
   client.
 - **No worker processes** (`fork`, `cluster`). Scale with threads.

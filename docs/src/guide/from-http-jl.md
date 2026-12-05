@@ -60,6 +60,7 @@ it against the HTTP.jl version you use; every Facil example is run.
 | `HTTP.get`, `HTTP.post`, `HTTP.request` | not available (no client) |
 | `HTTP.Cookies.cookies(req)` | [`cookies`](@ref)`(req)` |
 | `HTTP.Cookies.Cookie(...)`, `HTTP.Cookies.addcookie!(res, c)` | [`set_cookie!`](@ref)`(res, name, value; ...)`, [`delete_cookie!`](@ref) |
+| `HTTP.parse_multipart_form(req)` | [`multipart`](@ref)`(req)`; [`multipart_parts`](@ref)`(req)` reads large uploads part by part |
 
 Three rules explain most compile errors after a port:
 

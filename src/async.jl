@@ -30,8 +30,11 @@ function take_result!(id::UInt64)
     res
 end
 
-"A handler that threw; the reactor answers 500."
-struct HandlerFailed end
+"A handler that threw; the reactor answers `status`."
+struct HandlerFailed
+    status::Int
+end
+HandlerFailed() = HandlerFailed(500)
 
 async_pause(h::Ptr{Cvoid}, id::UInt64) = @ccall LIBFJL.fjl_async_pause(h::Ptr{Cvoid}, id::UInt64)::Ptr{Cvoid}
 async_done(a::Ptr{Cvoid}) = @ccall LIBFJL.fjl_async_done(a::Ptr{Cvoid})::Cint
@@ -219,8 +222,9 @@ function run_handler(@nospecialize(srv::Server), req, a::Ptr{Cvoid}, id::UInt64,
     res = try
         srv.handler(req)
     catch e
-        log_error("a request handler", e, catch_backtrace())
-        HandlerFailed()
+        code = error_status(e)
+        code == 500 && log_error("a request handler", e, catch_backtrace())
+        HandlerFailed(code)
     end
     c === nothing || conn_done!(c)
     put_result!(id, res)
@@ -232,7 +236,7 @@ function on_resume(h::Ptr{Cvoid}, id::UInt64)
     try
         res = take_result!(id)
         if res === nothing || res isa HandlerFailed
-            fail(h, 500)
+            fail(h, res === nothing ? 500 : res.status)
         else
             try
                 respond(h, res)

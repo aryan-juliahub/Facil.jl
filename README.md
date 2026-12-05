@@ -135,6 +135,8 @@ with a client.
 | Reading requests, client address, disconnect detection; limits | [Reading requests](https://aryan-juliahub.github.io/Facil.jl/dev/guide/requests/) |
 | Query strings, decoded paths, URL-encoded forms; cookies | [Query strings and forms](https://aryan-juliahub.github.io/Facil.jl/dev/guide/urls-and-forms/), [Cookies](https://aryan-juliahub.github.io/Facil.jl/dev/guide/cookies/) |
 | Uploads: buffered, streamed, spooled to disk, rejected early | [Request bodies](https://aryan-juliahub.github.io/Facil.jl/dev/guide/bodies/) |
+| `multipart/form-data`: forms with files in memory, large uploads streamed part by part, with limits | [Forms with files and uploads](https://aryan-juliahub.github.io/Facil.jl/dev/guide/uploads/) |
+| Signed cookies, sessions (cookie or store backed), CSRF tokens | [Sessions](https://aryan-juliahub.github.io/Facil.jl/dev/guide/sessions/) |
 | Responses, redirects, headers | [Sending responses](https://aryan-juliahub.github.io/Facil.jl/dev/guide/responses/) |
 | Routing without a framework; JSON | [Routing](https://aryan-juliahub.github.io/Facil.jl/dev/guide/routing/), [JSON](https://aryan-juliahub.github.io/Facil.jl/dev/guide/json/) |
 | Chunked streaming and server-sent events | [Streaming](https://aryan-juliahub.github.io/Facil.jl/dev/guide/streaming/), [SSE](https://aryan-juliahub.github.io/Facil.jl/dev/guide/sse/) |
@@ -243,8 +245,9 @@ prototype Facil server and `autocannon -c 100 -w 4`: empty reply 236,422 against
 - HTTP/1.1 only. Linux and macOS only; on Windows use WSL2 (HTTPTypes alone runs
   natively on Windows).
 - Not registered yet; installing is `Pkg.add` by URL and needs a C compiler.
-- No HTTP client, worker processes or Redis engine; the router is small (no
-  typed or regex parameters). HTTP.jl handlers need porting to HTTPTypes.
+- No HTTP client, worker processes, Redis engine, templates or
+  authentication; sessions are in cookies or in one process's memory unless
+  you write a store. HTTP.jl handlers need porting to HTTPTypes.
 - facil.io limits: about 8 KiB per header line and 128 headers (431 above them);
   a `Host` header is required (400 without it).
 - On Julia 1.10 and 1.11 the SIGTERM drain cannot finish handlers that wait on

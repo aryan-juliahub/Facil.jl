@@ -5,6 +5,9 @@ streamed while they arrive, spooled to disk, or refused before a byte of them
 is read. It covers the `before_body` keyword of [`serve!`](@ref), the limits on
 body size, and what each choice costs.
 
+To read the fields and files of a `multipart/form-data` body, whichever
+way it is received, see [Forms with files and uploads](uploads.md).
+
 ## The default: the whole body in memory
 
 Without any option, Facil reads the body into memory and calls your handler

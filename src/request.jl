@@ -97,6 +97,7 @@ mutable struct Connection
     const ip_len::Int
     const port::Int
     const cert::Union{Nothing,String}
+    const tls::Bool
     @atomic locked::Bool
     phase::Int
     a::Ptr{Cvoid}
@@ -118,7 +119,7 @@ function read_connection(h::Ptr{Cvoid}, phase::Int)
         cert = unsafe_string(p.cert, p.cert_len)
         @ccall LIBFJL.fjl_free(p.cert::Ptr{UInt8})::Cvoid
     end
-    Connection(p.ip, Int(p.ip_len), Int(p.port), cert, false, phase, C_NULL, UInt64(0), false, false, false, nothing)
+    Connection(p.ip, Int(p.ip_len), Int(p.port), cert, p.tls != 0, false, phase, C_NULL, UInt64(0), false, false, false, nothing)
 end
 
 function conn_lock(c::Connection)
