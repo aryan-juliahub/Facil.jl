@@ -258,11 +258,18 @@ static const char probe_msg[] = "HTTP/1.1 100 Continue\r\n\r\n";
 /* Returns 1 when `a` just turned gone and on_gone should run for it. */
 static int watch_one(fjl_async_s *a) {
   if (atomic_load(&a->client) != FJL_CLIENT_GONE) {
-    int st = atomic_load(&a->gone) ? 2 : peer_state(fio_uuid2fd(a->uuid));
-    if (a->stream && st != 2) {
+    const fjl_mux_ops_s *mux = a->stream ? fjl_mux_by_handle(a->stream) : NULL;
+    int st;
+    if (atomic_load(&a->gone)) {
+      st = 2;
+    } else if (mux && mux->peer) {
+      /* the socket is shared by many clients: only the stream can tell */
+      st = mux->state(a->stream) ? 2 : 0;
+    } else {
+      st = peer_state(fio_uuid2fd(a->uuid));
       /* the raw socket carries frames: no probe, and a FIN ends the stream */
-      const fjl_mux_ops_s *mux = fjl_mux_by_handle(a->stream);
-      st = (st == 1 || !mux || mux->state(a->stream)) ? 2 : 0;
+      if (a->stream && st != 2)
+        st = (st == 1 || !mux || mux->state(a->stream)) ? 2 : 0;
     }
     if (st == 2) {
       atomic_store(&a->client, FJL_CLIENT_GONE);

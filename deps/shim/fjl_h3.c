@@ -53,6 +53,7 @@ void fjl_h3_versions(int *out) { out[0] = out[1] = 0; }
 #include <string.h>
 #include <strings.h>
 #include <sys/socket.h>
+#include <sys/uio.h>
 #include <time.h>
 #include <unistd.h>
 

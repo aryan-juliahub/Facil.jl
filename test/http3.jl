@@ -1,7 +1,8 @@
 # HTTP/3: the same handlers over QUIC, beside HTTP/1.1 and HTTP/2 on the TCP
-# port of the same number. Client: a curl built with HTTP/3 (found on PATH or
-# named by FACIL_H3_CURL; without one the client tests are skipped), plus raw
-# UDP datagrams for the packets no well-behaved client sends.
+# port of the same number. Clients: a curl built with HTTP/3 (on PATH or named
+# by FACIL_H3_CURL) and aioquic (a Python that has it, FACIL_H3_PYTHON or
+# python3); the tests of a client that is not installed are skipped. Raw UDP
+# datagrams cover the packets no client sends.
 # Ports 3880-3899 (TCP and UDP).
 module Http3Tests
 
@@ -172,6 +173,34 @@ function before_body(head)
 end
 
 info(port, args...) = JSON.parse(h3(args..., "https://127.0.0.1:$port/info?a=1&b=2"))
+
+# A Python with aioquic (FACIL_H3_PYTHON, or python3), for a second client
+# that shares no code with the server.
+function find_python()
+    for c in (get(ENV, "FACIL_H3_PYTHON", ""), "python3")
+        isempty(c) && continue
+        bin = Sys.which(c)
+        bin !== nothing && success(pipeline(`$bin -c "import aioquic"`; stderr = devnull)) && return bin
+    end
+    nothing
+end
+const PYTHON = find_python()
+
+# The routes test/http3/client.py and misbehave.py ask for.
+function pyapp(req)
+    p = path(uri(req))
+    p == "/" && return Response(StatusCodes.OK, "hello $(version(req))")
+    p == "/1mb" && return Response(StatusCodes.OK, BIG)
+    p == "/echo" && return Response(StatusCodes.OK, body(req))
+    p == "/sha" && return Response(StatusCodes.OK, hex(body(req)))
+    p == "/peer" && return Response(StatusCodes.OK, string(client_address(req)))
+    p == "/stream" && return stream(req) do io
+        for i in 1:5
+            write(io, "chunk $i\n"); flush(io); pause(0.05)
+        end
+    end
+    Response(StatusCodes.NOT_FOUND, "nope")
+end
 
 # One datagram to the server's UDP port; what comes back within `timeout`, or nothing.
 function udp_exchange(port, payload; timeout = 2.0)
@@ -542,6 +571,26 @@ end
 end
 
 end # CURL3
+
+if PYTHON === nothing
+    @info "HTTP/3 aioquic tests skipped: no Python with aioquic (set FACIL_H3_PYTHON to one)"
+else
+
+@testset "aioquic: $(script)" for script in ("client.py", "misbehave.py")
+    withserver(pyapp; max_body_size = 50 << 20) do port, _
+        Threads.threadpoolsize() > 1 || return
+        out = read(ignorestatus(`$PYTHON $(joinpath(@__DIR__, "http3", script)) 127.0.0.1 $port`), String)
+        lines = split(strip(out), '\n')
+        for l in lines
+            startswith(l, "FAIL") && @error "aioquic $script" l
+        end
+        @test count(l -> startswith(l, "PASS"), lines) >= 9
+        @test count(l -> startswith(l, "FAIL"), lines) == 0
+        @test !isempty(lines) && startswith(lines[end], "RESULT") && !occursin("failed", lines[end])
+    end
+end
+
+end # PYTHON
 end # http3_available
 
 end
