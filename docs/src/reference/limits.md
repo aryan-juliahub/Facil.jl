@@ -138,14 +138,19 @@ both; a body over one gets a `413` ([Uploads](../guide/uploads.md)):
   `spawn = true`, `subscribe(f, channel)` callbacks without `spawn = true`.
   One that blocks stalls every connection on that thread.
 - **HTTPS needs `reactors = 1`.**
-- **No cancellation.** A handler whose client goes away runs to the end and
-  its result is discarded, unless it checks for itself:
-  - A task handler can ask [`isconnected`](@ref) or register
-    [`on_disconnect`](@ref). The connection is checked every 200 ms once
-    something watches it, so a close is seen within about half a second.
-  - An **inline handler gets no detection**: `isconnected` is always `true`
-    and `on_disconnect` does nothing, because the reactor running the handler
-    cannot watch the connection meanwhile.
+- **Cancellation is cooperative.** A handler whose client goes away is never
+  interrupted: it runs to the end and its result is discarded, unless it
+  checks for itself and stops (see
+  [Stopping work when the client leaves](../guide/cancellation.md)):
+  - A task handler can ask [`isconnected`](@ref), check or wait on its
+    [`cancel_token`](@ref), or register [`on_disconnect`](@ref). The
+    connection is checked every 200 ms once something watches it, so a close
+    is seen within about half a second, not at once.
+  - An **inline handler is told only when it asks**: `isconnected` and
+    [`iscancelled`](@ref) look at the connection on each call (one system
+    call). Nothing can run beside it, so `on_disconnect` does nothing, a
+    token cannot be waited on, and over HTTP/2 a reset of the handler's own
+    stream is not seen (the end of the connection is).
   - TCP does not tell a client that closed from one that only shut down its
     write side (a half-close) and still waits for the answer. For an HTTP/1.1
     request Facil sends one `100 Continue` interim response to find out: a
@@ -155,7 +160,10 @@ both; a body over one gets a `413` ([Uploads](../guide/uploads.md)):
   - Over HTTP/2 a client can cancel one request and keep the connection:
     that counts as gone too. A request cancelled before its handler started
     never reaches the handler.
-  - Streamed responses and event streams notice through `isopen`. See
+  - Streamed responses and event streams notice through `isopen` and
+    `cancel_token(io)`, at once. A body function that runs on the reactor
+    thread (an inline server without `spawn = true`) notices at its next
+    write over HTTP/1.1, and over HTTP/2 not before it returns. See
     [A client that goes away](../guide/handlers.md#A-client-that-goes-away).
 - **Garbage collection pauses request handling.** A collection stops every
   thread, the reactor included. See

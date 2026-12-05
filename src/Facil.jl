@@ -50,6 +50,7 @@ export TLSConfig, TLSError, reload!
 export websocket, WebSocket, send, subscribe, unsubscribe, publish
 export stream, ResponseStream, sse, SSEStream, write_event, last_event_id, sendfile, CompressOptions
 export client_address, client_certificate, isconnected, on_disconnect
+export cancel_token, CancelToken, iscancelled, on_cancel
 export query_params, query_param, parse_query, parse_form, decoded_path, percent_encode, percent_decode
 export cookies, set_cookie!, delete_cookie!, set_signed_cookie!, signed_cookie
 export multipart, multipart_parts, MultipartForm, FormFile, FormPart, MultipartError
@@ -74,6 +75,7 @@ end
 
 include("libfjl.jl")
 include("reactor.jl")
+include("cancel.jl")
 include("request.jl")
 include("response.jl")
 include("listener.jl")

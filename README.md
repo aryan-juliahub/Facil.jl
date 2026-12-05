@@ -258,8 +258,9 @@ prototype Facil server and `autocannon -c 100 -w 4`: empty reply 236,422 against
   I/O; Julia 1.12 and later drain every handler.
 - `date`, `last-modified` and `connection` are added when absent; Facil always
   sets `content-length`.
-- A handler is not cancelled when its client disconnects. Task handlers can
-  check `isconnected(req)`; inline handlers cannot tell.
+- A handler is never interrupted when its client disconnects; it stops when
+  it asks: `isconnected(req)`, or `cancel_token(req)` with `iscancelled`,
+  `wait` and `on_cancel`.
 - Response bodies are sent without a copy and must not be changed afterwards.
 - One reactor per process; HTTPS runs on one reactor thread.
 - Task handlers need more than one Julia thread; with one, handlers run inline.

@@ -551,8 +551,8 @@ client may connect at once.
   after returning it.
 - A `HEAD` request gets the head your handler produced, without the body.
 - A client that disconnects while its handler runs does not stop the
-  handler: it finishes and its result is discarded. A task handler can ask
-  with [`isconnected`](@ref) or [`on_disconnect`](@ref).
+  handler: it finishes and its result is discarded. A handler can ask with
+  [`isconnected`](@ref) or [`cancel_token`](@ref) and stop itself.
 - [`client_address`](@ref) and [`client_certificate`](@ref) tell who sent
   the request.
 

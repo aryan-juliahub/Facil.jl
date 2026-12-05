@@ -100,8 +100,11 @@ is simply ended and nothing is logged. So a plain loop of writes stops by
 itself. Check `isopen(io)` in loops that do expensive work between writes, as
 the export example does, so that the work stops too.
 
-A task handler that returns an ordinary `Response` can notice it too, with
-[`isconnected`](@ref) or [`on_disconnect`](@ref).
+[`cancel_token`](@ref)`(io)` gives the same signal as a token that can be
+waited on (`wait(token; timeout = 1)` is a sleep that ends when the client
+leaves) and passed to other code. A handler that returns an ordinary
+`Response` can notice a gone client too; see
+[Stopping work when the client leaves](cancellation.md).
 
 ## When the function throws
 

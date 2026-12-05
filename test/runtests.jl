@@ -34,6 +34,7 @@ include("watchdog.jl")
     watched_include("json.jl")
     watched_include("testing.jl")
     watched_include("client.jl")
+    watched_include("cancel.jl")
     watched_include("cluster.jl")
     watched_include("docs_examples.jl")
 end

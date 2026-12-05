@@ -142,9 +142,12 @@ keyword throws an `ArgumentError` that names the closest valid one.
   request is delivered as `GET` with `upgrade: websocket`, like the HTTP/1.1
   one. Test `Facil.is_upgrade(req)`, never the method or a
   `sec-websocket-key` header (HTTP/2 has none).
-- **A handler is not cancelled when its client disconnects.** In a task
-  handler, check `isconnected(req)` or register `on_disconnect(f, req)`; an
-  inline handler cannot tell. In `stream` and `sse`, check `isopen`.
+- **A handler is not interrupted when its client disconnects;** it must ask.
+  `isconnected(req)` works in task and inline handlers;
+  `token = cancel_token(req)` gives `iscancelled(token)`,
+  `wait(token; timeout)` and `on_cancel(f, token)` (the last two in task
+  handlers). In `stream` and `sse`, check `isopen` or `cancel_token(io)`.
+  Never interrupt a handler task with `schedule(task, e; error = true)`.
 - **HTTP/1.1 and HTTP/2.** No HTTP/3, no server push, no HTTP client, no
   templates, no authentication. A `Host` header is required (400 without it).
 - **Worker processes share a port, nothing else.** Under `Facil.cluster`,
@@ -160,7 +163,7 @@ keyword throws an `ArgumentError` that names the closest valid one.
 | Topic | File |
 |---|---|
 | Install, first server, tutorial | [`docs/src/getting-started/`](docs/src/getting-started/) |
-| One page per feature, each with a tested example | [`docs/src/guide/`](docs/src/guide/) (`handlers`, `requests`, `urls-and-forms`, `cookies`, `sessions`, `responses`, `bodies`, `uploads`, `routing`, `json`, `streaming`, `sse`, `websockets`, `pubsub`, `tls`, `http2`, `static`, `compression`, `timers`, `errors`, `shutdown`, `security`, `performance`, `testing-handlers`, `testing`, `deployment`, `from-http-jl`, `from-node`) |
+| One page per feature, each with a tested example | [`docs/src/guide/`](docs/src/guide/) (`handlers`, `requests`, `urls-and-forms`, `cookies`, `sessions`, `responses`, `bodies`, `uploads`, `routing`, `json`, `streaming`, `sse`, `websockets`, `pubsub`, `tls`, `http2`, `static`, `compression`, `cancellation`, `timers`, `errors`, `shutdown`, `security`, `performance`, `testing-handlers`, `testing`, `deployment`, `from-http-jl`, `from-node`) |
 | HTTPTypes names, Rust to Julia | [`docs/src/api/httptypes/`](docs/src/api/httptypes/index.md) |
 | Limits and what is not included | [`docs/src/reference/limits.md`](docs/src/reference/limits.md) |
 | Every keyword and its default | [`docs/src/reference/configuration.md`](docs/src/reference/configuration.md) |
@@ -179,7 +182,8 @@ keyword throws an `ArgumentError` that names the closest valid one.
 | `src/Facil.jl` | Module, exports, `__init__` order. One file per feature beside it. |
 | `src/libfjl.jl` | Finds and loads the C library, ABI check, `@gcsafe_ccall`, C struct mirrors. |
 | `src/reactor.jl`, `server.jl`, `async.jl` | Reactor lifecycle; `serve!` and the request callback; the task-handler worker pool. |
-| `src/request.jl`, `response.jl` | Building a `Request` from C (header tables) and its connection: `client_address`, `client_certificate`, `isconnected`, `on_disconnect`. Pinned response bodies. |
+| `src/request.jl`, `response.jl` | Building a `Request` from C (header tables) and its connection: `client_address`, `client_certificate`, `isconnected`, `on_disconnect`, `cancel_token`. Pinned response bodies. |
+| `src/cancel.jl` | `CancelToken`, `iscancelled`, `wait`, `on_cancel`. Pure Julia; setting a token never runs user code on the calling thread. |
 | `src/body.jl`, `streaming.jl`, `sse.jl`, `websockets.jl`, `pubsub.jl`, `tls.jl`, `static.jl`, `compress.jl`, `timers.jl`, `signals.jl` | The features named. |
 | `src/listener.jl`, `cluster.jl` | `Facil.Listener` (a listening socket `serve!` adopts) and the launcher for several worker processes on one port (`Facil.cluster`, `Facil.inherited_listener`). |
 | `src/json.jl` | The JSON writer behind `json_response`, `Facil.json_bytes` and the `Facil.json_value` hook. Pure Julia. |
@@ -191,7 +195,7 @@ keyword throws an `ArgumentError` that names the closest valid one.
 | `src/precompile.jl` | PrecompileTools workload, including `serve!`'s keyword path. |
 | `deps/facil.io` | facil.io at commit `51287473`, unpacked by `deps/fetch_facil.sh`. Not in git (ignored). Never edited. |
 | `deps/patches/` | 36 patches, applied in the order of `series` by `apply.sh` to a copy. `README.md` has one row per patch. |
-| `deps/shim/` | `fjl_*.c/h`: the C layer Julia calls (`fjl.h` holds `FJL_ABI`, currently 8). `fjl_listener.c` opens listening sockets no reactor owns and passes one to another process. `fjl_async.c` also watches connections for `isconnected`. `fjl_h2.c` is the HTTP/2 protocol (nghttp2; its 1.52 header is in `deps/shim/nghttp2`), with the WebSocket tunnels of RFC 8441, and `fjl_mux.h` the stream handles it registers. |
+| `deps/shim/` | `fjl_*.c/h`: the C layer Julia calls (`fjl.h` holds `FJL_ABI`, currently 9). `fjl_listener.c` opens listening sockets no reactor owns and passes one to another process. `fjl_async.c` also watches connections for `isconnected` (a timer for paused requests, `fjl_req_client` on demand for inline handlers). `fjl_h2.c` is the HTTP/2 protocol (nghttp2; its 1.52 header is in `deps/shim/nghttp2`), with the WebSocket tunnels of RFC 8441, and `fjl_mux.h` the stream handles it registers. |
 | `deps/build_local.jl` | Builds `deps/usr/lib/libfacil_julia.{dylib,so}` from the patched copy plus the shim. `src/libfjl.jl` includes it and runs it when Facil is precompiled. |
 | `deps/build_tarballs.jl`, `deps/yggdrasil/` | Packaging for a future `facil_julia_jll`. |
 | `lib/HTTPTypes/` | Separate package with its own `Project.toml` and tests. No dependencies; runs on Windows too. |

@@ -186,7 +186,17 @@ First version. Nothing has been released or registered yet.
   `on_disconnect(f, req)`, within about half a second (the connection is
   checked every 200 ms while watched). A half-close is told apart from a close
   with one `100 Continue` interim response on HTTP/1.1; for HTTP/1.0 and
-  upgrade requests only a reset counts. Inline handlers get no detection.
+  upgrade requests only a reset counts.
+- `isconnected(req)` also works in inline handlers: each call looks at the
+  connection (one system call), with the same `100 Continue` probe. It was
+  always `true` there before.
+- Cancel tokens: `cancel_token(req)` returns a `CancelToken` that is set when
+  the client goes away, with `iscancelled(token)`, `wait(token; timeout)` and
+  `on_cancel(f, token)`. Over HTTP/2 a reset stream sets only its own
+  request's token. `cancel_token(io)` does the same for a streamed response
+  or event stream, and a request's token carries over to the stream that
+  answers it. Handlers are never interrupted; see the new guide
+  "Stopping work when the client leaves".
 
 #### Testing handlers
 
@@ -450,6 +460,9 @@ dependency beyond the `Random` standard library.
   peer info, static files, pipelined requests, file dates, the WebSocket ping
   interval, a reset found by a write, aligned WebSocket unmasking, and final
   replies sent with their FIN.
+- Shim ABI 9: `fjl_req_client(h, probe)` reads the state of the client of
+  the request an inline handler is answering, on the reactor thread, for
+  `isconnected` and cancel tokens there. No facil.io patch.
 - Patch 36 (`unpolled-uuid`): `fio_unpolled_set` marks a connection whose
   bytes travel only through its read/write hooks; its placeholder descriptor
   is never polled and its events are forced. A WebSocket on an HTTP/2 stream

@@ -25,6 +25,7 @@
         "Pub/sub" => "guide/pubsub.md",
         "HTTPS" => "guide/tls.md",
         "HTTP/2" => "guide/http2.md",
+        "Stopping work when the client leaves" => "guide/cancellation.md",
         "Timers" => "guide/timers.md",
         "Shutdown and signals" => "guide/shutdown.md",
         "Errors and logging" => "guide/errors.md",

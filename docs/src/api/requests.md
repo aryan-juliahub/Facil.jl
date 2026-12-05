@@ -52,6 +52,19 @@ isconnected
 on_disconnect
 ```
 
+## Cancel tokens
+
+A signal that the client went away, to check, wait on or pass to other code.
+See the [cancellation guide](@ref cancellation-guide).
+
+```@docs
+cancel_token
+CancelToken
+iscancelled
+Base.wait(::CancelToken)
+on_cancel
+```
+
 ## Counters
 
 ```@docs

@@ -235,13 +235,15 @@ collections are invisible; long ones are the slowest requests you will see.
 ## A client that goes away
 
 A handler is not interrupted when its client disconnects: it runs to the end
-and its result is discarded. A task handler can watch for it and stop early:
-[`isconnected`](@ref)`(req)` turns `false` within about half a second of the
-client closing its connection, and [`on_disconnect`](@ref)`(f, req)` runs `f`
-on a task of its own when that happens. Inline handlers cannot: the reactor
-that runs them is not watching the connection meanwhile. Streamed responses
-are different again: [`ResponseStream`](@ref) reports a gone client through
-`isopen` and by throwing from `write`.
+and its result is discarded, unless it asks and stops itself. In a task
+handler [`isconnected`](@ref)`(req)` turns `false`, and the request's
+[`cancel_token`](@ref) is set, within about half a second of the client
+closing its connection; [`on_disconnect`](@ref)`(f, req)` runs `f` on a task
+of its own when that happens. An inline handler can ask too: each call looks
+at the connection, since nothing else can while the handler holds the
+reactor thread. Streamed responses report a gone client through `isopen`, by
+throwing from `write`, and through `cancel_token(io)`.
+[Stopping work when the client leaves](cancellation.md) has the details.
 
 A client may also finish sending and keep listening: it writes its request and
 shuts down its side of the connection, as `nc`, some health checkers and some

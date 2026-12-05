@@ -123,7 +123,9 @@ to do in between but wait.
 - `close(s)` closes it from any task.
 - When the client disconnects, `isopen(s)` turns `false`, `write_event` returns
   `false` and `wait(s)` returns. `f` is not interrupted: it must return by
-  itself. A function that sleeps between events notices at its next write.
+  itself. A function that sleeps between events notices at its next write;
+  one that waits with `wait(cancel_token(s); timeout = seconds)` instead
+  wakes at once.
 - If `f` throws, the error is logged and the connection is closed.
 
 After an event stream the connection is not reused for HTTP requests. The

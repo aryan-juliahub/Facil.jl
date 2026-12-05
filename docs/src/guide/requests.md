@@ -185,10 +185,11 @@ named tuple, `(ip = "127.0.0.1", port = 52814)`. Over HTTPS with client
 certificates, [`client_certificate`](@ref)`(req)` is the certificate the
 client presented, as PEM text.
 
-A task handler that does slow work can stop when nobody waits for it any
+A handler that does slow work can stop when nobody waits for it any
 more: [`isconnected`](@ref)`(req)` turns `false` soon after the client
 closes its connection, and [`on_disconnect`](@ref)`(f, req)` runs `f` once
-when that happens.
+when that happens. [Stopping work when the client leaves](cancellation.md)
+covers this in full, with [`cancel_token`](@ref).
 
 ```@eval
 Main.example("requests_client.jl")
@@ -208,9 +209,9 @@ $ curl http://127.0.0.1:8080/cancelled
 - Both are captured when the request arrives, so they stay readable after
   the connection is gone. An inline handler that returns a plain response
   and keeps the request for later must ask while it runs.
-- `isconnected` and `on_disconnect` work in task handlers. An inline handler
-  runs on the reactor, which cannot watch the connection meanwhile: there
-  `isconnected` is always `true` and `on_disconnect` does nothing.
+- `isconnected` works in task and inline handlers. `on_disconnect` needs a
+  task handler: nothing can run a callback while an inline handler holds
+  the reactor thread.
 - A client that only finishes sending (a half-close) still waits for the
   answer and is not counted as gone. Telling the two apart takes one
   `100 Continue` interim response, sent when the client's side of the
@@ -250,8 +251,8 @@ the client never sends the body.
 
 !!! note "A client that goes away"
     A handler is not stopped when its client disconnects: it finishes and its
-    response is dropped. A task handler can ask with [`isconnected`](@ref) or
-    register [`on_disconnect`](@ref) (see [Who sent the request](#Who-sent-the-request));
+    response is dropped. A handler can ask with [`isconnected`](@ref) or a
+    [`cancel_token`](@ref), and a task handler can register [`on_disconnect`](@ref) (see [Who sent the request](#Who-sent-the-request));
     streamed responses and event streams see it through `isopen`.
 
 ## See also

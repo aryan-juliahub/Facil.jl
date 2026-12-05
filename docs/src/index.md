@@ -58,6 +58,7 @@ Each guide covers one task with complete programs you can copy.
 | [Query strings and forms](guide/urls-and-forms.md) | [Static files](guide/static.md) | |
 | [Cookies](guide/cookies.md) | [Compression](guide/compression.md) | |
 | [Routing](guide/routing.md) | | |
+| [Stopping work when the client leaves](guide/cancellation.md) | | |
 | [JSON](guide/json.md) | | |
 
 | Running in production | |

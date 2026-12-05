@@ -106,6 +106,7 @@ mutable struct Connection
     gone::Bool
     fired::Bool
     callbacks::Union{Nothing,Vector{Any}}
+    token::Union{Nothing,CancelToken}
 end
 
 # Reads the client of `h` (reactor thread, `h` valid); `nothing` for an offline request.
@@ -119,7 +120,7 @@ function read_connection(h::Ptr{Cvoid}, phase::Int)
         cert = unsafe_string(p.cert, p.cert_len)
         @ccall LIBFJL.fjl_free(p.cert::Ptr{UInt8})::Cvoid
     end
-    Connection(p.ip, Int(p.ip_len), Int(p.port), cert, p.tls != 0, false, phase, C_NULL, UInt64(0), false, false, false, nothing)
+    Connection(p.ip, Int(p.ip_len), Int(p.port), cert, p.tls != 0, false, phase, C_NULL, UInt64(0), false, false, false, nothing, nothing)
 end
 
 function conn_lock(c::Connection)
@@ -174,8 +175,11 @@ end
 # A stream, event stream or WebSocket uses its request after an inline handler
 # returned, so the connection is read while the handler's thread still has it.
 function keep_connection!(req::Request, @nospecialize(res))
-    if res isa WebSocketUpgrade || (res isa Response && (b = getfield(res, :body); b isa StreamBody || b isa SSEBody))
+    if res isa WebSocketUpgrade
         connection(req)
+    elseif res isa Response && (b = getfield(res, :body); b isa StreamBody || b isa SSEBody)
+        c = connection(req)
+        c === nothing || keep_token!(c, res)
     end
     nothing
 end
@@ -294,25 +298,54 @@ end
 function run_callbacks(cbs)
     cbs === nothing && return nothing
     for f in cbs
-        Threads.@spawn :default try
-            f()
-        catch e
-            log_error("an on_disconnect callback", e, catch_backtrace())
+        if f isa CancelToken
+            cancel!(f)
+        else
+            Threads.@spawn :default try
+                f()
+            catch e
+                log_error("an on_disconnect callback", e, catch_backtrace())
+            end
         end
     end
     nothing
+end
+
+# An inline handler asks about its own client: the reactor thread it runs on
+# looks at the socket. Outside that handler the last answer stands.
+function inline_connected(req::Request, c::Union{Nothing,Connection})
+    GC.safepoint()
+    t = Threads.threadid()
+    if !(t <= INLINE_SLOTS && @inbounds(INLINE_REQ[t]) === req)
+        return c === nothing || !c.gone
+    end
+    if c === nothing
+        c = connection(req)
+        c === nothing && return true
+    end
+    c.gone && return false
+    probe = !c.watched && probe_ok(req)
+    st = @ccall LIBFJL.fjl_req_client(@inbounds(INLINE_H[t])::Ptr{Cvoid}, probe::Cint)::Cint
+    st == 1 && (c.watched = true)
+    st == 2 && (c.gone = true)
+    st != 2
 end
 
 """
     isconnected(req::Request) -> Bool
 
 Whether the client that sent `req` still has its connection open, as far as
-Facil can tell. For a task handler doing long work, to stop early when nobody
+Facil can tell. For a handler doing long work, to stop early when nobody
 waits for the answer.
 
-The first call starts watching the connection. The value turns `false` within
-about half a second of the client closing its connection or resetting it,
-while the handler runs.
+In a task handler the first call starts watching the connection, and the
+value turns `false` within about half a second of the client closing its
+connection or resetting it, while the handler runs. In an inline handler
+every call looks at the connection itself (one system call), so call it
+between pieces of work rather than in a tight loop.
+
+[`cancel_token`](@ref) gives the same signal as a [`CancelToken`](@ref) that
+can be waited on and passed down to other code.
 
 # What counts as gone
 - A reset, or a connection that the server closed (for example by
@@ -325,12 +358,16 @@ while the handler runs.
   requests and upgrade requests (WebSocket) cannot be sent an interim
   response, so for them only a reset counts.
 
+# HTTP/2
+A request is gone when the client reset its stream or the connection ended.
+An inline handler sees the connection end but not a reset of its own stream,
+which the reactor thread it occupies has not read yet.
+
 # Returns
-- In a task handler, the state above. After the handler has returned it no
-  longer changes.
-- `true` in an inline handler (`inline = true`, or Julia with one thread):
-  the reactor runs it and cannot watch the connection meanwhile. Also `true`
-  for a request Facil did not receive (built by hand, as in a unit test).
+- The state above while the handler runs. After the handler has returned it
+  no longer changes.
+- `true` for a request Facil did not receive (built by hand, as in a unit
+  test).
 
 # Examples
 ```julia
@@ -343,11 +380,11 @@ serve!(8080) do req
 end
 ```
 
-See also [`on_disconnect`](@ref).
+See also [`cancel_token`](@ref), [`on_disconnect`](@ref).
 """
 function isconnected(req::Request)
     c = get(extensions(req), Connection, nothing)
-    c === nothing && return true
+    (c === nothing || c.phase == CONN_INLINE) && return inline_connected(req, c)
     cbs = nothing
     conn_lock(c)
     if c.phase == CONN_PAUSED && !c.gone
@@ -375,8 +412,9 @@ under [`isconnected`](@ref); `f` runs within about half a second of it.
   once. If the handler returns first, it never runs.
 - Several callbacks may be registered; each runs once.
 - An error thrown by `f` is logged to stderr.
-- Inline handlers: does nothing, as the reactor that runs them cannot watch
-  the connection meanwhile.
+- Inline handlers: does nothing, as nothing can run while the handler holds
+  the reactor thread. Ask [`isconnected`](@ref) there, or check a
+  [`cancel_token`](@ref).
 - The response the handler returns is still sent whatever happened; to a
   client that is gone it is discarded.
 
@@ -408,6 +446,42 @@ function on_disconnect(f, req::Request)
     end
     conn_unlock(c)
     run_callbacks(cbs)
+    nothing
+end
+
+function cancel_token(req::Request)
+    c = connection(req)
+    if c === nothing
+        t = get(extensions(req), CancelToken, nothing)
+        if t === nothing
+            t = CancelToken()
+            insert!(extensions(req), t)
+        end
+        return t
+    end
+    conn_lock(c)
+    t = c.token
+    conn_unlock(c)
+    t === nothing || return t
+    new = c.phase == CONN_INLINE ? polling_token(req) : CancelToken()
+    conn_lock(c)
+    t = c.token
+    t === nothing && (c.token = new)
+    conn_unlock(c)
+    t === nothing || return t
+    c.phase == CONN_INLINE || on_disconnect(new, req)
+    new
+end
+
+# A request's token goes with the stream or event stream answering it.
+function keep_token!(c::Connection, @nospecialize(res))
+    res isa Response || return nothing
+    b = getfield(res, :body)
+    (b isa StreamBody || b isa SSEBody) || return nothing
+    conn_lock(c)
+    t = c.token
+    conn_unlock(c)
+    t === nothing || insert!(res.extensions, t)
     nothing
 end
 

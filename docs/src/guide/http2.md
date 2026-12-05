@@ -193,8 +193,11 @@ request and keep the connection; browsers do this when a page is left.
 - A request that is cancelled before its handler started never reaches the
   handler.
 - A task handler that is already running is not stopped.
-  [`isconnected`](@ref) turns `false` and [`on_disconnect`](@ref) callbacks
-  run, as for a closed HTTP/1.1 connection. Its response is discarded.
+  [`isconnected`](@ref) turns `false`, the request's [`cancel_token`](@ref)
+  is set and [`on_disconnect`](@ref) callbacks run, as for a closed HTTP/1.1
+  connection; the other requests of the connection are not affected. Its
+  response is discarded. An inline handler does not see the reset of its
+  own stream, only the end of the connection.
 - `isopen(io)` of a streamed response or event stream turns `false` and the
   next `write` throws `Base.IOError`.
 

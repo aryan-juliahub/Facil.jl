@@ -124,6 +124,7 @@ mutable struct ResponseStream <: IO
     @atomic closed::Bool
     @atomic flush_due::Bool
     corked::Int
+    @atomic token::Union{Nothing,CancelToken}
 end
 
 # A compressed stream's encoder is used and freed under its codec lock, so a
@@ -131,7 +132,7 @@ end
 # On the reactor a write never blocks, so a spin lock is enough there.
 ResponseStream(uuid::Int, chunked::Bool, tls::Bool, on_task::Bool, high_water::Int, enc) =
     ResponseStream(uuid, chunked, tls, on_task, high_water, Base.Event(true), UInt(0), enc,
-                   enc === nothing ? nothing : on_task ? ReentrantLock() : Threads.SpinLock(), false, false, false, 0)
+                   enc === nothing ? nothing : on_task ? ReentrantLock() : Threads.SpinLock(), false, false, false, 0, nothing)
 
 function with_codec(f, s::ResponseStream)
     l = s.codec_lock
@@ -142,7 +143,28 @@ function with_codec(f, s::ResponseStream)
     end
 end
 
-mark_gone!(s::ResponseStream) = (@atomic s.gone = true; notify(s.drained); nothing)
+mark_gone!(s::ResponseStream) = (client_gone!(s); notify(s.drained); nothing)
+
+# The client of a stream or event stream left: its token is set unless the
+# body had already ended.
+function client_gone!(s)
+    @atomic s.gone = true
+    t = @atomic s.token
+    (t === nothing || (@atomic s.closed)) || cancel!(t)
+    nothing
+end
+
+function stream_token(s)
+    t = @atomic s.token
+    if t === nothing
+        t = (@atomicreplace s.token nothing => CancelToken()).old
+        t === nothing && (t = (@atomic s.token)::CancelToken)
+        (@atomic s.gone) && !(@atomic s.closed) && cancel!(t)
+    end
+    t
+end
+
+cancel_token(s::ResponseStream) = stream_token(s)
 
 Base.isopen(s::ResponseStream) = !(@atomic s.gone) && !(@atomic s.closed)
 Base.iswritable(s::ResponseStream) = isopen(s)
@@ -174,7 +196,7 @@ function raw_write(s::ResponseStream, buf::Union{String,Vector{UInt8}}, last::Bo
         queue_bytes(s.uuid, buf, flags)
     end
     if r < 0
-        @atomic s.gone = true
+        client_gone!(s)
         throw(stream_gone_error())
     end
     last && return n
@@ -460,6 +482,7 @@ spawn_body(h::Ptr{Cvoid}, f) = server_inline(h) ? (Threads.@spawn f(); nothing) 
     head = info[] & SB_HEAD != 0
     coder = (enc === :none || head) ? nothing : stream_encoder(enc, b.level == 0 ? default_level(enc) : b.level)
     s = ResponseStream(uuid, info[] & SB_CHUNKED != 0, info[] & SB_TLS != 0, on_task, b.high_water, coder)
+    @atomic s.token = get(res.extensions, CancelToken, nothing)
     s.key = register_stream!(s)
     @ccall LIBFJL.fjl_stream_link(uuid::Int, Ptr{Cvoid}(s.key)::Ptr{Cvoid}, ON_STREAM_GONE[]::Ptr{Cvoid})::Cint
     if head
