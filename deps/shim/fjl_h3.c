@@ -210,6 +210,7 @@ struct h3_ep_s {
   atomic_uchar pump_due;
   uint8_t dispatching;
   uint8_t draining;
+  uint8_t closing; /* the socket was asked to close */
   uint8_t closed;
   uint8_t no_gso;
   h3_bucket_s stateless;
@@ -2080,6 +2081,11 @@ static void ep_settle(h3_ep_s *e, int dispatch) {
   if (e->touch_head)
     ep_kick(e);
   ep_arm(e);
+  if (e->draining && !e->closing && e->conns.next == &e->conns) {
+    /* drained: the last connection is gone */
+    e->closing = 1;
+    fio_close(e->p.uuid);
+  }
 }
 
 static void pump_task(intptr_t uuid, fio_protocol_s *pr, void *udata) {
@@ -2603,6 +2609,7 @@ static void close_task(intptr_t uuid, fio_protocol_s *pr, void *udata) {
   h3_ep_s *e = (h3_ep_s *)pr;
   LOCK(e);
   e->draining = 1;
+  e->closing = 1;
   ep_close_conns(e);
   UNLOCK(e);
   fio_close(uuid);
@@ -2615,6 +2622,7 @@ void fjl_h3_abort(fjl_h3_s *h) {
   LOCK(e);
   e->on_finish = NULL;
   e->draining = 1;
+  e->closing = 1;
   ep_close_conns(e);
   UNLOCK(e);
   fio_close(e->p.uuid);

@@ -13,6 +13,7 @@ using Test
     include("sse.jl")
     include("http2.jl")
     include("http2_features.jl")
+    include("http3.jl")
     include("websockets.jl")
     include("pubsub.jl")
     include("compress.jl")
