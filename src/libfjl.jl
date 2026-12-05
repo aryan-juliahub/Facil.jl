@@ -43,7 +43,7 @@ end
 const LIBFJL = resolve_libfjl()
 LIBFJL isa AbstractString && isfile(LIBFJL) && include_dependency(LIBFJL)
 foreach(include_dependency, LocalBuild.build_inputs())
-const FJL_ABI = 6
+const FJL_ABI = 7
 
 const libfjl_handle = Ref{Ptr{Cvoid}}(C_NULL)
 
@@ -189,17 +189,19 @@ struct ListenOptions
     h2_max_header_list_size::UInt32
     h2_reset_burst::UInt32
     h2_reset_rate::UInt32
+    h2_websockets::UInt32
 end
 
 ListenOptions(on_request::Ptr{Cvoid}; on_upgrade=C_NULL, on_finish=C_NULL, udata=C_NULL,
               public_folder=C_NULL, max_header_size=0, max_body_size=0, max_clients=0,
               tls=C_NULL, ws_max_msg_size=0, timeout=0, ws_timeout=0, log=false,
               public_folder_flags=0, cache_control=C_NULL, http2=false, h2_max_concurrent_streams=0,
-              h2_max_frame_size=0, h2_initial_window_size=0, h2_connection_window_size=0) =
+              h2_max_frame_size=0, h2_initial_window_size=0, h2_connection_window_size=0,
+              h2_websockets=true) =
     ListenOptions(on_request, on_upgrade, on_finish, udata, public_folder, max_header_size,
                   max_body_size, max_clients, tls, ws_max_msg_size, timeout, ws_timeout, log,
                   public_folder_flags, cache_control, http2, h2_max_concurrent_streams, h2_max_frame_size,
-                  h2_initial_window_size, h2_connection_window_size, 0, 0, 0)
+                  h2_initial_window_size, h2_connection_window_size, 0, 0, 0, h2_websockets)
 
 """
     fjl_listen(address, port, opts) -> Int

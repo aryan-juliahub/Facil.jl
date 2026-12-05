@@ -1,0 +1,114 @@
+diff --git a/lib/facil/fio.c b/lib/facil/fio.c
+--- a/lib/facil/fio.c
++++ b/lib/facil/fio.c
+@@ -198,6 +198,8 @@
+   uint8_t half_close;
+   /** short segments are held back until the close (`fio_cork_final`) */
+   uint8_t corked;
++  /** the fd is a placeholder: bytes travel through the hooks, nothing is polled */
++  uint8_t unpolled;
+   /** peer address length */
+   uint8_t addr_len;
+   /** peer address length */
+@@ -2878,7 +2880,8 @@
+   if (!uuid_is_valid(uuid))
+     return;
+   fio_lock(&uuid_data(uuid).sock_lock);
+-  if (uuid_is_valid(uuid) && uuid_data(uuid).open) {
++  if (uuid_is_valid(uuid) && uuid_data(uuid).open &&
++      !uuid_data(uuid).unpolled) {
+     if (for_write)
+       fio_poll_add_write(fio_uuid2fd(uuid));
+     else
+@@ -2899,7 +2902,7 @@
+     return;
+   fio_lock(&uuid_data(uuid).sock_lock);
+   if (uuid_is_valid(uuid) && uuid_data(uuid).open &&
+-      !fio_trylock(&uuid_data(uuid).scheduled))
++      !fio_trylock(&uuid_data(uuid).scheduled) && !uuid_data(uuid).unpolled)
+ #if FIO_ENGINE_KQUEUE
+     fio_poll_rearm_read(fio_uuid2fd(uuid));
+ #else
+@@ -2911,9 +2914,15 @@
+ static void deferred_on_ready(void *arg, void *arg2) {
+   errno = 0;
+   if (fio_flush((intptr_t)arg) > 0 || errno == EWOULDBLOCK || errno == EAGAIN) {
++    const int refused = errno == EWOULDBLOCK || errno == EAGAIN;
+     if (arg2)
+       fio_defer_push_urgent(deferred_on_ready, arg, NULL);
+-    else
++    else if (uuid_is_valid((intptr_t)arg) && uuid_data(arg).unpolled) {
++      /* no descriptor reports room: go on while the write hook takes
++       * packets; once it refuses one, its owner forces the next event */
++      if (!refused)
++        fio_defer_push_task(deferred_on_ready, arg, NULL);
++    } else
+       fio_poll_rearm((intptr_t)arg, 1);
+     return;
+   }
+@@ -3708,6 +3717,11 @@
+     uuid_data(uuid).half_close = !!allow;
+ }
+ 
++void fio_unpolled_set(intptr_t uuid) {
++  if (uuid_is_valid(uuid))
++    uuid_data(uuid).unpolled = 1;
++}
++
+ /**
+  * `fio_write2_fn` is the actual function behind the macro `fio_write2`.
+  */
+@@ -4191,7 +4205,10 @@
+   void (*drain_cb)(intptr_t, void *) = NULL;
+   void *drain_udata = NULL;
+   /* start critical section */
+-  if (fio_trylock(&uuid_data(uuid).sock_lock))
++  if (uuid_data(uuid).unpolled) {
++    /* "would block" must mean the write hook refused: wait for the lock */
++    fio_lock(&uuid_data(uuid).sock_lock);
++  } else if (fio_trylock(&uuid_data(uuid).sock_lock))
+     goto would_block;
+   if (!uuid_is_valid(uuid)) {
+     fio_unlock(&uuid_data(uuid).sock_lock);
+@@ -4263,6 +4280,8 @@
+     goto closed;
+ 
+   /* return state */
++  if (uuid_data(uuid).unpolled)
++    errno = 0;
+   return uuid_data(uuid).open && uuid_data(uuid).packet != NULL;
+ 
+ would_block:
+@@ -4529,8 +4548,14 @@
+   uuid_data(uuid).protocol = protocol;
+   if (old_pr)
+     uuid_data(uuid).half_close = 0;
++  const uint8_t unpolled = uuid_data(uuid).unpolled;
+   touchfd(fio_uuid2fd(uuid));
+   fio_unlock(&uuid_data(uuid).protocol_lock);
++  if (unpolled) {
++    if (old_pr)
++      fio_defer_push_task(deferred_on_close, (void *)uuid, old_pr);
++    return 0;
++  }
+   if (old_pr) {
+     /* protocol replacement */
+     fio_defer_push_task(deferred_on_close, (void *)uuid, old_pr);
+diff --git a/lib/facil/fio.h b/lib/facil/fio.h
+--- a/lib/facil/fio.h
++++ b/lib/facil/fio.h
+@@ -1152,6 +1152,14 @@
+  * the output dropped. Attaching another protocol to the uuid clears it.
+  */
+ void fio_half_close_set(intptr_t uuid, int allow);
++
++/**
++ * Marks a connection whose bytes travel only through its read/write hooks
++ * (`fio_rw_hook_set`): its descriptor is a placeholder and is never polled.
++ * Events reach the protocol through `fio_force_event`. Call it right after
++ * `fio_fd2uuid`, before a protocol is attached.
++ */
++void fio_unpolled_set(intptr_t uuid);
+ 
+ /** Sends what is left of a plain socket together with its FIN. */
+ void fio_cork_final(intptr_t uuid);

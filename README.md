@@ -243,7 +243,7 @@ prototype Facil server and `autocannon -c 100 -w 4`: empty reply 236,422 against
 
 ## Known limits
 
-- HTTP/1.1 and HTTP/2; no HTTP/3, and no server push or WebSockets over HTTP/2.
+- HTTP/1.1 and HTTP/2 (with WebSockets over both); no HTTP/3 and no server push.
   Linux and macOS only; on Windows use WSL2 (HTTPTypes alone runs
   natively on Windows).
 - Not registered yet; installing is `Pkg.add` by URL and needs a C compiler.

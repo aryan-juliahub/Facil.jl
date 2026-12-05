@@ -7,7 +7,7 @@
 #include <stdint.h>
 
 #define FJL_VERSION "0.1.0"
-#define FJL_ABI 6
+#define FJL_ABI 7
 
 #ifndef FJL_BUILD_ID
 #define FJL_BUILD_ID "unknown"
@@ -81,6 +81,7 @@ typedef struct {
   uint32_t h2_max_header_list_size;
   uint32_t h2_reset_burst;
   uint32_t h2_reset_rate;
+  uint32_t h2_websockets; /* accept WebSockets on HTTP/2 streams (RFC 8441) */
 } fjl_listen_s;
 
 /* Opens a listener on the reactor; call->result is its uuid, or -1 with

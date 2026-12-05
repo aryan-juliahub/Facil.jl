@@ -54,8 +54,21 @@ First version. Nothing has been released or registered yet.
   per head), `PING`, `SETTINGS`, `PRIORITY`, empty and unknown frames (1000
   at once, 100 per second), and HPACK bombs (four times `max_header_size`).
   A reader that never opens its window is dropped by `max_pending_output`.
-- Not included: server push, WebSockets over HTTP/2 (RFC 8441), priorities,
-  trailers.
+- WebSockets over HTTP/2 (RFC 8441): the server announces
+  `SETTINGS_ENABLE_CONNECT_PROTOCOL` and accepts a `CONNECT` with
+  `:protocol: websocket` on a stream, which is what a browser sends once it
+  has an HTTP/2 connection to the server. Handlers do not change: the
+  request arrives as `GET` with `upgrade: websocket`, so `websocket(req)`,
+  `Facil.is_upgrade(req)` and Router routes for `GET` serve both forms, and
+  `version(req)` tells them apart. Callbacks, `spawn = true`, `send`,
+  `subscribe`/`publish`, `ping_interval`, `deflate`, subprotocols, close
+  codes and `max_message_size` work as over HTTP/1.1; back-pressure follows
+  the stream's flow control in both directions. `close(server; grace)` sends
+  such WebSockets a `1001` close and the connection a `GOAWAY`. Another
+  `:protocol` gets `501`. `http2_websockets = false` turns it off (browsers
+  then use HTTP/1.1 for WebSockets). `Facil.http2_stats().websockets` counts
+  them.
+- Not included: server push, priorities, trailers.
 - h2spec 2.6.0 passes 145 of 146 cases over TLS and 144 on a plain port; the
   [HTTP/2 guide](docs/src/guide/http2.md) names the two.
 - Framing is nghttp2, the library Julia ships (`nghttp2_jll`); Facil gains
@@ -408,6 +421,14 @@ dependency beyond the `Random` standard library.
   peer info, static files, pipelined requests, file dates, the WebSocket ping
   interval, a reset found by a write, aligned WebSocket unmasking, and final
   replies sent with their FIN.
+- Patch 36 (`unpolled-uuid`): `fio_unpolled_set` marks a connection whose
+  bytes travel only through its read/write hooks; its placeholder descriptor
+  is never polled and its events are forced. A WebSocket on an HTTP/2 stream
+  is facil.io's WebSocket protocol on such a uuid, with the two ends of a
+  tunnel in `deps/shim/fjl_h2.c` as its hooks, so framing, deflate, pings,
+  pub/sub and the closing handshake are the same code for both transports.
+  Shim ABI 7 (`fjl_listen_s.h2_websockets`; `fjl_h2_stats` fills nine
+  counters).
 - Patch 34 (`http2-hooks`) and `deps/shim/fjl_h2.c`: HTTP/2. The patch gives
   facil.io the hand-over points (the HTTP/2 preface, `Upgrade: h2c`, a vtable
   entry for the no-copy send); the protocol itself is in the shim and frames

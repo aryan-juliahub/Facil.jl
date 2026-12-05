@@ -88,7 +88,9 @@ end
     Facil.is_upgrade(req::Request) -> Bool
 
 Whether `req` asks to switch to the WebSocket protocol (its `upgrade` header
-names `websocket`).
+names `websocket`). A WebSocket request on an HTTP/2 stream (RFC 8441) is
+delivered as `GET` with that header too, so this is `true` for both; see
+[WebSockets over HTTP/2](@ref http2-websockets).
 
 Use it to serve a normal response and a WebSocket on the same path, or to
 answer non-WebSocket requests with a helpful status instead of the `400` that

@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# usage: run.sh <build_dir> <work_dir>   HTTP/2 (patch 34 and deps/shim/fjl_h2.c).
+# usage: run.sh <build_dir> <work_dir>   HTTP/2 (patches 34 and 36, deps/shim/fjl_h2.c).
 # Builds the shim and a C fixture against the patched objects, with
 # AddressSanitizer unless H2_ASAN=0, then runs h2spec (when `h2spec` is on
-# PATH or H2SPEC names it), curl, Node and raw-frame checks, and H2_LOAD_SECS
-# (15) s of mixed load with cancellations. Ports 3745-3746.
+# PATH or H2SPEC names it), curl, Node and raw-frame checks, WebSockets on
+# streams, and H2_LOAD_SECS (15) s of mixed load with cancellations, beside
+# WebSockets that echo, are reset or are left open. Ports 3745-3746.
 T=$(cd "$(dirname "$0")/.." && pwd); . "$T/common.sh"
 B=$1; W=$2; mkdir -p "$W"; P=3745; PT=3746
 ROOT=$(cd "$T/../.." && pwd); SHIM=$ROOT/deps/shim
@@ -36,6 +37,8 @@ node "$T/h2/checks.mjs" $P $PT 2>"$W/checks.err" | tee "$W/checks.txt" | grep -E
 [ -s "$W/checks.txt" ] || result "h2: node checks" 1 "$(tail -2 "$W/checks.err")"
 python3 -I "$T/h2/abuse.py" $P 2>"$W/abuse.err" | tee "$W/abuse.txt" | grep -E '^(PASS|FAIL)  '
 [ -s "$W/abuse.txt" ] || result "h2: raw-frame checks" 1 "$(tail -2 "$W/abuse.err")"
+node "$T/h2/wschecks.mjs" $P $PT 2>"$W/wschecks.err" | tee "$W/wschecks.txt" | grep -E '^(PASS|FAIL)  '
+[ -s "$W/wschecks.txt" ] || result "h2 ws: node checks" 1 "$(tail -2 "$W/wschecks.err")"
 
 # h2spec: on a port shared with HTTP/1.1 an invalid preface is answered as
 # HTTP/1.1 (3.5/2), and nghttp2 ends the connection, not the stream, for a
@@ -55,14 +58,20 @@ else
   echo "note: h2spec not found (set H2SPEC); its cases were not run"
 fi
 
+node "$T/h2/wschecks.mjs" $P 0 "$SECS" > "$W/wsload.json" 2>"$W/wsload.err" &
+WSLOAD=$!
 node "$T/h2/load.mjs" $P "$SECS" > "$W/load.json" 2>"$W/load.err"
 read -r l < "$W/load.json"
 python3 -I -c 'import json,sys; d=json.loads(sys.argv[1]); sys.exit(0 if d["bad"] == 0 and d["done"] > 100 and d["cancelled"] > 100 else 1)' "${l:-null}"
 result "h2: ${SECS} s of requests, uploads and cancellations" $? "${l:-no output: $(tail -2 "$W/load.err")}"
+wait $WSLOAD
+read -r l < "$W/wsload.json"
+python3 -I -c 'import json,sys; d=json.loads(sys.argv[1]); sys.exit(0 if d["bad"] == 0 and d["echoed"] > 20 and d["open"] == 0 else 1)' "${l:-null}"
+result "h2 ws: sockets echoing, reset and abandoned during that load" $? "${l:-no output: $(tail -2 "$W/wsload.err")}"
 sleep 2
 st=$(curl -s --max-time 5 --http2-prior-knowledge $url/stats); set -- $st
-[ -n "$st" ] && [ "$1" = "$2" ] && [ "$3" = 0 ] && [ "$4" = 0 ]
-result "h2: every body released, no thread or upload left" $? "sent/freed/threads/bodies ${1:-?} ${2:-?} ${3:-?} ${4:-?}; streams ${7:-?}, requests ${8:-?}, resets ${9:-?}"
+[ -n "$st" ] && [ "$1" = "$2" ] && [ "$3" = 0 ] && [ "$4" = 0 ] && [ "${14}" = 0 ]
+result "h2: every body released, no thread, upload or WebSocket left" $? "sent/freed/threads/bodies ${1:-?} ${2:-?} ${3:-?} ${4:-?}; streams ${7:-?}, requests ${8:-?}, resets ${9:-?}, WebSockets ${13:-?}"
 srv_alive; ok=$?
 srv_stop
 grep -qiE 'AddressSanitizer|assert|fatal|segmentation' "$W/srv.log"; [ $? -ne 0 ] && [ $ok = 0 ]
@@ -70,14 +79,20 @@ result "h2: no crash, assertion or sanitizer report" $? "$(grep -m1 -iE 'Address
 
 # the same load with four reactor threads
 srv_start "$W/srv4.log" $P "http://127.0.0.1:$P/tiny" "$W/server" $P 4 || { result "h2 4 threads: start" 1; exit 0; }
+node "$T/h2/wschecks.mjs" $P 0 "$SECS" > "$W/wsload4.json" 2>"$W/wsload4.err" &
+WSLOAD=$!
 node "$T/h2/load.mjs" $P "$SECS" > "$W/load4.json" 2>"$W/load4.err"
 read -r l < "$W/load4.json"
 python3 -I -c 'import json,sys; d=json.loads(sys.argv[1]); sys.exit(0 if d["bad"] == 0 and d["done"] > 100 and d["cancelled"] > 100 else 1)' "${l:-null}"
 result "h2 4 threads: ${SECS} s of requests, uploads and cancellations" $? "${l:-no output: $(tail -2 "$W/load4.err")}"
+wait $WSLOAD
+read -r l < "$W/wsload4.json"
+python3 -I -c 'import json,sys; d=json.loads(sys.argv[1]); sys.exit(0 if d["bad"] == 0 and d["echoed"] > 20 and d["open"] == 0 else 1)' "${l:-null}"
+result "h2 ws 4 threads: sockets echoing, reset and abandoned during that load" $? "${l:-no output: $(tail -2 "$W/wsload4.err")}"
 sleep 2
 st=$(curl -s --max-time 5 --http2-prior-knowledge $url/stats); set -- $st
-[ -n "$st" ] && [ "$1" = "$2" ] && [ "$3" = 0 ] && [ "$4" = 0 ]
-result "h2 4 threads: every body released, no thread or upload left" $? "sent/freed/threads/bodies ${1:-?} ${2:-?} ${3:-?} ${4:-?}"
+[ -n "$st" ] && [ "$1" = "$2" ] && [ "$3" = 0 ] && [ "$4" = 0 ] && [ "${14}" = 0 ]
+result "h2 4 threads: every body released, no thread, upload or WebSocket left" $? "sent/freed/threads/bodies ${1:-?} ${2:-?} ${3:-?} ${4:-?}; WebSockets ${13:-?}"
 srv_alive; ok=$?
 srv_stop
 grep -qiE 'AddressSanitizer|assert|fatal|segmentation' "$W/srv4.log"; [ $? -ne 0 ] && [ $ok = 0 ]

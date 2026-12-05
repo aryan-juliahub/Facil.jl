@@ -14,6 +14,7 @@ using Test
     include("http2.jl")
     include("http2_features.jl")
     include("websockets.jl")
+    include("http2_websockets.jl")
     include("pubsub.jl")
     include("compress.jl")
     include("tls.jl")

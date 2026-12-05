@@ -32,3 +32,4 @@
 33-public-path-segments.patch
 34-http2-hooks.patch
 35-head-gzip-sibling.patch
+36-unpolled-uuid.patch
