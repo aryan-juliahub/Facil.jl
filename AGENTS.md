@@ -242,7 +242,8 @@ Add a new patch on top rather than rewriting an earlier one.
 | Docs | `julia -t 4 --project=docs docs/make.jl` | about 3 min; warnings are errors |
 | Linux box or container | `scripts/linux_smoke.sh --patches` | |
 
-- The tests need `curl`, `lsof` and `node` on `PATH`. Most files run alone as
+- The tests need `curl` (built with HTTP/2, as the system one is on macOS
+  and Ubuntu), `lsof` and `node` on `PATH`. Most files run alone as
   shown; they bind fixed ports between 3400 and 4049, so run one suite at a
   time per machine.
 - **Julia 1.10** ignores `[sources]` in `Project.toml`, so `--project=.` cannot
