@@ -44,10 +44,10 @@ SHAPES = [
 
 def curl_cfg(path, n, upload):
     f = tempfile.NamedTemporaryFile("w", suffix=".cfg", delete=False)
+    if upload:
+        f.write('data-binary = "@%s"\n' % upload)  # once: curl joins repeated data options
     for _ in range(n):
         f.write('url = "%s%s"\noutput = "/dev/null"\n' % (BASE, path))
-        if upload:
-            f.write('data-binary = "@%s"\n' % upload)
     f.close()
     return f.name
 
@@ -96,7 +96,7 @@ def main():
     CPU_CURL = a.curl
     up = tempfile.NamedTemporaryFile(suffix=".bin", delete=False)
     up.write(bytes(5_000_000)); up.close()
-    jl = [a.julia, "--startup-file=no", "--project=" + a.project]
+    jl = a.julia.split() + ["--startup-file=no", "--project=" + a.project]
     cert, key = os.path.join(CERTS, "rsa_cert.pem"), os.path.join(CERTS, "rsa_key.pem")
     servers = [("inline handlers (-t 1)", jl + ["-t", "1", os.path.join(HERE, "server.jl"), str(PORT), "true", cert, key]),
                ("task handlers (-t 4)", jl + ["-t", "4", os.path.join(HERE, "server.jl"), str(PORT), "false", cert, key])]

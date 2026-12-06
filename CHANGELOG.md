@@ -66,8 +66,12 @@ First version. Nothing has been released or registered yet.
   1.2 and OpenSSL 3.5's QUIC client; `test/http3.jl` runs the curl and
   aioquic clients when they are installed (`FACIL_H3_CURL`,
   `FACIL_H3_PYTHON`) and skips them otherwise.
-- Not measured yet (`bench/http3` holds the driver), and verified on macOS
-  only: the Linux paths have not been built or run.
+- Against the same server's HTTP/2 with `curl` on loopback (`bench/http3`,
+  macOS): 1 MiB responses at 323 MB/s against 503 MB/s and four times the
+  CPU per megabyte (85% of it in `sendto`, one call per datagram); 5 MB
+  uploads at 517 MB/s against 456 MB/s; 13-byte replies on one connection at
+  44,128 against 37,598 requests per second. Verified on macOS only: the
+  Linux paths have not been built or run.
 
 ### HTTP/2
 

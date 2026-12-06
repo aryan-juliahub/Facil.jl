@@ -231,22 +231,36 @@ datagrams for the process.
 
 ## Performance
 
-HTTP/3 has not been measured on the benchmark machine yet, so this page
-quotes no numbers. What is known from how it works:
+Measured against the same server's HTTP/2 and HTTPS/1.1, with `curl` as the
+client on loopback on macOS (median of 3 runs, inline handlers; the second
+number is the server's CPU time per megabyte or per request):
 
-- QUIC encrypts and sends every packet from the server process, where TCP
-  hands the kernel large buffers. HTTP/3 therefore costs more CPU per byte
-  than HTTPS over TCP, most of all for large responses.
-- macOS takes one UDP datagram per system call. Linux can take a burst in
-  one call (`UDP_SEGMENT`), and Facil uses that when the kernel accepts it.
+| Shape | HTTP/3 | HTTP/2 | HTTPS/1.1 |
+|:--|--:|--:|--:|
+| 1 MiB down, one after another | 323 MB/s, 3.06 ms/MB | 503 MB/s, 0.73 ms/MB | 428 MB/s, 0.56 ms/MB |
+| 1 MiB down, 50 at once on one connection | 316 MB/s, 3.14 ms/MB | 532 MB/s, 0.68 ms/MB | 529 MB/s, 0.68 ms/MB |
+| 5 MB up, one after another | 517 MB/s, 1.48 ms/MB | 456 MB/s, 0.94 ms/MB | 478 MB/s, 0.87 ms/MB |
+| 13-byte reply, 100 at once on one connection | 44,128 req/s, 9.3 µs | 37,598 req/s, 8.3 µs | 23,704 req/s, 19.4 µs |
+| 13-byte reply, 4 curl processes × 100 at once | 83,947 req/s, 6.9 µs | 108,556 req/s, 5.4 µs | see below |
+
+- Large responses cost about four times the CPU of HTTP/2 and reach about
+  60% of its rate. QUIC encrypts and sends every packet from the server
+  process, and macOS takes one UDP datagram per system call: a profile has
+  85% of the reactor thread in `sendto` and under 5% in Facil, ngtcp2 and
+  nghttp3 together. Linux can take a burst in one call (`UDP_SEGMENT`);
+  Facil uses that when the kernel accepts it, and it has not been measured.
+- Uploads and small replies on one connection are level with the TCP
+  protocols: there the server's CPU per small request is within 15% of
+  HTTP/2. With four client processes HTTP/2 answers 29% more.
 - All QUIC connections of a server share one reactor thread (see
   [Threads](#Threads)).
 - A response body is not copied: packets are built from the memory the
   handler returned, which stays pinned until the client has acknowledged it.
 
-[`bench/http3`](https://github.com/aryan-juliahub/Facil.jl/tree/main/bench/http3)
-compares the three protocols of one server with `curl` as the client and
-reports the CPU time the server spent per request and per megabyte.
+There is no Node.js column: Node has no stable HTTP/3 server. The conditions,
+the task-handler numbers and a comparison with a bare C server on the same
+QUIC libraries are in
+[`bench/http3/README.md`](https://github.com/aryan-juliahub/Facil.jl/blob/main/bench/http3/README.md).
 
 ## Not implemented
 
