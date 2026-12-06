@@ -10,7 +10,7 @@ version = v"0.1.0"
 # (deps/patches) applied. Facil.jl applies the same series when it builds the
 # library locally, so the patches live in its repository, not in bundled/.
 sources = [
-    GitSource("https://github.com/aryan-juliahub/Facil.jl.git", "8e3ff3dee3a06249514841fb01af3261f4060cb7"),
+    GitSource("https://github.com/aryan-juliahub/Facil.jl.git", "5fb66deb8dda04ffeaa29db0c38f75b3e0a9f7f6"),
     GitSource("https://github.com/boazsegev/facil.io.git", "5128747363055201d3ecf0e29bf0a961703c9fa0"),
 ]
 
