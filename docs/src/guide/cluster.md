@@ -127,6 +127,12 @@ connections sent requests as fast as they could for 12 seconds. 1,628,391
 requests were answered and none failed; the restart took about 4.5 seconds,
 a little over one worker start-up per worker.
 
+On Julia 1.10 and 1.11 an old worker can drop the request it is answering
+when it is told to stop, as [Shutdown and signals](shutdown.md) explains for
+any server on those versions. A Linux CI run on Julia 1.10 lost one request
+of 589,597 this way during a rolling restart; the runs on Julia 1.13 lost
+none.
+
 The launcher itself is not replaced. Restart the launcher to change the
 address, the number of workers, or Facil itself.
 
@@ -150,9 +156,12 @@ connection for every request, for 3 seconds:
 
 And with one of four workers killed (`kill -9`) while 32 keep-alive
 connections were sending requests, on the shared socket: 876,909 requests
-answered, 4 failed, all 4 on connections the killed worker held. Linux was
-not measured; there the test suite checks that with `:reuse_port` every
-worker answers.
+answered, 4 failed, all 4 on connections the killed worker held.
+
+On Linux the same test ran in CI (GitHub's x86-64 runner, 4 cores, 32
+clients): the shared socket gave the four workers 14,307, 3,202, 986 and 942
+requests, and `:reuse_port` 3,281, 3,181, 3,176 and 3,152. That is the only
+Linux evidence; no throughput was measured there.
 
 Use the default unless you have measured `:reuse_port` to be faster for
 your load on Linux and can accept resets during restarts.
