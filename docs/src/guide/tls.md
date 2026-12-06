@@ -53,7 +53,12 @@ HTTP answer.
     one thread encrypts for every connection, while handlers still run on all
     Julia threads (`inline = false`). `reactors = N` spreads the encryption
     over `N` threads; see
-    [Reactor threads](handlers.md#Reactor-threads).
+    [Reactor threads](handlers.md#Reactor-threads). Small JSON replies over
+    keep-alive HTTPS measured 201,118 req/s on one reactor, 253,014 on two
+    and 185,934 on four, against 128,447, 220,779 and 181,803 for Node's
+    `https` in a cluster of 1, 2 and 4 workers (one macOS machine, client on
+    the same machine; at four threads both are near what that machine's
+    loopback carries).
 
 ## Errors show up early
 

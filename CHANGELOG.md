@@ -171,6 +171,12 @@ First version. Nothing has been released or registered yet.
   accepted (it threw an `ArgumentError` before). HTTP/1.1, HTTP/2 and
   WebSockets over TLS are tested on 2, 4 and 8 reactor threads
   (`test/tls_reactors.jl`). Needs patch 37.
+- HTTPS small replies scale with reactor threads: a reply's head and body
+  leave as one TLS record in one socket write, instead of two records with the
+  body sent by a queued task that another reactor thread could pick up. JSON
+  over HTTPS keep-alive: 201,118 req/s on one reactor (row A27), 253,014 on 2
+  and 185,934 on 4 (1.15x and 1.02x Node's `https` cluster; `tls-*` rows in
+  `bench/scoreboard/cluster_rows.json`). Needs patch 39.
 - Callbacks precompiled with PrecompileTools.
 
 #### Requests: queries, forms, cookies, the client

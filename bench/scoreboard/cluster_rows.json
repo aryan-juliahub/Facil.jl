@@ -1,5 +1,5 @@
 {
- "about": "Rows for the several-processes guide: Facil.cluster with N single-threaded workers, and one Facil process with N reactor threads, each against Node cluster with N workers. Not part of the release gate. Run with: run.sh --rows-file bench/scoreboard/cluster_rows.json",
+ "about": "Rows for the several-processes guide: Facil.cluster with N single-threaded workers, and one Facil process with N reactor threads, each against Node cluster with N workers. Not part of the release gate. Run with: run.sh --rows-file bench/scoreboard/cluster_rows.json The tls-* rows are HTTPS (tlsload, as rows A27 and 5a) on N reactor threads against node:https in a cluster of N.",
  "rows": [
   {
    "id": "json-2p",
@@ -310,6 +310,141 @@
    "facil": {
     "threads": 8,
     "handler": "inline",
+    "reactors": 8
+   }
+  },
+  {
+   "id": "tls-json-2t",
+   "name": "HTTPS JSON, keep-alive: one Facil process with 2 reactor threads vs Node https cluster W=2",
+   "plan": "HTTPS on several reactor threads",
+   "client": "tls",
+   "params": {
+    "mode": "ka",
+    "path": "/json",
+    "conns": 100,
+    "threads": 3,
+    "dur": 5
+   },
+   "metric": "rps",
+   "better": "higher",
+   "target": 1.0,
+   "node": {
+    "server": "https",
+    "cert": "rsa",
+    "workers": 2
+   },
+   "facil": {
+    "threads": 2,
+    "handler": "inline",
+    "tls": "rsa",
+    "reactors": 2
+   }
+  },
+  {
+   "id": "tls-100k-2t",
+   "name": "HTTPS 100 KB, no-copy body: one Facil process with 2 reactor threads vs Node https cluster W=2",
+   "plan": "HTTPS on several reactor threads",
+   "client": "tls",
+   "params": {
+    "mode": "ka",
+    "path": "/bytes/102400",
+    "conns": 100,
+    "threads": 3,
+    "dur": 5
+   },
+   "metric": "rps",
+   "better": "higher",
+   "target": 1.0,
+   "node": {
+    "server": "https",
+    "cert": "rsa",
+    "workers": 2
+   },
+   "facil": {
+    "threads": 2,
+    "handler": "inline",
+    "tls": "rsa",
+    "reactors": 2
+   }
+  },
+  {
+   "id": "tls-json-4t",
+   "name": "HTTPS JSON, keep-alive: one Facil process with 4 reactor threads vs Node https cluster W=4",
+   "plan": "HTTPS on several reactor threads",
+   "client": "tls",
+   "params": {
+    "mode": "ka",
+    "path": "/json",
+    "conns": 100,
+    "threads": 3,
+    "dur": 5
+   },
+   "metric": "rps",
+   "better": "higher",
+   "target": 1.0,
+   "node": {
+    "server": "https",
+    "cert": "rsa",
+    "workers": 4
+   },
+   "facil": {
+    "threads": 4,
+    "handler": "inline",
+    "tls": "rsa",
+    "reactors": 4
+   }
+  },
+  {
+   "id": "tls-100k-4t",
+   "name": "HTTPS 100 KB, no-copy body: one Facil process with 4 reactor threads vs Node https cluster W=4",
+   "plan": "HTTPS on several reactor threads",
+   "client": "tls",
+   "params": {
+    "mode": "ka",
+    "path": "/bytes/102400",
+    "conns": 100,
+    "threads": 3,
+    "dur": 5
+   },
+   "metric": "rps",
+   "better": "higher",
+   "target": 1.0,
+   "node": {
+    "server": "https",
+    "cert": "rsa",
+    "workers": 4
+   },
+   "facil": {
+    "threads": 4,
+    "handler": "inline",
+    "tls": "rsa",
+    "reactors": 4
+   }
+  },
+  {
+   "id": "tls-json-8t",
+   "name": "HTTPS JSON, keep-alive: one Facil process with 8 reactor threads vs Node https cluster W=8",
+   "plan": "HTTPS on several reactor threads",
+   "client": "tls",
+   "params": {
+    "mode": "ka",
+    "path": "/json",
+    "conns": 100,
+    "threads": 3,
+    "dur": 5
+   },
+   "metric": "rps",
+   "better": "higher",
+   "target": 1.0,
+   "node": {
+    "server": "https",
+    "cert": "rsa",
+    "workers": 8
+   },
+   "facil": {
+    "threads": 8,
+    "handler": "inline",
+    "tls": "rsa",
     "reactors": 8
    }
   }

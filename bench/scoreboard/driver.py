@@ -860,6 +860,7 @@ def main():
     ap.add_argument('--idle-wait', type=float, default=120.0, help='seconds to wait for the machine to go idle')
     ap.add_argument('--list', action='store_true', help='print the rows and exit')
     ap.add_argument('--rows-file', default=os.path.join(S, 'rows.json'), help='another file of rows (default rows.json), e.g. cluster_rows.json')
+    ap.add_argument('--ports', help='listening ports as NODE,FACIL (default 3510,3520)')
     ap.add_argument('--resume', help='results directory to continue: keeps its successful runs, appends the missing ones to its raw.jsonl')
     ap.add_argument('--facil-env', action='append', default=[], metavar='KEY=VAL',
                     help='environment variable for every Facil server (repeatable; default JULIA_NUM_GC_THREADS=4, '
@@ -871,6 +872,8 @@ def main():
                          'recorded in the table header')
     ARGS = ap.parse_args()
     FACIL_JULIA_ARGS = list(ARGS.facil_julia_arg)
+    if ARGS.ports:
+        PORTS['node'], PORTS['facil'] = (int(x) for x in ARGS.ports.split(','))
     rows = json.load(open(ARGS.rows_file))['rows']
     for kv in ARGS.set:
         k, v = kv.split('=', 1)

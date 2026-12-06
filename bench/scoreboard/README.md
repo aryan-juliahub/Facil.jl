@@ -27,7 +27,10 @@ committed; `RESULTS.md` keeps the latest full run.
 - `cluster_rows.json` — rows outside the release gate, for the "Several processes on one port" guide:
   `Facil.cluster` with N single-threaded workers (`procs` in the row's `facil` entry, started through
   `facil/cluster.jl`) and one Facil process with N reactor threads, each against Node `cluster` with N
-  workers. Run with `run.sh --rows-file bench/scoreboard/cluster_rows.json`.
+  workers. The `tls-*` rows do the same for HTTPS: N reactor threads against `node:https` in a
+  cluster of N (`WORKERS=N` in `node/https_server.js`). Run with
+  `run.sh --rows-file bench/scoreboard/cluster_rows.json`; `--ports NODE,FACIL` moves the servers
+  off 3510 and 3520.
 - `node/` — Node servers; `package.json` + lockfile pin autocannon, uWebSockets.js, ws.
 - `clients/` — `lat.c` (kqueue HTTP client: ramped connects, start barrier, open/closed loop,
   any response size), `wsbench.c`, `tlsload.c`, `conn_client.js` (connection-per-request,

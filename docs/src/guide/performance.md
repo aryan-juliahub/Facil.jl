@@ -284,7 +284,8 @@ See [Compression](compression.md).
   connections (rows 23a and A1). Make sure a proxy in front of Facil reuses
   its upstream connections ([Deployment](deployment.md)).
 - **`reactors = N`** helps only when the event loop is the bottleneck: inline
-  handlers that compute. It does not speed up tiny replies or task handlers.
+  handlers that compute, or HTTPS, where encryption runs on the reactor. It
+  does not speed up tiny plain-HTTP replies or task handlers.
 - **HTTPS** costs about a third of plaintext throughput for small JSON
   responses (156,251 req/s, row A27, against 237,781, row A2) and is ahead of
   Node's `https`. Handshakes are the expensive part: about 2,300 per second
