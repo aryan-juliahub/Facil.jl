@@ -11,7 +11,8 @@ nothing here is hidden elsewhere.
   below and the [HTTP/3 guide](../guide/http3.md).
 - **HTTP/3 without** 0-RTT, WebSockets (RFC 9220), WebTransport, QUIC
   datagrams, server push, priorities and trailers. All QUIC connections of a
-  server are processed on one reactor thread. On a host with several
+  server are processed on one reactor thread at a time, whatever `reactors`
+  is, and HTTP/3 cannot be served by the workers of `Facil.cluster`. On a host with several
   addresses replies leave from the address the routing table picks, so bind
   the address clients use. `max_pending_output` does not apply. Connection
   migration and QUIC version 2 are ngtcp2's and are not covered by Facil's

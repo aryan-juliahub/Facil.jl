@@ -220,6 +220,18 @@ function udp_exchange(port, payload; timeout = 2.0)
     end
 end
 
+# `julia -t 4 http3.jl h3serve <port> <reactors>` serves `pyapp` with that many
+# reactor threads until its stdin closes; the number is fixed per process.
+if length(ARGS) == 3 && ARGS[1] == "h3serve"
+    srv = serve!(pyapp, "127.0.0.1", parse(Int, ARGS[2]); tls = TLSConfig(cert("rsa"), key("rsa")),
+                 http3 = true, reactors = parse(Int, ARGS[3]), max_body_size = 50 << 20)
+    println("ready"); flush(stdout)
+    read(stdin)
+    close(srv; grace = 5); wait(srv)
+    println("left ", Facil.http3_stats().open, " ", Facil.paused_requests(), " ", Facil.live_streams())
+    exit(0)
+end
+
 @testset "http3" begin
 
 @testset "keywords" begin
@@ -237,6 +249,11 @@ end
         @test_throws ArgumentError serve!(app, "127.0.0.1", free_port(); tls = old, http3 = true)
     else
         @test_throws ArgumentError serve!(app, "127.0.0.1", free_port(); tls, http3 = true)
+    end
+    if Facil.http3_available()
+        l = Facil.open_listener("127.0.0.1", free_port())
+        @test_throws ArgumentError serve!(app, "127.0.0.1", 0; tls, http3 = true, listener = l)
+        close(l)
     end
     # off unless asked for: no UDP socket, no Alt-Svc
     p = free_port()
@@ -598,6 +615,47 @@ end
         @test wait_until(() -> Facil.paused_requests() == 0; timeout = 5)
         @test info(port)["version"] == "HTTP/3.0"
     end
+end
+
+@testset "reactors = $n" for n in (2, 4)
+    Threads.threadpoolsize() > 1 || continue
+    p = free_port()
+    inp, out = Pipe(), Pipe()
+    proc = run(pipeline(`$(Base.julia_cmd()) -t 4 --startup-file=no --project=$(Base.active_project()) $(@__FILE__) h3serve $p $n`;
+                        stdin = inp, stdout = out, stderr = devnull); wait = false)
+    try
+        @test readline(out) == "ready"
+        base = "https://127.0.0.1:$p"
+        @test h3("$base/") == "hello HTTP/3.0"
+        @test tcp("--http2", "$base/") == "hello HTTP/2.0"
+        @test Vector{UInt8}(codeunits(h3("$base/1mb"))) == BIG
+        up = pattern(3_000_000, 5)
+        mktempdir() do dir
+            f, cfg = joinpath(dir, "up"), joinpath(dir, "urls")
+            write(f, up)
+            @test h3("--data-binary", "@$f", "$base/sha") == hex(up)
+            # many streams, large and small, with transfers cut short beside them
+            write(cfg, join(("url = \"$base/$(i % 5 == 0 ? "1mb" : "")\"\noutput = \"/dev/null\"" for i in 1:200), "\n"))
+            cut = [run(pipeline(ignorestatus(`$CURL3 -sk --http3-only --max-time 0.05 -o /dev/null $base/1mb`)); wait = false) for _ in 1:8]
+            codes = split(strip(read(ignorestatus(`$CURL3 -sk --http3-only --max-time $(60 * SLOW) --parallel --parallel-max 100 -K $cfg -w '%{http_code}\n'`), String)), '\n')
+            foreach(wait, cut)
+            @test count(==("200"), codes) == 200
+        end
+        @test h3("$base/stream") == join("chunk $i\n" for i in 1:5)
+        if PYTHON !== nothing
+            for script in ("client.py", "misbehave.py")
+                lines = split(strip(read(ignorestatus(`$PYTHON $(joinpath(@__DIR__, "http3", script)) 127.0.0.1 $p`), String)), '\n')
+                @test count(l -> startswith(l, "PASS"), lines) >= 9
+                @test count(l -> startswith(l, "FAIL"), lines) == 0
+            end
+        end
+        @test h3("$base/") == "hello HTTP/3.0"
+    finally
+        close(inp)
+    end
+    @test readline(out) == "left 0 0 0"
+    wait(proc)
+    @test success(proc)
 end
 
 end # CURL3

@@ -193,8 +193,14 @@ certificate for new connections of all three protocols at once.
 One UDP socket carries every QUIC connection of a server, and Facil reads it
 on one reactor thread at a time. Encryption and QUIC bookkeeping for all
 HTTP/3 clients of a server therefore share one core, whatever `reactors` is;
-task handlers run on the worker pool as usual. HTTPS, and with it HTTP/3,
-needs `reactors = 1` in this release.
+task handlers run on the worker pool as usual. `reactors = N` is allowed and
+tested with 2 and 4: the TCP connections spread over the reactor threads,
+and the QUIC work moves between them one thread at a time.
+
+HTTP/3 cannot be combined with the `listener` keyword, and so not with
+[`Facil.cluster`](@ref): each worker process would need the UDP port, and
+the packets of one QUIC connection would reach different processes.
+`serve!` throws an `ArgumentError` for the combination.
 
 ## Settings and limits
 
@@ -270,7 +276,8 @@ QUIC libraries are in
 - **Server push**, **priorities** (the `priority` header and
   `PRIORITY_UPDATE` are accepted and ignored) and **trailers**.
 - **QUIC datagrams.**
-- **Several reactor threads for QUIC**, and a UDP socket per thread.
+- **QUIC on several threads at once** (a UDP socket per reactor thread), and
+  HTTP/3 in the workers of [`Facil.cluster`](@ref).
 - **Replies from the address a packet was sent to.** On a host with several
   addresses, bind the one clients use rather than `0.0.0.0`; otherwise the
   operating system picks the source address of replies by its routing table.

@@ -57,8 +57,9 @@ First version. Nothing has been released or registered yet.
   cancelled streams at once, or 33 per second after, end the connection
   (`H3_EXCESSIVE_LOAD`).
 - Not included: 0-RTT, WebSockets over HTTP/3 (RFC 9220), WebTransport, QUIC
-  datagrams, server push, priorities, trailers, several reactor threads for
-  QUIC, replies from the address a packet was sent to on a multi-homed
+  datagrams, server push, priorities, trailers, QUIC work on several reactor
+  threads at once (`reactors = N` is allowed; the QUIC connections share one
+  thread at a time), HTTP/3 with `listener` or `Facil.cluster`, replies from the address a packet was sent to on a multi-homed
   wildcard bind, and `max_pending_output`.
 - QUIC is ngtcp2 1.26, fetched as a pinned tarball and compiled into the C
   library; framing is nghttp3 (`nghttp3_jll`, a new dependency).
