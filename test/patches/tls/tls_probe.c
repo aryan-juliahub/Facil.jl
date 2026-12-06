@@ -6,6 +6,8 @@
  *                                      and one socket write; prints the server's reply
  *   tls_probe abort <port> <n> <size>  n times: GET /s/<size>, read 32 KB, reset the connection
  *   tls_probe stall <port> <seconds>   connects, sends nothing; reports when the server closes
+ *   tls_probe records <port> <size> <n> n keep-alive GET /s/<size>; counts the application-data
+ *                                      records that carry the n responses
  */
 #include <arpa/inet.h>
 #include <errno.h>
@@ -121,6 +123,13 @@ static long flush_and_collect(SSL *ssl, int fd, char *text, long cap, int (*want
   return len;
 }
 
+static long app_records;
+static void count_records(int write_p, int version, int content_type, const void *buf, size_t len, SSL *ssl, void *arg) {
+  if (!write_p && content_type == SSL3_RT_INNER_CONTENT_TYPE && len == 1 && *(const unsigned char *)buf == SSL3_RT_APPLICATION_DATA)
+    ++app_records;
+  (void)version, (void)ssl, (void)arg;
+}
+
 static int count_of(const char *text, const char *needle) {
   int c = 0;
   for (const char *p = text; (p = strstr(p, needle)); p += strlen(needle))
@@ -198,6 +207,42 @@ int main(int argc, char **argv) {
       reset_close(fd);
     }
     printf("abort: %d of %d connections got a first chunk before the reset\n", ok, n);
+    return ok != n;
+  }
+  if (!strcmp(argv[1], "records")) {
+    if (argc < 5)
+      return 2;
+    long size = atol(argv[3]);
+    int n = atoi(argv[4]), ok = 0;
+    char req[256];
+    int rl = snprintf(req, sizeof(req), "GET /s/%ld HTTP/1.1\r\nHost: 127.0.0.1:%d\r\n\r\n", size, port);
+    int fd = tcp_connect(5);
+    SSL *ssl = SSL_new(ctx);
+    SSL_set_fd(ssl, fd);
+    SSL_set_msg_callback(ssl, count_records);
+    if (SSL_connect(ssl) != 1)
+      return 1;
+    for (int i = 0; i < n; ++i) {
+      if (SSL_write(ssl, req, rl) != rl)
+        break;
+      long len = 0, want = -1;
+      while (want < 0 || len < want) {
+        int r = SSL_read(ssl, text + len, (int)(sizeof(text) - len - 1));
+        if (r <= 0)
+          break;
+        len += r;
+        text[len] = 0;
+        const char *e = strstr(text, "\r\n\r\n");
+        if (want < 0 && e)
+          want = (e + 4 - text) + size;
+      }
+      if (len != want)
+        break;
+      ++ok;
+    }
+    printf("records: %ld for %d of %d responses of %ld bytes\n", app_records, ok, n, size);
+    SSL_free(ssl);
+    reset_close(fd);
     return ok != n;
   }
   if (!strcmp(argv[1], "stall")) {

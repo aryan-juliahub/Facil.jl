@@ -14,7 +14,7 @@ for t in tls_probe tlsload; do
 done
 python3 - "$W" <<'PY'
 import sys
-for n, f in ((102400, "b100k"), (1048576, "b1m"), (52428800, "b50m")):
+for n, f in ((16000, "b16k"), (102400, "b100k"), (1048576, "b1m"), (52428800, "b50m")):
     open(f"{sys.argv[1]}/{f}", "wb").write(bytes(((i * 7 + (i >> 10)) & 0xff) for i in range(n)))
 PY
 trap 'srv_stop' EXIT

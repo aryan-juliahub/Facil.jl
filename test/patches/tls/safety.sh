@@ -6,9 +6,9 @@ say() { result "$NAME: $2" "$1" "${3:-}"; }
 sha() { shasum -a 256 | cut -d' ' -f1; }
 want() { shasum -a 256 "$W/$1" | cut -d' ' -f1; }
 rss() { ps -o rss= -p "$SRV_PID" | tr -d ' '; }
-S100=$(want b100k); S1M=$(want b1m); S50=$(want b50m)
+S16=$(want b16k); S100=$(want b100k); S1M=$(want b1m); S50=$(want b50m)
 
-for spec in "102400 $S100" "1048576 $S1M" "52428800 $S50"; do set -- $spec
+for spec in "16000 $S16" "102400 $S100" "1048576 $S1M" "52428800 $S50"; do set -- $spec
   [ "$(curl -sk --max-time 60 $U/s/$1 | sha)" = "$2" ]; say $? "download $1 bytes sha256"
 done
 [ "$(curl -sk --max-time 60 -H 'Connection: close' $U/s/1048576 | sha)" = "$S1M" ]; say $? "download 1 MB with Connection: close"
@@ -18,6 +18,11 @@ r=$(curl -sk --max-time 60 -H 'Expect:' --data-binary @"$W/b50m" $U/upload)
 r=$("$W/tls_probe" bigrec "$PORT" 16000 2>/dev/null)
 echo "$r" | grep -q "len=16000 read=16000 sha256=34c06ff759aaf7ff"; say $? "POST with head and 16 KB body in one TLS record" "$(echo "$r" | cut -c1-40)"
 
+r=$("$W/tls_probe" records "$PORT" 1000 100 2>/dev/null)
+case "$envs" in
+  *RESP=C*) echo "$r" | grep -q "for 100 of 100 responses"; say $? "100 small replies sent as two writes each" "$r" ;;
+  *) echo "$r" | grep -q "records: 100 for 100 of 100 responses"; say $? "a small reply's head and body leave in one TLS record" "$r" ;;
+esac
 n=$(curl -sk --max-time 20 -o /dev/null -o /dev/null -o /dev/null -o /dev/null -o /dev/null -w '%{num_connects}\n' $U/json $U/s/102400 $U/json $U/s/1048576 $U/json | awk '{s += $1} END {print s}')
 [ "$n" = 1 ]; say $? "keep-alive x5 on one connection" "connects: $n"
 r=$("$W/tls_probe" coalesce "$PORT" 3 2>/dev/null); echo "$r" | grep -q OK; say $? "pipelining x3 in the handshake's last segment"

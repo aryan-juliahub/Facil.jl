@@ -1,0 +1,137 @@
+diff --git a/lib/facil/fio.c b/lib/facil/fio.c
+--- a/lib/facil/fio.c
++++ b/lib/facil/fio.c
+@@ -3433,6 +3433,38 @@
+ #endif
+ /* Set to 0 to write one packet per flush, as the stock library does. */
+ int fio_gather_writes = 1;
++
++/* Marks `left` bytes of the buffer packets at the head of the queue as sent.
++ * Finished packets are moved to `done`. */
++static void fio_sock_advance_unsafe(int fd, size_t left, fio_packet_s **done) {
++  fio_packet_s *p;
++  while ((p = fd_data(fd).packet) && p->write_func == fio_sock_write_buffer) {
++    size_t k = p->pre_len - p->pre_off;
++    if (k > left)
++      k = left;
++    p->pre_off += k;
++    left -= k;
++    k = p->length < left ? p->length : left;
++    p->offset += k;
++    p->length -= k;
++    left -= k;
++    k = p->post_len - p->post_off;
++    if (k > left)
++      k = left;
++    p->post_off += k;
++    left -= k;
++    if (fio_packet_remaining(p))
++      break;
++    fd_data(fd).packet = p->next;
++    fio_atomic_sub(&fd_data(fd).packet_count, 1);
++    if (!p->next) {
++      fd_data(fd).packet_last = &fd_data(fd).packet;
++      fd_data(fd).packet_count = 0;
++    }
++    p->next = *done;
++    *done = p;
++  }
++}
+ 
+ /* Sends the run of buffer packets at the head of the queue in one writev.
+  * Finished packets are moved to `done` for the caller to free once the
+@@ -3468,35 +3500,48 @@
+     w = writev(fd, iov, n);
+   if (n && w <= 0)
+     return w;
+-  size_t left = (size_t)w;
+-  fio_packet_s *p;
+-  while ((p = fd_data(fd).packet) && p->write_func == fio_sock_write_buffer) {
+-    size_t k = p->pre_len - p->pre_off;
+-    if (k > left)
+-      k = left;
+-    p->pre_off += k;
+-    left -= k;
+-    k = p->length < left ? p->length : left;
+-    p->offset += k;
+-    p->length -= k;
+-    left -= k;
+-    k = p->post_len - p->post_off;
+-    if (k > left)
+-      k = left;
+-    p->post_off += k;
+-    left -= k;
+-    if (fio_packet_remaining(p))
+-      break;
+-    fd_data(fd).packet = p->next;
+-    fio_atomic_sub(&fd_data(fd).packet_count, 1);
+-    if (!p->next) {
+-      fd_data(fd).packet_last = &fd_data(fd).packet;
+-      fd_data(fd).packet_count = 0;
+-    }
+-    p->next = *done;
+-    *done = p;
++  fio_sock_advance_unsafe(fd, (size_t)w, done);
++  return n ? w : 1;
++}
++
++#ifndef FIO_HOOK_GATHER_BYTES
++#define FIO_HOOK_GATHER_BYTES 16384
++#endif
++
++/* With a write hook (TLS), several small buffer packets at the head of the
++ * queue are copied into one buffer and handed to the hook in one call: one
++ * record and one socket write for a reply's head and body. */
++static int fio_hook_gather_fits(int fd) {
++  const fio_packet_s *p = fd_data(fd).packet;
++  return p && p->next && p->write_func == fio_sock_write_buffer &&
++         p->next->write_func == fio_sock_write_buffer &&
++         fio_packet_remaining(p) + fio_packet_remaining(p->next) <=
++             FIO_HOOK_GATHER_BYTES;
++}
++
++static ssize_t fio_hook_gather_unsafe(int fd, fio_packet_s **done,
++                                      size_t *offered) {
++  char buf[FIO_HOOK_GATHER_BYTES];
++  size_t total = 0;
++  for (fio_packet_s *p = fd_data(fd).packet;
++       p && p->write_func == fio_sock_write_buffer; p = p->next) {
++    const size_t n = fio_packet_remaining(p);
++    if (total + n > sizeof(buf))
++      break;
++    memcpy(buf + total, p->pre + p->pre_off, p->pre_len - p->pre_off);
++    total += p->pre_len - p->pre_off;
++    if (p->length)
++      memcpy(buf + total, (uint8_t *)p->data.buffer + p->offset, p->length);
++    total += p->length;
++    memcpy(buf + total, p->post + p->post_off, p->post_len - p->post_off);
++    total += p->post_len - p->post_off;
+   }
+-  return n ? w : 1;
++  *offered = total;
++  ssize_t w = fd_data(fd).rw_hooks->write(fd2uuid(fd), fd_data(fd).rw_udata,
++                                          buf, total);
++  if (w > 0)
++    fio_sock_advance_unsafe(fd, (size_t)w, done);
++  return w;
+ }
+ 
+ static int fio_sock_write_from_fd(int fd, fio_packet_s *packet) {
+@@ -4240,6 +4285,17 @@
+     stalled = w < 0 && (errno == EAGAIN || errno == EWOULDBLOCK) &&
+               uuid_data(uuid).pending_bytes >= FIO_GATHER_BYTES;
+     tmp = w > 0 ? 1 : (int)w;
++  } else if (fio_gather_writes && !uuid_data(uuid).unpolled &&
++             fio_hook_gather_fits(fio_uuid2fd(uuid))) {
++    size_t offered = 0;
++    ssize_t w = fio_hook_gather_unsafe(fio_uuid2fd(uuid), &done, &offered);
++    if (w > 0)
++      uuid_data(uuid).pending_bytes -=
++          ((size_t)w < uuid_data(uuid).pending_bytes)
++              ? (size_t)w
++              : uuid_data(uuid).pending_bytes;
++    partial = w > 0 && (size_t)w < offered;
++    tmp = w > 0 ? 1 : (int)w;
+   } else {
+     const size_t before = fio_packet_remaining(old_packet);
+     tmp = uuid_data(uuid).packet->write_func(fio_uuid2fd(uuid),
