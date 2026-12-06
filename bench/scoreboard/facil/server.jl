@@ -1,6 +1,7 @@
 # Facil side of the scoreboard: every endpoint the rows need, in one server.
 #   julia -t N --project=bench/scoreboard/facil server.jl <port> [key=value ...]
 # Keys (set per row in rows.json): handler=inline|task  reactors=N  tls=rsa|ec cert=… key=…  ws_deflate=L  ws_spawn=1  routes=json
+# Under cluster.jl (a row with procs=N) it serves the launcher's listening socket.
 # Endpoints that need features not built yet (M4-M8: Facil.sleep, streaming, compression,
 # WebSockets, pub/sub, timers, TLS, query parsing) fail with 500 until those land.
 using Facil
@@ -185,6 +186,7 @@ end
 json_only(req) = json(SMALL_JSON)
 server = serve!(get(OPT, "routes", "all") == "json" ? json_only : route, "127.0.0.1", PORT;
     tls = haskey(OPT, "tls") ? TLSConfig(OPT["cert"], OPT["key"]) : nothing,
+    listener = Facil.inherited_listener(),
     inline = get(OPT, "handler", "inline") == "inline",
     reactors = parse(Int, get(OPT, "reactors", "1")),
     max_body_size = 200 * 1024 * 1024, body_in_memory = 200 * 1024 * 1024,

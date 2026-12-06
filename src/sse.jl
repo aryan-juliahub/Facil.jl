@@ -32,12 +32,15 @@ mutable struct SSEStream
     @atomic gone::Bool
     @atomic closed::Bool
     const done::Base.Event
+    @atomic token::Union{Nothing,CancelToken}
 end
 
 SSEStream(last_id, high_water::Int) =
-    SSEStream(last_id, high_water, Base.Event(true), ReentrantLock(), C_NULL, -1, false, UInt(0), false, false, Base.Event())
+    SSEStream(last_id, high_water, Base.Event(true), ReentrantLock(), C_NULL, -1, false, UInt(0), false, false, Base.Event(), nothing)
 
-mark_gone!(s::SSEStream) = (@atomic s.gone = true; notify(s.drained); notify(s.done); nothing)
+mark_gone!(s::SSEStream) = (client_gone!(s); notify(s.drained); notify(s.done); nothing)
+
+cancel_token(s::SSEStream) = stream_token(s)
 
 Base.isopen(s::SSEStream) = !(@atomic s.gone) && !(@atomic s.closed)
 Base.wait(s::SSEStream) = (wait(s.done); nothing)
@@ -172,7 +175,7 @@ function send_sse(s::SSEStream, buf::Vector{UInt8})
     mode = s.tls && !on_reactor ? FIO_LAZY : FIO_FLUSH
     r = queue_bytes(s.uuid, buf, mode | SW_WAKE)
     if r < 0
-        @atomic s.gone = true
+        client_gone!(s)
         return false
     end
     (!on_reactor && r > s.high_water) && wait_drain(s)
@@ -296,6 +299,7 @@ on_sse_close(udata::Ptr{Cvoid}) = on_stream_gone(udata)
     b = res.body
     write_headers(h, res.headers)
     s = SSEStream(b.last_event_id, b.high_water)
+    @atomic s.token = get(res.extensions, CancelToken, nothing)
     s.key = register_stream!(s)
     uuid, tls = Ref{Int}(-1), Ref{Cint}(0)
     p = @ccall LIBFJL.fjl_sse_upgrade(h::Ptr{Cvoid}, Ptr{Cvoid}(s.key)::Ptr{Cvoid}, ON_SSE_CLOSE[]::Ptr{Cvoid},

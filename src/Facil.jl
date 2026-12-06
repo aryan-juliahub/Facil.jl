@@ -50,6 +50,7 @@ export TLSConfig, TLSError, reload!
 export websocket, WebSocket, send, subscribe, unsubscribe, publish
 export stream, ResponseStream, sse, SSEStream, write_event, last_event_id, sendfile, CompressOptions
 export client_address, client_certificate, isconnected, on_disconnect
+export cancel_token, CancelToken, iscancelled, on_cancel
 export query_params, query_param, parse_query, parse_form, decoded_path, percent_encode, percent_decode
 export cookies, set_cookie!, delete_cookie!, set_signed_cookie!, signed_cookie
 export multipart, multipart_parts, MultipartForm, FormFile, FormPart, MultipartError
@@ -67,16 +68,21 @@ export json_response
               :gzip, :zstd, :brotli, :connections, :drain_server!, :gc_headroom!, :paused_requests,
               :pinned_bodies, :live_streams, :test_request, :test_response, :http2_stats, :http3_stats, :http3_available,
               :sign, :unsign, :secure_compare, :random_secret, :safe_filename, :multipart_body,
-              :load_session, :save_session!, :delete_session!))
+              :load_session, :save_session!, :delete_session!,
+              :Listener, :open_listener, :inherited_listener, :cluster, :cluster!, :Cluster,
+              :restart!, :worker_pids, :worker_id))
 end
 
 include("libfjl.jl")
 include("reactor.jl")
+include("cancel.jl")
 include("request.jl")
 include("response.jl")
+include("listener.jl")
 include("server.jl")
 include("body.jl")
 include("signals.jl")
+include("cluster.jl")
 include("async.jl")
 include("timers.jl")
 include("websockets.jl")

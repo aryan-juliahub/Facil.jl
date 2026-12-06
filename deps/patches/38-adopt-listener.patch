@@ -1,0 +1,62 @@
+diff --git a/lib/facil/fio.c b/lib/facil/fio.c
+--- a/lib/facil/fio.c
++++ b/lib/facil/fio.c
+@@ -5891,6 +5891,32 @@
+   }
+ }
+ 
++/* A listening socket opened elsewhere becomes one of this reactor's. */
++static intptr_t fio_listen_adopt(int fd) {
++  int type = 0, listening = 0;
++  socklen_t len = sizeof(type);
++  if ((size_t)fd >= fio_data->capa) {
++    errno = EMFILE;
++    return -1;
++  }
++  if (getsockopt(fd, SOL_SOCKET, SO_TYPE, &type, &len))
++    return -1;
++  len = sizeof(listening);
++  /* macOS cannot tell whether a socket listens: the option is unknown there */
++  if (type != SOCK_STREAM ||
++      (!getsockopt(fd, SOL_SOCKET, SO_ACCEPTCONN, &listening, &len) &&
++       !listening)) {
++    errno = EINVAL;
++    return -1;
++  }
++  if (fio_set_non_block(fd) < 0)
++    return -1;
++  fio_lock(&fd_data(fd).protocol_lock);
++  fio_clear_fd(fd, 1);
++  fio_unlock(&fd_data(fd).protocol_lock);
++  return fd2uuid(fd);
++}
++
+ /* stub for editor - unused */
+ void fio_listen____(void);
+ /**
+@@ -5923,7 +5949,8 @@
+       goto error;
+     }
+   }
+-  const intptr_t uuid = fio_socket(args.address, args.port, 1);
++  const intptr_t uuid = args.fd > 0 ? fio_listen_adopt(args.fd)
++                                    : fio_socket(args.address, args.port, 1);
+   if (uuid == -1)
+     goto error;
+ 
+diff --git a/lib/facil/fio.h b/lib/facil/fio.h
+--- a/lib/facil/fio.h
++++ b/lib/facil/fio.h
+@@ -706,6 +706,12 @@
+    *
+    * This will be called separately for every process. */
+   void (*on_finish)(intptr_t uuid, void *udata);
++  /**
++   * When above zero: a socket that is already bound and listening, opened by
++   * this or by another process. It is used in place of a new socket and
++   * `port` and `address` only name it. It is closed with the listener.
++   */
++  int fd;
+ };
+ 
+ /**

@@ -122,7 +122,6 @@ function main()
         @test_throws TLSError TLSConfig(cert("rsa"), key("rsa"); sni = [("a.test", cert("a"), key("b"))])
         @test_throws TLSError TLSConfig(cert("rsa"), key("rsa"); client_ca = key("ca"))
         p = free_port()
-        @test_throws ArgumentError serve!(app, p; tls = TLSConfig(cert("rsa"), key("rsa")), reactors = 2)
         @test_throws ArgumentError serve!(app, p; tls = "yes")
         @test !listening(p)
     end

@@ -785,7 +785,10 @@ function start_stream_handler!(@nospecialize(srv::Server), st::PendingBody, h::P
         finally
             discard!(s)
         end
-        c === nothing || conn_done!(c)
+        if c !== nothing
+            conn_done!(c)
+            keep_token!(c, r.res)
+        end
         modifyfield!(r, :flags, |, 1, :acquire_release).first & 2 == 0 || finish_stream!(r)
     end
     t.sticky = false

@@ -62,7 +62,7 @@ over a limit does not cost the connection:
 | Body held in memory by `Buffer()` | `body_in_memory = 16 MiB` | `413` | kept |
 | Requests in progress on a connection | `http2_max_concurrent_streams = 100` | `REFUSED_STREAM` | kept |
 | WebSockets and requests open on a connection, together | `http2_max_concurrent_streams = 100` | `REFUSED_STREAM` | kept |
-| WebSocket request (extended `CONNECT`) with `http2_websockets = false` | | stream reset (`PROTOCOL_ERROR`) | kept |
+| WebSocket request (extended `CONNECT`) with `http2_websockets = false` | | stream reset (`PROTOCOL_ERROR`) | kept (closed on Julia 1.13.0 and 1.13.1) |
 | Extended `CONNECT` for another protocol than `websocket` | | `501` | kept |
 | Bytes a WebSocket client may send ahead of its handler | `http2_initial_window_size = 1 MiB` | the client waits for the window | kept |
 | Frame size | `http2_max_frame_size = 16384` | `GOAWAY` (`FRAME_SIZE_ERROR`) | closed |
@@ -70,7 +70,7 @@ over a limit does not cost the connection:
 | `PING`, `SETTINGS`, `PRIORITY`, empty and unknown frames | 1000 at once, then 100 per second | `GOAWAY` (`ENHANCE_YOUR_CALM`) | closed |
 | Idle connection, nothing in progress | `timeout = 40 s` | `GOAWAY` | closed |
 | `host` header that differs from `:authority` | | `400` | kept |
-| Malformed request: no `:authority` and no `host`, an upper-case field name, a `connection` field | | stream reset (`PROTOCOL_ERROR`) | kept |
+| Malformed request: no `:authority` and no `host`, an upper-case field name, a `connection` field | | stream reset (`PROTOCOL_ERROR`) | kept (closed on Julia 1.13.0 and 1.13.1) |
 | A final status below 200 from a handler | | sent as `500` | kept |
 
 `header_timeout` applies to HTTP/1.1 request heads only; a stalled HTTP/2
@@ -94,6 +94,11 @@ Over HTTP/3 (`http3 = true`) the keywords apply to each request as well:
 | Nothing received from the client | `timeout = 40 s` | dropped silently | closed |
 | `host` header that differs from `:authority` | | `400` | kept |
 | Malformed request | | stream reset (`H3_MESSAGE_ERROR`) | kept |
+
+Julia 1.13.0 and 1.13.1 ship nghttp2 1.67.1, which answers a malformed
+request with `GOAWAY` (`PROTOCOL_ERROR`) and closes the connection rather
+than resetting the stream; see
+[Conformance](@ref http2-conformance) in the HTTP/2 guide.
 
 - The `408` is sent to a client that is still trickling its request head when
   `header_timeout` expires. A client that sends part of a head and then
@@ -162,15 +167,19 @@ both; a body over one gets a `413` ([Uploads](../guide/uploads.md)):
   handlers, `before_body`, `Stream(on_chunk)`, WebSocket callbacks without
   `spawn = true`, `subscribe(f, channel)` callbacks without `spawn = true`.
   One that blocks stalls every connection on that thread.
-- **HTTPS needs `reactors = 1`.**
-- **No cancellation.** A handler whose client goes away runs to the end and
-  its result is discarded, unless it checks for itself:
-  - A task handler can ask [`isconnected`](@ref) or register
-    [`on_disconnect`](@ref). The connection is checked every 200 ms once
-    something watches it, so a close is seen within about half a second.
-  - An **inline handler gets no detection**: `isconnected` is always `true`
-    and `on_disconnect` does nothing, because the reactor running the handler
-    cannot watch the connection meanwhile.
+- **Cancellation is cooperative.** A handler whose client goes away is never
+  interrupted: it runs to the end and its result is discarded, unless it
+  checks for itself and stops (see
+  [Stopping work when the client leaves](../guide/cancellation.md)):
+  - A task handler can ask [`isconnected`](@ref), check or wait on its
+    [`cancel_token`](@ref), or register [`on_disconnect`](@ref). The
+    connection is checked every 200 ms once something watches it, so a close
+    is seen within about half a second, not at once.
+  - An **inline handler is told only when it asks**: `isconnected` and
+    [`iscancelled`](@ref) look at the connection on each call (one system
+    call). Nothing can run beside it, so `on_disconnect` does nothing, a
+    token cannot be waited on, and over HTTP/2 a reset of the handler's own
+    stream is not seen (the end of the connection is).
   - TCP does not tell a client that closed from one that only shut down its
     write side (a half-close) and still waits for the answer. For an HTTP/1.1
     request Facil sends one `100 Continue` interim response to find out: a
@@ -180,7 +189,10 @@ both; a body over one gets a `413` ([Uploads](../guide/uploads.md)):
   - Over HTTP/2 a client can cancel one request and keep the connection:
     that counts as gone too. A request cancelled before its handler started
     never reaches the handler.
-  - Streamed responses and event streams notice through `isopen`. See
+  - Streamed responses and event streams notice through `isopen` and
+    `cancel_token(io)`, at once. A body function that runs on the reactor
+    thread (an inline server without `spawn = true`) notices at its next
+    write over HTTP/1.1, and over HTTP/2 not before it returns. See
     [A client that goes away](../guide/handlers.md#A-client-that-goes-away).
 - **Garbage collection pauses request handling.** A collection stops every
   thread, the reactor included. See
@@ -246,7 +258,11 @@ See [Static files](../guide/static.md).
   kept as sent.
 - **No HTTP client.** Use `Downloads` (bundled with Julia) or HTTP.jl as a
   client.
-- **No worker processes** (`fork`, `cluster`). Scale with threads.
+- **Worker processes share a port and nothing else.**
+  [`Facil.cluster`](@ref) runs several processes on one listening socket
+  ([guide](../guide/cluster.md)); nothing is forked, each worker is a full
+  Julia process, and sessions in a [`MemoryStore`](@ref), pub/sub and
+  WebSocket broadcasts stay inside the worker they happen in.
 - **Pub/sub is local to the process.** facil.io's Redis engine is not wrapped.
 - **Existing HTTP.jl handlers and routers do not plug in.** They need porting
   to HTTPTypes; see [Coming from HTTP.jl](../guide/from-http-jl.md).

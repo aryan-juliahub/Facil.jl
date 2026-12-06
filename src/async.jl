@@ -226,7 +226,10 @@ function run_handler(@nospecialize(srv::Server), req, a::Ptr{Cvoid}, id::UInt64,
         code == 500 && log_error("a request handler", e, catch_backtrace())
         HandlerFailed(code)
     end
-    c === nothing || conn_done!(c)
+    if c !== nothing
+        conn_done!(c)
+        keep_token!(c, res)
+    end
     put_result!(id, res)
     async_done(a)
     nothing

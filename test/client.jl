@@ -277,7 +277,7 @@ end
             @test wait_until(() -> fired[]; timeout = 3)
         end
 
-        # inline handlers: always connected, callbacks never run
+        # inline handlers: nothing can run a callback beside them
         calls = Threads.Atomic{Int}(0)
         withserver(req -> (on_disconnect(() -> Threads.atomic_add!(calls, 1), req); string(isconnected(req))); inline = true) do p, _
             @test curl("http://127.0.0.1:$p/") == "true"

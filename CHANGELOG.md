@@ -73,6 +73,28 @@ First version. Nothing has been released or registered yet.
   44,128 against 37,598 requests per second. Verified on macOS only: the
   Linux paths have not been built or run.
 
+### Several processes on one port
+
+- `Facil.cluster(script, host, port; workers = N)` runs N Julia processes
+  that serve one port together, the counterpart of Node's `cluster`. The
+  launcher opens the listening socket and starts each worker as a fresh
+  `julia` process that adopts it (nothing is forked). It replaces a worker
+  that ends, forwards SIGTERM so that every worker drains, and on SIGHUP
+  replaces the workers one at a time without refusing a connection.
+  `Facil.cluster!` returns a `Facil.Cluster` instead of blocking
+  (`Facil.restart!`, `Facil.worker_pids`, `close`).
+- `serve` and `serve!` take `listener`, a `Facil.Listener`: a socket that is
+  already listening, served instead of binding an address.
+  `Facil.inherited_listener()` is the launcher's socket in a worker and
+  `nothing` elsewhere, so one program runs both ways;
+  `Facil.open_listener(host, port)` and `Facil.Listener(fd)` make one by
+  hand (a launcher of your own, systemd socket activation).
+  `Facil.worker_id()` is the worker's number.
+- Workers share the port and nothing else: pub/sub, WebSocket broadcasts and
+  sessions in a `MemoryStore` stay inside one worker. See the new guide,
+  "Several processes on one port".
+- facil.io patch 38 (`fio_listen` adopts a listening socket) and shim ABI 8.
+
 ### HTTP/2
 
 - Every server answers HTTP/2 (RFC 9113) beside HTTP/1.1 on the same port:
@@ -124,6 +146,13 @@ First version. Nothing has been released or registered yet.
   [HTTP/2 guide](docs/src/guide/http2.md) names the two.
 - Framing is nghttp2, the library Julia ships (`nghttp2_jll`); Facil gains
   that dependency and no other.
+- On Julia 1.13.0 and 1.13.1 a malformed HTTP/2 request (no `:authority`
+  and no `host`, an upper-case field name, a WebSocket request with
+  `http2_websockets = false`, ...) closes its connection with `GOAWAY`
+  (`PROTOCOL_ERROR`) instead of resetting its stream: those two releases
+  ship nghttp2 1.67.1, and nghttp2 1.67.0 to 1.68.1 do that. Use Julia
+  1.13.2 or later of the 1.13 series. The tests expect either answer by
+  the nghttp2 version loaded.
 - The Router (typed and regex parameters, `group!`, middleware, `cors`),
   `public_folder`, multipart forms, sessions, signed cookies, CSRF, `HEAD`
   and bodiless responses are tested over HTTP/2 against their HTTP/1.1
@@ -189,6 +218,10 @@ First version. Nothing has been released or registered yet.
   receive shared frames without Julia code per message; slow-subscriber policies.
 - HTTPS with `TLSConfig` (chains, encrypted keys, SNI, protocol range, ciphers,
   client certificates) and `reload!` for certificate rotation.
+- HTTPS on several reactor threads: `tls` together with `reactors = N` is
+  accepted (it threw an `ArgumentError` before). HTTP/1.1, HTTP/2 and
+  WebSockets over TLS are tested on 2, 4 and 8 reactor threads
+  (`test/tls_reactors.jl`). Needs patch 37.
 - Callbacks precompiled with PrecompileTools.
 
 #### Requests: queries, forms, cookies, the client
@@ -208,7 +241,17 @@ First version. Nothing has been released or registered yet.
   `on_disconnect(f, req)`, within about half a second (the connection is
   checked every 200 ms while watched). A half-close is told apart from a close
   with one `100 Continue` interim response on HTTP/1.1; for HTTP/1.0 and
-  upgrade requests only a reset counts. Inline handlers get no detection.
+  upgrade requests only a reset counts.
+- `isconnected(req)` also works in inline handlers: each call looks at the
+  connection (one system call), with the same `100 Continue` probe. It was
+  always `true` there before.
+- Cancel tokens: `cancel_token(req)` returns a `CancelToken` that is set when
+  the client goes away, with `iscancelled(token)`, `wait(token; timeout)` and
+  `on_cancel(f, token)`. Over HTTP/2 a reset stream sets only its own
+  request's token. `cancel_token(io)` does the same for a streamed response
+  or event stream, and a request's token carries over to the stream that
+  answers it. Handlers are never interrupted; see the new guide
+  "Stopping work when the client leaves".
 
 #### Testing handlers
 
@@ -479,9 +522,19 @@ dependency beyond the `Random` standard library.
   server attached to the reactor, ngtcp2 connections found by connection ID,
   a timer heap, and one `http_s` per request stream behind the same stream
   handles as HTTP/2 (the backend gains an optional `peer` operation). Shim
-  ABI 8 (`fjl_listen_s` has the HTTP/3 settings; `fjl_h3_stats`,
+  ABI 10 (`fjl_listen_s` has the HTTP/3 settings; `fjl_h3_stats`,
   `fjl_h3_available`). The library now links `libnghttp3` and contains
   ngtcp2.
+- Shim ABI 9: `fjl_req_client(h, probe)` reads the state of the client of
+  the request an inline handler is answering, on the reactor thread, for
+  `isconnected` and cancel tokens there. No facil.io patch.
+- Patch 37 (`tls-several-threads`): the faults of TLS on more than one
+  reactor thread. A request sent right behind the handshake by a client
+  without ALPN could stay unanswered until the connection timed out;
+  reading a client certificate could use TLS state that another thread was
+  freeing; and the timeout review could take a connection accepted that
+  instant for an idle one and close it during its handshake, which could
+  also crash the server.
 - Patch 36 (`unpolled-uuid`): `fio_unpolled_set` marks a connection whose
   bytes travel only through its read/write hooks; its placeholder descriptor
   is never polled and its events are forced. A WebSocket on an HTTP/2 stream

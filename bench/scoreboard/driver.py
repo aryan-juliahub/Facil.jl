@@ -226,10 +226,13 @@ def server_cmd(side, spec, port):
         opts['key'] = os.path.join(DATA, f"{opts['tls']}_key.pem")
     sysimg = opts.pop('sysimage', None)
     jargs = opts.pop('julia_args', []) + FACIL_JULIA_ARGS
+    procs = opts.pop('procs', 1)
+    keys = [f'{k}={v}' for k, v in sorted(opts.items())]
+    if procs > 1:
+        return [julia_bin(), f'--project={FACIL_ENV}', os.path.join(FACIL_ENV, 'cluster.jl'), str(port), str(procs), str(threads)] + jargs + keys, env
     args = [julia_bin(), f'-t{threads}'] + jargs + [f'--project={FACIL_ENV}'] + ([f'--sysimage={os.path.join(FACIL_ENV, sysimg)}'] if sysimg else [])
     args += [os.path.join(FACIL_ENV, 'server.jl'), str(port)]
-    args += [f'{k}={v}' for k, v in sorted(opts.items())]
-    return args, env
+    return args + keys, env
 
 
 def start_server(side, spec):
@@ -240,6 +243,7 @@ def start_server(side, spec):
     logf = open(os.path.join(OUT, 'logs', f'{side}.server.log'), 'a')
     logf.write(f'\n=== {time.strftime("%H:%M:%S")} {" ".join(args)}\n')
     logf.flush()
+    log_from = logf.tell()
     t0 = time.time()
     p = subprocess.Popen(args, env=env, stdout=logf, stderr=logf, start_new_session=True)
     STARTED[p.pid] = p
@@ -262,6 +266,13 @@ def start_server(side, spec):
         while len(children(p.pid)) < spec['workers'] and time.time() - t0 < 60:
             time.sleep(0.1)
         time.sleep(0.5)
+    if side == 'facil' and spec.get('procs', 1) > 1:
+        # The launcher listens before its workers serve; it prints READY once all do.
+        while f"READY pid={p.pid} workers={spec['procs']}" not in open(logf.name).read()[log_from:]:
+            if p.poll() is not None or time.time() - t0 > 300:
+                stop(p)
+                raise CellError(f'the {spec["procs"]} Facil workers did not all serve; see logs/{side}.server.log')
+            time.sleep(0.1)
     return p, time.time() - t0
 
 
@@ -848,6 +859,7 @@ def main():
     ap.add_argument('--idle-min', type=float, default=90.0, help='required %% idle CPU before each run (default 90)')
     ap.add_argument('--idle-wait', type=float, default=120.0, help='seconds to wait for the machine to go idle')
     ap.add_argument('--list', action='store_true', help='print the rows and exit')
+    ap.add_argument('--rows-file', default=os.path.join(S, 'rows.json'), help='another file of rows (default rows.json), e.g. cluster_rows.json')
     ap.add_argument('--resume', help='results directory to continue: keeps its successful runs, appends the missing ones to its raw.jsonl')
     ap.add_argument('--facil-env', action='append', default=[], metavar='KEY=VAL',
                     help='environment variable for every Facil server (repeatable; default JULIA_NUM_GC_THREADS=4, '
@@ -859,7 +871,7 @@ def main():
                          'recorded in the table header')
     ARGS = ap.parse_args()
     FACIL_JULIA_ARGS = list(ARGS.facil_julia_arg)
-    rows = json.load(open(os.path.join(S, 'rows.json')))['rows']
+    rows = json.load(open(ARGS.rows_file))['rows']
     for kv in ARGS.set:
         k, v = kv.split('=', 1)
         rid, key = k.rsplit('.', 1)

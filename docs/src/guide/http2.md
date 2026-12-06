@@ -56,8 +56,9 @@ responses, event streams, files, compression, task and inline handlers,
 A request whose `host` header names another host than its `:authority` gets a
 `400`. One that HTTP/2 itself calls malformed (neither `:authority` nor
 `host`, an upper-case field name, a `connection` field) has its stream reset
-and never reaches the handler. A final status below 200 has no meaning in
-HTTP/2 and is sent as `500`.
+and never reaches the handler (on Julia 1.13.0 and 1.13.1 the whole
+connection is closed instead: see [Conformance](@ref http2-conformance)). A
+final status below 200 has no meaning in HTTP/2 and is sent as `500`.
 
 ## Many requests on one connection
 
@@ -192,8 +193,11 @@ request and keep the connection; browsers do this when a page is left.
 - A request that is cancelled before its handler started never reaches the
   handler.
 - A task handler that is already running is not stopped.
-  [`isconnected`](@ref) turns `false` and [`on_disconnect`](@ref) callbacks
-  run, as for a closed HTTP/1.1 connection. Its response is discarded.
+  [`isconnected`](@ref) turns `false`, the request's [`cancel_token`](@ref)
+  is set and [`on_disconnect`](@ref) callbacks run, as for a closed HTTP/1.1
+  connection; the other requests of the connection are not affected. Its
+  response is discarded. An inline handler does not see the reset of its
+  own stream, only the end of the connection.
 - `isopen(io)` of a streamed response or event stream turns `false` and the
   next `write` throws `Base.IOError`.
 
@@ -279,9 +283,7 @@ not change a `Vector{UInt8}` after returning it.
 - **Trailers.** Request trailers are read and dropped. Responses have none.
 - **`Upgrade: h2c` with a request body**, as described above.
 
-HTTPS still needs `reactors = 1`, for HTTP/2 as for HTTP/1.1.
-
-## Conformance
+## [Conformance](@id http2-conformance)
 
 The HTTP/2 framing is [nghttp2](https://nghttp2.org), the library Julia ships
 for its own downloads. [h2spec](https://github.com/summerwind/h2spec) 2.6.0
@@ -294,6 +296,25 @@ reports:
 - *WINDOW\_UPDATE that overflows a stream's window*: nghttp2 ends the
   connection with `FLOW_CONTROL_ERROR`; h2spec expects only the stream to be
   reset. The specification allows either.
+
+!!! note "Julia 1.13.0 and 1.13.1: a malformed request closes its connection"
+    What happens to a malformed request is decided by nghttp2, and Facil
+    uses the copy that comes with Julia. nghttp2 1.67.0 to 1.68.1 answer one
+    with `GOAWAY` (`PROTOCOL_ERROR`) and close the connection, so the other
+    requests and WebSockets in progress on that connection end with it. Every
+    earlier and later release resets only the stream concerned. Both are
+    allowed (RFC 9113, section 5.4.1), and a browser or `curl` does not send
+    such requests, but a proxy that puts several clients on one connection
+    to Facil lets one client's malformed request end the others'. This
+    covers a request with neither `:authority` nor `host`, an upper-case
+    field name, a `connection` field, a `content-length` that is not a
+    number, `:protocol` on a method other than `CONNECT`, and a WebSocket
+    request when `http2_websockets = false`.
+
+    Julia 1.13.0 and 1.13.1 ship nghttp2 1.67.1. No other release from 1.10
+    on ships a version in that range: 1.10 to 1.12 have 1.64 or earlier (or
+    1.70), and 1.13.2 and later have 1.70. Of the 1.13 series, use 1.13.2 or
+    later. `pkgversion(Facil.nghttp2_jll)` shows the version in use.
 
 ## See also
 

@@ -176,8 +176,9 @@ Errors in how you call Facil are thrown to you, not logged:
 ## A client that goes away
 
 A handler is not stopped when its client disconnects. The handler runs to
-the end and its response is discarded, unless a task handler checks
-[`isconnected`](@ref) or registers [`on_disconnect`](@ref) and stops itself.
+the end and its response is discarded, unless it checks
+[`isconnected`](@ref) or its [`cancel_token`](@ref) and stops itself (see
+[Stopping work when the client leaves](cancellation.md)).
 Bound the work a single request can cause either way.
 
 Long-lived responses do notice: for [`stream`](@ref), `isopen(io)` turns

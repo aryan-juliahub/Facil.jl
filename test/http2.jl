@@ -7,6 +7,9 @@ module Http2Tests
 using Facil, Test, Sockets, JSON, SHA
 
 const PORTS = 3730:3749
+# nghttp2 1.67.0 to 1.68.1 (Julia 1.13.0 and 1.13.1) answer a malformed request with
+# GOAWAY(PROTOCOL_ERROR) and end the connection; every other release resets the stream only.
+const MALFORMED_ENDS_CONNECTION = 0x014300 <= (@ccall Facil.LIBFJL.fjl_h2_nghttp2_version()::Cint) < 0x014500
 const NEXT = Ref(0)
 in_use(p) = !isempty(readchomp(ignorestatus(`lsof -nP -t -iTCP:$p`)))
 function free_port()
@@ -563,12 +566,23 @@ end
         # no host at all, and a host header that contradicts :authority
         block = vcat(lit(":method", "GET"), lit(":scheme", "http"), lit(":path", "/info"))
         s = raw_open(port)
-        write(s, frame(HEADERS, 0x5, 1, block), frame(HEADERS, 0x5, 3, request_block("/info"; extra = [("host", "other.test")])),
-              frame(HEADERS, 0x5, 5, request_block("/info"; extra = [("host", "RAW.test")])))
-        f = raw_read(s; timeout = 0.7)
+        hosts = vcat(frame(HEADERS, 0x5, 3, request_block("/info"; extra = [("host", "other.test")])),
+                     frame(HEADERS, 0x5, 5, request_block("/info"; extra = [("host", "RAW.test")])))
+        if MALFORMED_ENDS_CONNECTION
+            write(s, frame(HEADERS, 0x5, 1, block))
+            f = raw_read(s; timeout = 5.0)
+            @test f.closed && goaway_code(f) == 1 && isempty(of(f, HEADERS))
+            s = raw_open(port)
+            write(s, hosts)
+            f = raw_read(s; timeout = 0.7)
+            @test isempty(of(f, RST))
+        else
+            write(s, frame(HEADERS, 0x5, 1, block), hosts)
+            f = raw_read(s; timeout = 0.7)
+            @test [(x[3], Int(x[4][4])) for x in of(f, RST)] == [(1, 1)]
+        end
         heads = Dict(x[3] => x[4][1] for x in of(f, HEADERS))
         @test heads == Dict(3 => 0x8c, 5 => 0x88)
-        @test [(x[3], Int(x[4][4])) for x in of(f, RST)] == [(1, 1)]
         @test !f.closed
         # a final status below 200 cannot be sent
         @test h2("-o", "/dev/null", "-w", "%{http_code}", "$url/hints") == "500"

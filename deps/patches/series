@@ -33,4 +33,6 @@
 34-http2-hooks.patch
 35-head-gzip-sibling.patch
 36-unpolled-uuid.patch
+37-tls-several-threads.patch
+38-adopt-listener.patch
 40-quic-tls-and-request-hook.patch

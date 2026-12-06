@@ -59,7 +59,8 @@ Julia threads at once, so shared state needs a lock or atomics.
 | `req.on('data', chunk => ...)`, `req.on('end', ...)` | by default nothing to do: `body(req)` is the whole body as a `String`. To read it as it arrives, see [Request bodies](bodies.md): `before_body = head -> Stream()` and `for chunk in body_chunks(req)` |
 | `req.socket.remoteAddress`, `req.socket.remotePort` | [`client_address`](@ref)`(req)`, a named tuple `(ip, port)` |
 | `req.socket.getPeerCertificate()` | [`client_certificate`](@ref)`(req)`, PEM text |
-| `req.on('close', ...)` (client went away) | [`on_disconnect`](@ref)`(f, req)` and [`isconnected`](@ref)`(req)` in task handlers; streams see `isopen(io) == false` |
+| `req.on('close', ...)` (client went away) | [`on_disconnect`](@ref)`(f, req)` in task handlers, [`isconnected`](@ref)`(req)` anywhere; streams see `isopen(io) == false` |
+| `AbortSignal` (`signal.aborted`, `signal.addEventListener('abort', f)`) | [`cancel_token`](@ref)`(req)`: [`iscancelled`](@ref)`(token)`, [`on_cancel`](@ref)`(f, token)`, `wait(token; timeout)`; see [Stopping work when the client leaves](cancellation.md) |
 
 Header values are [`HeaderValue`](@ref)s, not strings. They compare equal to
 strings; use `as_str(value)` when you need a `String`.
@@ -216,7 +217,7 @@ one: return [`sse`](@ref)`(req) do s ... end` and call
 | Node.js | Facil |
 |---|---|
 | one event-loop thread | one reactor thread by default; `reactors = N` for more |
-| `cluster` / several processes behind a balancer | not available (no `fork`); use Julia threads (`julia -t N`) for handlers and `reactors` for I/O |
+| `cluster` / several processes on one port | Julia threads (`julia -t N`) for handlers and `reactors` for I/O come first; for several processes, [`Facil.cluster`](@ref) starts fresh `julia` workers on one listening socket (no `fork`). See [Several processes on one port](cluster.md) |
 | `worker_threads` for CPU-heavy work | task handlers already run on Julia threads |
 | blocking the event loop is a bug | still a bug for inline handlers and reactor callbacks; fine in task handlers |
 | `async`/`await` | not needed: a task handler just blocks (`Facil.sleep`, I/O, locks) and other requests proceed |

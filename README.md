@@ -152,6 +152,7 @@ with a client.
 | Graceful shutdown on SIGTERM | [Shutdown and signals](https://aryan-juliahub.github.io/Facil.jl/dev/guide/shutdown/) |
 | Errors, logging, testing | [Errors](https://aryan-juliahub.github.io/Facil.jl/dev/guide/errors/), [Testing handlers](https://aryan-juliahub.github.io/Facil.jl/dev/guide/testing-handlers/), [Testing end to end](https://aryan-juliahub.github.io/Facil.jl/dev/guide/testing/) |
 | systemd, containers, reverse proxies, system images | [Deployment](https://aryan-juliahub.github.io/Facil.jl/dev/guide/deployment/) |
+| Several worker processes on one port (`Facil.cluster`), rolling restarts | [Several processes on one port](https://aryan-juliahub.github.io/Facil.jl/dev/guide/cluster/) |
 | Tuning and security | [Performance](https://aryan-juliahub.github.io/Facil.jl/dev/guide/performance/), [Security](https://aryan-juliahub.github.io/Facil.jl/dev/guide/security/) |
 
 ## Benchmarks
@@ -252,19 +253,21 @@ prototype Facil server and `autocannon -c 100 -w 4`: empty reply 236,422 against
   Linux and macOS only; on Windows use WSL2 (HTTPTypes alone runs
   natively on Windows).
 - Not registered yet; installing is `Pkg.add` by URL and needs a C compiler.
-- No HTTP client, worker processes, Redis engine, templates or
-  authentication; sessions are in cookies or in one process's memory unless
-  you write a store. HTTP.jl handlers need porting to HTTPTypes.
+- No HTTP client, Redis engine, templates or authentication; sessions are in
+  cookies or in one process's memory unless you write a store. Worker
+  processes (`Facil.cluster`) share a port, not memory: pub/sub and
+  in-memory sessions stay inside each worker. HTTP.jl handlers need porting to HTTPTypes.
 - facil.io limits: about 8 KiB per header line and 128 headers (431 above them);
   a `Host` header is required (400 without it).
 - On Julia 1.10 and 1.11 the SIGTERM drain cannot finish handlers that wait on
   I/O; Julia 1.12 and later drain every handler.
 - `date`, `last-modified` and `connection` are added when absent; Facil always
   sets `content-length`.
-- A handler is not cancelled when its client disconnects. Task handlers can
-  check `isconnected(req)`; inline handlers cannot tell.
+- A handler is never interrupted when its client disconnects; it stops when
+  it asks: `isconnected(req)`, or `cancel_token(req)` with `iscancelled`,
+  `wait` and `on_cancel`.
 - Response bodies are sent without a copy and must not be changed afterwards.
-- One reactor per process; HTTPS runs on one reactor thread.
+- One reactor per process, shared by every server in it.
 - Task handlers need more than one Julia thread; with one, handlers run inline.
 - A garbage collection pauses request handling, the reactor included.
 - Ctrl-C stops `serve` cleanly only at the REPL; use SIGTERM for a running

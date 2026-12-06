@@ -226,11 +226,6 @@ same issuance.
 
 The key is encrypted. Pass `password = "..."`.
 
-### `ArgumentError: HTTPS needs reactors = 1`
-
-TLS connections are safe on one reactor thread only. Remove `reactors`, or
-terminate TLS in a proxy.
-
 ### Browsers say the certificate is not trusted
 
 A self-signed certificate is not trusted by anyone. Use it for development

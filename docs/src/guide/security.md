@@ -70,7 +70,7 @@ Points to know:
   [Errors and logging](errors.md#A-client-that-goes-away)). An endpoint that
   starts expensive work on every request can be made to do that work with
   cheap, abandoned requests. Bound such work yourself, or stop it with
-  [`isconnected`](@ref) in a task handler.
+  [`isconnected`](@ref) or a [`cancel_token`](@ref).
 
 ## Uploads
 

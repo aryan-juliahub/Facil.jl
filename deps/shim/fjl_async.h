@@ -31,6 +31,14 @@ int fjl_async_watch(fjl_async_s *a, int notify, int probe);
 /* FJL_CLIENT_* of a request; any thread, before fjl_async_done. */
 int fjl_async_client(fjl_async_s *a);
 
+/* The client of a request whose handler is running on the reactor thread
+ * (`h` valid): one look at the socket, no timer. Returns 0 open, 1 the peer
+ * finished sending (FIN), 2 reset or closed. With `probe`, a FIN is answered
+ * with the interim response, sent at once; a client that closed then resets
+ * and a later call returns 2. A stream of a multiplexed connection is gone
+ * when it was reset or the connection got a FIN. */
+int fjl_req_client(http_s *h, int probe);
+
 /* Paused requests not yet resumed or dropped. */
 size_t fjl_async_inflight(void);
 /* Milliseconds between touches of paused connections, so the idle timeout

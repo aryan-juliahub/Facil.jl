@@ -91,7 +91,7 @@ function http3_retry_mode(x)
 end
 
 const SERVE_KEYWORDS = (fieldnames(ServerOptions)..., :tls, :public_folder, :dotfiles, :symlinks,
-                        :static_cache_control, :compress, :gc_headroom)
+                        :static_cache_control, :compress, :gc_headroom, :listener)
 
 function edit_distance(a::AbstractString, b::AbstractString)
     x, y = collect(a), collect(b)
@@ -480,9 +480,9 @@ end
 
 const EADDRINUSE = Sys.isapple() ? 48 : 98
 
-function listen!(srv::Server, cs::Ptr{Cvoid}, host::String, port::String)
+function listen!(srv::Server, cs::Ptr{Cvoid}, host::String, port::String, fd::Int)
     call = GC.@preserve host port await_call(c -> @ccall LIBFJL.fjl_http_listen_async(
-        cs::Ptr{Cvoid}, pointer(host)::Ptr{UInt8}, pointer(port)::Ptr{UInt8}, c::Ptr{FjlCall})::Cint)
+        cs::Ptr{Cvoid}, pointer(host)::Ptr{UInt8}, pointer(port)::Ptr{UInt8}, fd::Cint, c::Ptr{FjlCall})::Cint)
     call === nothing && error("Facil: the reactor is not running")
     call.result >= 0 ? 0 : Int(call.err)
 end
@@ -490,6 +490,7 @@ end
 """
     serve!(handler, host = "127.0.0.1", port = 8080; kw...) -> Server
     serve!(handler, port::Integer; kw...) -> Server
+    serve!(handler, listener::Facil.Listener; kw...) -> Server
 
 Start an HTTP server and return it without blocking.
 
@@ -560,7 +561,7 @@ Responses:
   reaches the handler. Needs `public_folder`.
 
 HTTPS:
-- `tls = nothing`: a [`TLSConfig`](@ref) makes this an HTTPS server. Needs `reactors = 1`.
+- `tls = nothing`: a [`TLSConfig`](@ref) makes this an HTTPS server.
 
 HTTP/2 (see the [HTTP/2 guide](@ref http2-guide)):
 - `http2::Bool = true`: answer HTTP/2 beside HTTP/1.1 on the same port, with
@@ -595,6 +596,13 @@ HTTP/3 (see the [HTTP/3 guide](@ref http3-guide)):
 - `alt_svc_max_age::Integer = 86400`: lifetime, in seconds, of the `alt-svc`
   header that tells HTTP/1.1 and HTTP/2 clients about HTTP/3; `0` sends none.
 
+Several processes on one port (see the [several processes guide](@ref cluster-guide)):
+- `listener = nothing`: a [`Facil.Listener`](@ref), a socket that is already
+  listening, to serve on instead of binding `host` and `port`, which are
+  then ignored. `listener = Facil.inherited_listener()` serves the socket a
+  [`Facil.cluster`](@ref) launcher handed to this process, and binds `host`
+  and `port` as usual when the program was started by hand.
+
 Operation:
 - `shutdown_grace::Real = 10`: seconds [`serve`](@ref) gives requests in
   progress when the process gets SIGTERM. See [`serve`](@ref) for what
@@ -614,8 +622,9 @@ client may connect at once.
   `host`, `public_folder` that is not a directory, `dotfiles`, `symlinks`
   or `static_cache_control` with another value or without `public_folder`,
   `tls` that is not a
-  `TLSConfig`, `tls` with `reactors > 1`, or `reactors` different from the
-  reactor already running.
+  `TLSConfig`, `reactors` different from the
+  reactor already running, or a `listener` that is not a `Facil.Listener`
+  or already serves a server.
 - `SystemError`: the address could not be bound, for example
   `Address already in use` when another process holds the port.
 
@@ -643,8 +652,8 @@ client may connect at once.
   after returning it.
 - A `HEAD` request gets the head your handler produced, without the body.
 - A client that disconnects while its handler runs does not stop the
-  handler: it finishes and its result is discarded. A task handler can ask
-  with [`isconnected`](@ref) or [`on_disconnect`](@ref).
+  handler: it finishes and its result is discarded. A handler can ask with
+  [`isconnected`](@ref) or [`cancel_token`](@ref) and stop itself.
 - [`client_address`](@ref) and [`client_certificate`](@ref) tell who sent
   the request.
 
@@ -690,6 +699,7 @@ See also [`serve`](@ref), [`Server`](@ref), and the
 [configuration reference](@ref configuration-reference).
 """
 serve!(handler, port::Integer; kw...) = serve!(handler, "127.0.0.1", port; kw...)
+serve!(handler, listener::Listener; kw...) = serve!(handler, listener.host, listener.port; kw..., listener)
 
 function serve!(handler, host::AbstractString = "127.0.0.1", port::Integer = 8080; kw...)
     check_keywords(kw)
@@ -713,13 +723,20 @@ function start_server(@nospecialize(handler), h::String, port::Int, kw::Dict{Sym
     folder_flags = static_flags(dotfiles, symlinks) |
                    (cache_control === nothing ? PUBLIC_NO_CACHE_CONTROL : 0x00)
     tls === nothing || check_tls_options(tls, opts)
+    listener = get(kw, :listener, nothing)
+    listener isa Union{Nothing,Listener} ||
+        throw(ArgumentError("listener must be a Facil.Listener or nothing, got $(typeof(listener))"))
+    listener === nothing || ((h, port) = (listener.host, listener.port))
     opts.http3 && check_http3(tls)
+    opts.http3 && listener !== nothing &&
+        throw(ArgumentError("http3 = true cannot be combined with listener: the processes of a cluster would each need the UDP port, and QUIC packets of one connection would reach different processes"))
     0 <= port <= 65535 || throw(ArgumentError("port must be in 0:65535"))
     occursin('\0', h) && throw(ArgumentError("host must not contain NUL"))
     ensure_reactor(; threads = opts.reactors)
     n = fjl_reactor_threads()
     n == opts.reactors || throw(ArgumentError("the reactor is already running with $n thread(s); every server shares it, so reactors = $(opts.reactors) cannot be honoured"))
     attempts = port == 0 ? 20 : 1
+    listener === nothing || take_listener!(listener)
     for _ in 1:attempts
         p = port == 0 ? Int(@ccall LIBFJL.fjl_http_free_port(h::Cstring)::Cint) : Int(port)
         p == 0 && error("Facil: no free port on $(repr(h))")
@@ -749,11 +766,15 @@ function start_server(@nospecialize(handler), h::String, port::Int, kw::Dict{Sym
         @atomic srv.cserver = cs
         apply_limits(cs, opts)
         locked(() -> (LIVE[key] = srv), LIVE_LOCK)
-        err = listen!(srv, cs, h, string(p))
-        err == 0 && return started(srv)
+        err = listen!(srv, cs, h, string(p), listener === nothing ? 0 : listener.fd)
+        if err == 0
+            listener === nothing || listener_adopted(listener)
+            return started(srv)
+        end
         locked(() -> delete!(LIVE, key), LIVE_LOCK)
         @atomic srv.cserver = C_NULL
         @ccall LIBFJL.fjl_http_server_free(cs::Ptr{Cvoid})::Cvoid
+        listener === nothing || release_listener!(listener)
         (port == 0 && err == EADDRINUSE) && continue
         throw(SystemError("Facil: listening on $h:$p", err))
     end

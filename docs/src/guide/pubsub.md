@@ -24,7 +24,9 @@ There are two kinds of subscriber:
 
 Pub/sub is **process-local**. Messages do not reach other processes or other
 machines; facil.io's Redis engine is not wrapped. To span processes, publish
-from a subscriber to your own broker client.
+from a subscriber to your own broker client. That includes the workers of
+[`Facil.cluster`](@ref): each worker has its own channels
+([Several processes on one port](@ref cluster-not-shared)).
 
 ## A chat room
 

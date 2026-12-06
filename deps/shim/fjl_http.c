@@ -334,7 +334,7 @@ static void listener_finish(intptr_t uuid, void *udata) {
 static void h3_finished(void *udata) { server_unref(udata); }
 
 static intptr_t listen_now(fjl_server_s *s, const char *address,
-                           const char *port) {
+                           const char *port, int fd) {
   if (s->http3) {
     s->h3 = fjl_h3_listen(address, port, &s->settings, &s->h3o, h3_finished, s);
     if (!s->h3)
@@ -347,7 +347,7 @@ static intptr_t listen_now(fjl_server_s *s, const char *address,
     fio_tls_alpn_add(s->settings.tls, "h2", tls_open_h2, NULL, NULL);
   intptr_t r = fio_listen(.port = port, .address = address,
                           .tls = s->settings.tls, .on_open = conn_open,
-                          .on_finish = listener_finish, .udata = s);
+                          .on_finish = listener_finish, .udata = s, .fd = fd);
   if (r < 0 && s->h3) {
     const int err = errno;
     fjl_h3_abort(s->h3);
@@ -377,12 +377,13 @@ static intptr_t listen_now(fjl_server_s *s, const char *address,
 typedef struct {
   fjl_server_s *srv;
   const char *address, *port;
+  int fd;
 } listen_args;
 
 static void listen_task(void *args, void *call, void *ignr) {
   listen_args *a = args;
   errno = 0;
-  intptr_t r = listen_now(a->srv, a->address, a->port);
+  intptr_t r = listen_now(a->srv, a->address, a->port, a->fd);
   int err = r < 0 ? (errno ? errno : EADDRINUSE) : 0;
   free(a);
   fjl_call_complete(call, r, err);
@@ -396,12 +397,12 @@ static void listen_cancel(void *args, void *call, void *ignr) {
 }
 
 int fjl_http_listen_async(fjl_server_s *srv, const char *address,
-                          const char *port, fjl_call_s *call) {
+                          const char *port, int fd, fjl_call_s *call) {
   atomic_store(&call->done, 0);
   listen_args *a = malloc(sizeof(*a));
   if (!a)
     return -1;
-  *a = (listen_args){.srv = srv, .address = address, .port = port};
+  *a = (listen_args){.srv = srv, .address = address, .port = port, .fd = fd};
   if (fjl_on_reactor() || !fio_is_running()) {
     listen_task(a, call, NULL);
     return 0;

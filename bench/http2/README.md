@@ -58,3 +58,56 @@ What the numbers do not say:
   server.
 - Everything is plain TCP on loopback, on macOS. Nothing here was measured
   over TLS or on Linux.
+
+## WebSocket echo: HTTP/1.1 upgrade and HTTP/2 streams
+
+```sh
+python3 bench/http2/ws_run.py              # 3 runs of 6 s per cell, about 8 minutes
+```
+
+`ws_run.py` starts one Facil server (`ws_server.jl`: one Julia thread, one
+reactor, callbacks on the reactor) and drives it with `wsbench.c`, which
+speaks both transports with the same frames: every WebSocket sends a binary
+message, waits for its echo and sends the next. Over HTTP/1.1 each WebSocket
+has its own connection and three client threads share them; over HTTP/2
+(RFC 8441) each connection has one client thread and carries the given
+number of WebSockets as streams.
+
+Messages per second, median of 3 runs (min-max). Same machine and software
+as above, loopback, 5 December 2026, machine 94% to 97% idle before each run.
+
+| Message | Shape | msgs/s, median (min-max) | MiB/s | p99 ms | errors |
+|:--|:--|--:|--:|--:|--:|
+| 64 B | HTTP/1.1, 10 connections | 255,849 (254,022-256,339) | 15.6 | 0.07 | 0 |
+| 64 B | HTTP/2, 1 connection x 10 streams | 179,297 (178,184-179,489) | 10.9 | 0.08 | 0 |
+| 64 B | HTTP/2, 10 connections x 1 stream | 203,859 (203,473-204,446) | 12.4 | 0.09 | 0 |
+| 64 B | HTTP/1.1, 100 connections | 266,904 (246,225-267,669) | 16.3 | 0.68 | 0 |
+| 64 B | HTTP/2, 1 connection x 100 streams | 381,219 (374,881-382,474) | 23.3 | 0.30 | 0 |
+| 64 B | HTTP/2, 10 connections x 10 streams | 426,352 (426,004-426,628) | 26.0 | 0.29 | 0 |
+| 16 KB | HTTP/1.1, 10 connections | 181,868 (181,444-182,099) | 2841.7 | 0.11 | 0 |
+| 16 KB | HTTP/2, 1 connection x 10 streams | 127,553 (127,500-128,106) | 1993.0 | 0.11 | 0 |
+| 16 KB | HTTP/2, 10 connections x 1 stream | 120,558 (120,484-120,934) | 1883.7 | 0.13 | 0 |
+| 16 KB | HTTP/1.1, 100 connections | 189,773 (188,963-189,857) | 2965.2 | 0.86 | 0 |
+| 16 KB | HTTP/2, 1 connection x 100 streams | 153,522 (151,970-153,908) | 2398.8 | 0.80 | 0 |
+| 16 KB | HTTP/2, 10 connections x 10 streams | 177,536 (176,748-177,667) | 2774.0 | 0.71 | 0 |
+| 256 KB | HTTP/1.1, 10 connections | 31,434 (31,425-31,514) | 7858.5 | 0.39 | 0 |
+| 256 KB | HTTP/2, 1 connection x 10 streams | 13,948 (13,939-13,967) | 3487.1 | 0.80 | 0 |
+| 256 KB | HTTP/2, 10 connections x 1 stream | 14,864 (14,819-14,903) | 3716.0 | 0.79 | 0 |
+| 256 KB | HTTP/1.1, 100 connections | 26,452 (26,356-26,472) | 6613.0 | 4.41 | 0 |
+| 256 KB | HTTP/2, 1 connection x 100 streams | 13,950 (13,946-13,980) | 3487.4 | 2.26 | 0 |
+| 256 KB | HTTP/2, 10 connections x 10 streams | 14,204 (14,193-14,265) | 3551.0 | 7.82 | 0 |
+
+What the numbers say, and do not:
+
+- Small messages cost about the same either way. Ten sockets on HTTP/2 are
+  0.70x to 0.80x of ten HTTP/1.1 connections: each message takes a task hop
+  between the stream and the WebSocket. A hundred sockets on one or ten
+  HTTP/2 connections are 1.4x to 1.6x of a hundred HTTP/1.1 connections,
+  because many messages share each read and write of the socket.
+- Large messages are slower over HTTP/2: 0.66x to 0.94x at 16 KB and 0.44x to
+  0.54x at 256 KB. A message is cut into 16 KiB frames in both directions and
+  copied between the stream and the WebSocket, where HTTP/1.1 reads it from,
+  and writes it to, the socket directly.
+- With one HTTP/2 connection the load client is one thread and is part of
+  what is measured; the HTTP/1.1 client has three.
+- Plain TCP on loopback, macOS. Not measured over TLS or on Linux.

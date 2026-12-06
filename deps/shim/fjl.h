@@ -7,7 +7,7 @@
 #include <stdint.h>
 
 #define FJL_VERSION "0.1.0"
-#define FJL_ABI 8
+#define FJL_ABI 10
 
 #ifndef FJL_BUILD_ID
 #define FJL_BUILD_ID "unknown"

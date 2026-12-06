@@ -367,6 +367,24 @@ int fjl_async_client(fjl_async_s *a) {
                                                     : FJL_CLIENT_OPEN;
 }
 
+int fjl_req_client(http_s *h, int probe) {
+  if (HTTP_INVALID_HANDLE(h) || !h->private_data.flag)
+    return FJL_CLIENT_GONE;
+  intptr_t uuid = ((http_fio_protocol_s *)h->private_data.flag)->uuid;
+  if (!fio_is_valid(uuid))
+    return FJL_CLIENT_GONE;
+  const fjl_mux_ops_s *mux = fjl_mux_of(h);
+  /* a socket shared by many clients says nothing about this one */
+  int st = (mux && mux->peer) ? 0 : peer_state(fio_uuid2fd(uuid));
+  if (mux)
+    return (st || mux->state(mux->handle(h))) ? FJL_CLIENT_GONE : FJL_CLIENT_OPEN;
+  if (st == 1 && probe) {
+    fio_write(uuid, probe_msg, sizeof(probe_msg) - 1);
+    fio_flush(uuid);
+  }
+  return st;
+}
+
 /* Worker hand-off. avail = idle - queued: offers reserve an idle worker by
  * taking from avail, then publish the job in queued. While the offer rate is
  * high, idle workers spin before sleeping, and an offer seen by a spinner
