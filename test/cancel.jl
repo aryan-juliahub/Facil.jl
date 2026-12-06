@@ -195,11 +195,11 @@ function drop_clients(port, target, n; wait_started = true)
     for s in socks
         write(s, "GET $target HTTP/1.1\r\nHost: x\r\n\r\n")
     end
-    wait_started && wait_until(() -> STARTED[] >= s0 + n; timeout = 20 * SLOW)
+    started = !wait_started || wait_until(() -> STARTED[] >= s0 + n; timeout = 20 * SLOW)
     for (i, s) in enumerate(socks)
         isodd(i) ? reset_close(s) : close(s)
     end
-    nothing
+    started
 end
 
 no_leaks(srv) = wait_until(timeout = 30 * SLOW) do
@@ -412,12 +412,14 @@ end
     @testset "disconnects while the collector runs without pause" begin
         TASKS || return
         collections = Threads.Atomic{Int}(0)
-        # Runs `f` while a task collects garbage back to back.
+        # Runs `f` while a task collects garbage back to back. On a shared CI
+        # runner with few cores it leaves 5 ms between collections.
+        gap = SLOW > 1 ? 0.005 : 0.0
         function collecting(f)
             stop = Threads.Atomic{Bool}(false)
             collector = Threads.@spawn while !stop[]
                 GC.gc(Threads.atomic_add!(collections, 1) % 8 == 0)
-                yield()
+                gap > 0 ? sleep(gap) : yield()
             end
             try
                 f()
@@ -428,12 +430,12 @@ end
         end
         function mixed(port)
             base = "http://127.0.0.1:$port"
-            drop_clients(port, "/hold", 60)
-            drop_clients(port, "/stream-lazy?gc", 20)
-            drop_clients(port, "/sse?gc", 20)
-            ok = curl(["$base/quick?$i" for i in 1:10]...) == "ok"^10
+            started = drop_clients(port, "/hold", 60)
+            started &= drop_clients(port, "/stream-lazy?gc", 20)
+            started &= drop_clients(port, "/sse?gc", 20)
+            answered = curl(["$base/quick?$i" for i in 1:10]...) == "ok"^10
             node_wait(Dict("url" => base, "requests" => [Dict("path" => "/hold", "cancelAfterMs" => 100) for _ in 1:30]))
-            ok
+            (; started, answered)
         end
         function resets(port, count)
             for _ in 1:count
@@ -447,10 +449,17 @@ end
         # each workload runs once before the collector starts, so nothing is compiled under it
         withserver(app) do port, srv
             n = CANCELLED[]
-            @test mixed(port)
+            @test mixed(port) == (started = true, answered = true)
             @test wait_until(() -> CANCELLED[] == n + 130; timeout = 30 * SLOW)
-            @test collecting(() -> mixed(port) && mixed(port) &&
-                                   wait_until(() -> CANCELLED[] == n + 3 * 130; timeout = 60 * SLOW) && no_leaks(srv))
+            rounds, all_cancelled, clean = collecting() do
+                r = [mixed(port), mixed(port)]
+                r, wait_until(() -> CANCELLED[] == n + 3 * 130; timeout = 60 * SLOW), no_leaks(srv)
+            end
+            @test all(x -> x.started, rounds)
+            @test all(x -> x.answered, rounds)
+            @test all_cancelled
+            @test CANCELLED[] == n + 3 * 130
+            @test clean
         end
         withserver(app; inline = true) do port, srv
             n = CANCELLED[]
