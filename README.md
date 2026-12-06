@@ -262,7 +262,7 @@ prototype Facil server and `autocannon -c 100 -w 4`: empty reply 236,422 against
   it asks: `isconnected(req)`, or `cancel_token(req)` with `iscancelled`,
   `wait` and `on_cancel`.
 - Response bodies are sent without a copy and must not be changed afterwards.
-- One reactor per process; HTTPS runs on one reactor thread.
+- One reactor per process, shared by every server in it.
 - Task handlers need more than one Julia thread; with one, handlers run inline.
 - A garbage collection pauses request handling, the reactor included.
 - Ctrl-C stops `serve` cleanly only at the REPL; use SIGTERM for a running

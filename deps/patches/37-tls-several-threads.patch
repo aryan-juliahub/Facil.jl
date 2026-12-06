@@ -1,0 +1,99 @@
+diff --git a/lib/facil/fio.c b/lib/facil/fio.c
+--- a/lib/facil/fio.c
++++ b/lib/facil/fio.c
+@@ -345,6 +345,8 @@
+   rw_udata = fd_data(fd).rw_udata;
+   fd_data(fd) = (fio_fd_data_s){
+       .open = is_open,
++      /* a connection is new, not idle since the epoch, until its first touch */
++      .active = fio_data->last_cycle.tv_sec,
+       .sock_lock = fd_data(fd).sock_lock,
+       .protocol_lock = fd_data(fd).protocol_lock,
+       .rw_hooks = (fio_rw_hook_s *)&FIO_DEFAULT_RW_HOOKS,
+@@ -4452,7 +4454,23 @@
+   return (!fio_is_closed(uuid) && uuid_data(uuid).rw_hooks == rw_hooks)
+              ? uuid_data(uuid).rw_udata
+              : NULL;
++}
++
++/* Returns the hook state with the socket lock held, so a close on another
++ * thread cannot free it; NULL (lock not held) when the hooks differ. */
++void *fio_rw_hook_udata_lock(intptr_t uuid, const fio_rw_hook_s *rw_hooks) {
++  if (!uuid_is_valid(uuid))
++    return NULL;
++  fio_lock(&uuid_data(uuid).sock_lock);
++  if (uuid_is_valid(uuid) && uuid_data(uuid).open &&
++      uuid_data(uuid).rw_hooks == rw_hooks)
++    return uuid_data(uuid).rw_udata;
++  fio_unlock(&uuid_data(uuid).sock_lock);
++  return NULL;
+ }
++void fio_rw_hook_udata_unlock(intptr_t uuid) {
++  fio_unlock(&uuid_data(uuid).sock_lock);
++}
+ 
+ /** Sets a socket hook state (a pointer to the struct). */
+ int fio_rw_hook_set(intptr_t uuid, fio_rw_hook_s *rw_hooks, void *udata) {
+diff --git a/lib/facil/fio.h b/lib/facil/fio.h
+--- a/lib/facil/fio.h
++++ b/lib/facil/fio.h
+@@ -1516,6 +1516,10 @@
+  * else NULL. Call from a task that holds the connection.
+  */
+ void *fio_rw_hook_udata(intptr_t uuid, const fio_rw_hook_s *rw_hooks);
++/** As `fio_rw_hook_udata`, holding the socket lock until
++ * `fio_rw_hook_udata_unlock`; NULL (and no lock) when the hooks differ. */
++void *fio_rw_hook_udata_lock(intptr_t uuid, const fio_rw_hook_s *rw_hooks);
++void fio_rw_hook_udata_unlock(intptr_t uuid);
+ 
+ /** The default Read/Write hooks used for system Read/Write (udata == NULL). */
+ extern const fio_rw_hook_s FIO_DEFAULT_RW_HOOKS;
+diff --git a/lib/facil/tls/fio_tls_openssl.c b/lib/facil/tls/fio_tls_openssl.c
+--- a/lib/facil/tls/fio_tls_openssl.c
++++ b/lib/facil/tls/fio_tls_openssl.c
+@@ -215,6 +215,10 @@
+   alpn_task_s *t = t_;
+   t->alpn.on_selected((fio_is_valid(t->uuid) ? t->uuid : -1),
+                       t->udata_connection, t->alpn.udata_tls);
++  /* input read during the handshake is only seen by a protocol attached
++   * before the read event that announced it */
++  if (fio_is_valid(t->uuid))
++    fio_force_event(t->uuid, FIO_EVENT_ON_DATA);
+   fio_free(t);
+   (void)ignr_;
+ }
+@@ -1190,8 +1194,6 @@
+     rbio = BIO_new_socket(fio_uuid2fd(uuid), BIO_NOCLOSE);
+   SSL_set0_rbio(c->ssl, rbio);
+   SSL_set0_wbio(c->ssl, wbio);
+-  /* set RW hooks */
+-  fio_rw_hook_set(uuid, &FIO_TLS_HANDSHAKE_HOOKS, c);
+   if (is_server) {
+     /* Server mode (accept) */
+     FIO_LOG_DEBUG("Attaching TLS read/write hook for %p (server mode).",
+@@ -1206,6 +1208,8 @@
+   /* the context's setting does not reach the handshake's records */
+   if (fio_tls_read_mode == 1)
+     SSL_set_read_ahead(c->ssl, 1);
++  /* set RW hooks last: from here a close on another thread may free `c` */
++  fio_rw_hook_set(uuid, &FIO_TLS_HANDSHAKE_HOOKS, c);
+   if (!fio_tls_hs_spin && alpn_list_count(&tls->alpn)) {
+     fio_protocol_s *pr = calloc(1, sizeof(*pr));
+     FIO_ASSERT_ALLOC(pr);
+@@ -1380,7 +1384,7 @@
+ 
+ char *fio_tls_peer_cert_pem(intptr_t uuid, size_t *len) {
+   *len = 0;
+-  fio_tls_connection_s *c = fio_rw_hook_udata(uuid, &FIO_TLS_HOOKS);
++  fio_tls_connection_s *c = fio_rw_hook_udata_lock(uuid, &FIO_TLS_HOOKS);
+   if (!c)
+     return NULL;
+   fio_lock(&c->lock);
+@@ -1390,6 +1394,7 @@
+   X509 *x = SSL_get_peer_certificate(c->ssl);
+ #endif
+   fio_unlock(&c->lock);
++  fio_rw_hook_udata_unlock(uuid);
+   if (!x)
+     return NULL;
+   char *out = NULL;

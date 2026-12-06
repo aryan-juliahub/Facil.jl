@@ -52,8 +52,8 @@ Everything is checked when the `TLSConfig` is built, not at the first connection
 # Notes
 - Files are read once, here. Changing them on disk afterwards has no effect;
   use [`reload!`](@ref) to rotate a certificate on a running server.
-- An HTTPS server needs `reactors = 1` (the default). Handlers still run on
-  all of Julia's threads.
+- Encryption runs on the reactor threads: one by default, more with
+  `reactors = N` on `serve!`. Handlers still run on all of Julia's threads.
 - Facil uses the OpenSSL that ships with Julia (`OpenSSL_jll`).
 - The verified client certificate is not exposed to the handler.
 
@@ -302,7 +302,5 @@ end
 
 function check_tls_options(tls, opts)
     tls isa TLSConfig || throw(ArgumentError("tls must be a TLSConfig, got $(typeof(tls))"))
-    opts.reactors == 1 ||
-        throw(ArgumentError("HTTPS needs reactors = 1: TLS connections are not safe on several reactor threads (got reactors = $(opts.reactors))"))
     nothing
 end

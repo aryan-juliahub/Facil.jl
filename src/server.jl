@@ -475,7 +475,7 @@ Responses:
   reaches the handler. Needs `public_folder`.
 
 HTTPS:
-- `tls = nothing`: a [`TLSConfig`](@ref) makes this an HTTPS server. Needs `reactors = 1`.
+- `tls = nothing`: a [`TLSConfig`](@ref) makes this an HTTPS server.
 
 HTTP/2 (see the [HTTP/2 guide](@ref http2-guide)):
 - `http2::Bool = true`: answer HTTP/2 beside HTTP/1.1 on the same port, with
@@ -521,7 +521,7 @@ client may connect at once.
   `host`, `public_folder` that is not a directory, `dotfiles`, `symlinks`
   or `static_cache_control` with another value or without `public_folder`,
   `tls` that is not a
-  `TLSConfig`, `tls` with `reactors > 1`, `reactors` different from the
+  `TLSConfig`, `reactors` different from the
   reactor already running, or a `listener` that is not a `Facil.Listener`
   or already serves a server.
 - `SystemError`: the address could not be bound, for example

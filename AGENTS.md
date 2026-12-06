@@ -87,7 +87,7 @@ server = serve!(app, "127.0.0.1", 8080)
 |---|---|---|
 | Handler may block (I/O, locks, waits) | default `inline = false` | Runs on a Julia task. Needs `julia -t N` with N > 1; with one thread handlers run inline regardless. |
 | Short, non-blocking handler | `inline = true` | Runs on the reactor thread: cheapest, but one blocking call stalls every connection on that thread. |
-| More event-loop threads | `reactors = N` | Process-wide, fixed by the first server; a later server asking for another number throws. HTTPS requires `reactors = 1`. |
+| More event-loop threads | `reactors = N` | Process-wide, fixed by the first server; a later server asking for another number throws. |
 | Small or medium request body | `Buffer()` (default) | `body(req)` is a `String`. Over `body_in_memory` (16 MiB) gives 413. |
 | Large upload, read in the handler | `before_body = head -> Stream()` | Read with `body_chunks(req)` or `body_stream(req)`; a task handler starts when the head arrives. |
 | Large upload, fastest | `Stream(on_chunk)` | `on_chunk(bytes)` runs on the reactor; `bytes` is valid only during the call; must not block. |
@@ -194,7 +194,7 @@ keyword throws an `ArgumentError` that names the closest valid one.
 | `src/signing.jl`, `sessions.jl` | HMAC-SHA256 signing (`Facil.sign`, signed cookies, `Facil.secure_compare`); the `sessions` middleware, `SessionStore` and `MemoryStore`, `csrf`. Pure Julia. |
 | `src/precompile.jl` | PrecompileTools workload, including `serve!`'s keyword path. |
 | `deps/facil.io` | facil.io at commit `51287473`, unpacked by `deps/fetch_facil.sh`. Not in git (ignored). Never edited. |
-| `deps/patches/` | 36 patches, applied in the order of `series` by `apply.sh` to a copy. `README.md` has one row per patch. |
+| `deps/patches/` | 37 patches, applied in the order of `series` by `apply.sh` to a copy. `README.md` has one row per patch. |
 | `deps/shim/` | `fjl_*.c/h`: the C layer Julia calls (`fjl.h` holds `FJL_ABI`, currently 9). `fjl_listener.c` opens listening sockets no reactor owns and passes one to another process. `fjl_async.c` also watches connections for `isconnected` (a timer for paused requests, `fjl_req_client` on demand for inline handlers). `fjl_h2.c` is the HTTP/2 protocol (nghttp2; its 1.52 header is in `deps/shim/nghttp2`), with the WebSocket tunnels of RFC 8441, and `fjl_mux.h` the stream handles it registers. |
 | `deps/build_local.jl` | Builds `deps/usr/lib/libfacil_julia.{dylib,so}` from the patched copy plus the shim. `src/libfjl.jl` includes it and runs it when Facil is precompiled. |
 | `deps/build_tarballs.jl`, `deps/yggdrasil/` | Packaging for a future `facil_julia_jll`. |
@@ -355,8 +355,9 @@ Julia threads                          C threads (pthreads the shim creates)
   connection's lock. Other threads queue bytes on a stream and a reactor task
   frames them, so no Julia callback runs on a thread that is inside a
   GC-safe ccall.
-- **TLS is flushed only on the reactor thread,** and HTTPS runs with
-  `reactors = 1`.
+- **TLS is flushed only on reactor threads:** a write from any other thread
+  leaves the flush to them. A connection's TLS state is used under its socket
+  lock, so HTTPS runs on any number of reactor threads.
 - **Anything C holds must stay rooted in Julia:** response bodies are pinned in
   `PINNED` until facil.io's dealloc callback, servers in `LIVE`, posted closures
   in `POSTED`. Use `GC.@preserve` around pointers passed to C.

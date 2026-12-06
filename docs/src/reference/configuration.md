@@ -20,7 +20,7 @@ Main.example("config_defaults.jl")
 | Keyword | Type | Default | Effect |
 |:--|:--|:--|:--|
 | `inline` | `Bool` | `false` | `false`: handlers run on worker tasks and may block. `true`: handlers run on the reactor thread and must not block. Forced to `true` when Julia has one thread. [Guide](../guide/handlers.md) |
-| `reactors` | `Integer` ≥ 1 | `1` | Number of reactor (event-loop) threads. **Process-wide**, fixed by the first server; a different value later throws. Must be `1` with `tls`. [Guide](../guide/handlers.md#Reactor-threads) |
+| `reactors` | `Integer` ≥ 1 | `1` | Number of reactor (event-loop) threads. **Process-wide**, fixed by the first server; a different value later throws. [Guide](../guide/handlers.md#Reactor-threads) |
 
 ### Limits and timeouts
 
@@ -55,7 +55,7 @@ See [Limits](limits.md) and [Security](../guide/security.md).
 
 | Keyword | Type | Default | Effect |
 |:--|:--|:--|:--|
-| `tls` | `Nothing` or [`TLSConfig`](@ref) | `nothing` | Serve HTTPS with these certificates and settings. Needs `reactors = 1`. [Guide](../guide/tls.md) |
+| `tls` | `Nothing` or [`TLSConfig`](@ref) | `nothing` | Serve HTTPS with these certificates and settings. [Guide](../guide/tls.md) |
 
 ### HTTP/2
 

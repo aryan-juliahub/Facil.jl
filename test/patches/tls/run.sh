@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # usage: run.sh <build_dir> <work_dir>   TLS safety and configuration checks (ports 3410, 3411).
-# TLS runs with one reactor thread. Ported from the v10_tls spike (safety.sh, cfg_test.sh).
+# Each server row names its number of reactor threads. Ported from the v10_tls spike (safety.sh, cfg_test.sh).
 set -uo pipefail
 D=$(cd "$(dirname "$0")" && pwd); T=$(cd "$D/.." && pwd)
 . "$T/common.sh"
@@ -19,18 +19,20 @@ for n, f in ((102400, "b100k"), (1048576, "b1m"), (52428800, "b50m")):
 PY
 trap 'srv_stop' EXIT
 
-# name | key | cert | server env | mode
-while IFS='|' read -r -u 3 NAME key cert envs MODE; do
-  srv_start "$W/$NAME.log" $PORT https://127.0.0.1:$PORT/json env FIO_THREADS=1 $envs \
+# name | key | cert | reactor threads | server env | mode
+while IFS='|' read -r -u 3 NAME key cert threads envs MODE; do
+  srv_start "$W/$NAME.log" $PORT https://127.0.0.1:$PORT/json env FIO_THREADS=$threads $envs \
     "$JULIA" --startup-file=no -t 3 "$D/server.jl" "$LIB" $PORT "$D/$cert" "$D/$key" ||
     { result "$NAME: server starts" 1; continue; }
   . "$D/safety.sh"
   srv_stop
 done 3<<'EOF2'
-copy|key.pem|cert.pem|RESP=A|
-nocopy-2pkt-gc|key.pem|cert.pem|RESP=C GCLOOP=1|gc
-nocopy-gather|key.pem|cert.pem|RESP=D|
-copy-ec|certs/ec_key.pem|certs/ec_cert.pem|RESP=A|
+copy|key.pem|cert.pem|1|RESP=A|
+nocopy-2pkt-gc|key.pem|cert.pem|1|RESP=C GCLOOP=1|gc
+nocopy-gather|key.pem|cert.pem|1|RESP=D|
+copy-ec|certs/ec_key.pem|certs/ec_cert.pem|1|RESP=A|
+copy-8-threads|key.pem|cert.pem|8|RESP=A|
+nocopy-gather-gc-4-threads|key.pem|cert.pem|4|RESP=D GCLOOP=1|gc
 EOF2
 
 . "$D/cfg.sh"

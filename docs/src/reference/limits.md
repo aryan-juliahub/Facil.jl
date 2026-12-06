@@ -137,7 +137,6 @@ both; a body over one gets a `413` ([Uploads](../guide/uploads.md)):
   handlers, `before_body`, `Stream(on_chunk)`, WebSocket callbacks without
   `spawn = true`, `subscribe(f, channel)` callbacks without `spawn = true`.
   One that blocks stalls every connection on that thread.
-- **HTTPS needs `reactors = 1`.**
 - **Cancellation is cooperative.** A handler whose client goes away is never
   interrupted: it runs to the end and its result is discarded, unless it
   checks for itself and stops (see

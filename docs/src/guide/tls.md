@@ -48,12 +48,12 @@ the reactor:
 A plain-HTTP request sent to the HTTPS port fails the TLS handshake and gets no
 HTTP answer.
 
-!!! note "HTTPS needs `reactors = 1`"
-    TLS connections are only safe on one reactor thread. `serve!` with `tls`
-    and `reactors > 1` throws an `ArgumentError`, and so does an HTTPS server
-    in a process whose reactor already runs several threads. Handlers still
-    run on all Julia threads (`inline = false`); only socket I/O and
-    encryption are on the single reactor thread.
+!!! note "HTTPS and `reactors`"
+    Encryption runs on the reactor threads. With the default `reactors = 1`
+    one thread encrypts for every connection, while handlers still run on all
+    Julia threads (`inline = false`). `reactors = N` spreads the encryption
+    over `N` threads; see
+    [Reactor threads](handlers.md#Reactor-threads).
 
 ## Errors show up early
 

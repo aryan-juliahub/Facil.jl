@@ -167,6 +167,10 @@ First version. Nothing has been released or registered yet.
   receive shared frames without Julia code per message; slow-subscriber policies.
 - HTTPS with `TLSConfig` (chains, encrypted keys, SNI, protocol range, ciphers,
   client certificates) and `reload!` for certificate rotation.
+- HTTPS on several reactor threads: `tls` together with `reactors = N` is
+  accepted (it threw an `ArgumentError` before). HTTP/1.1, HTTP/2 and
+  WebSockets over TLS are tested on 2, 4 and 8 reactor threads
+  (`test/tls_reactors.jl`). Needs patch 37.
 - Callbacks precompiled with PrecompileTools.
 
 #### Requests: queries, forms, cookies, the client
@@ -463,6 +467,13 @@ dependency beyond the `Random` standard library.
 - Shim ABI 9: `fjl_req_client(h, probe)` reads the state of the client of
   the request an inline handler is answering, on the reactor thread, for
   `isconnected` and cancel tokens there. No facil.io patch.
+- Patch 37 (`tls-several-threads`): the faults of TLS on more than one
+  reactor thread. A request sent right behind the handshake by a client
+  without ALPN could stay unanswered until the connection timed out;
+  reading a client certificate could use TLS state that another thread was
+  freeing; and the timeout review could take a connection accepted that
+  instant for an idle one and close it during its handshake, which could
+  also crash the server.
 - Patch 36 (`unpolled-uuid`): `fio_unpolled_set` marks a connection whose
   bytes travel only through its read/write hooks; its placeholder descriptor
   is never polled and its events are forced. A WebSocket on an HTTP/2 stream

@@ -221,7 +221,8 @@ Main.example("handlers_reactors.jl")
 - It does not help handlers that are already as cheap as a tiny reply (rows 2
   and 3 are no faster than row A1), and it does nothing for task handlers,
   which scale with `-t` instead.
-- **HTTPS needs `reactors = 1`.**
+- It works for HTTPS as for HTTP; the reactor threads then share the
+  encryption as well.
 - With several reactors, inline handlers do run in parallel: protect shared
   state.
 

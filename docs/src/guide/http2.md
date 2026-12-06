@@ -285,8 +285,6 @@ not change a `Vector{UInt8}` after returning it.
 - **HTTP/3.** Put a reverse proxy in front for it
   ([Deployment](deployment.md)).
 
-HTTPS still needs `reactors = 1`, for HTTP/2 as for HTTP/1.1.
-
 ## [Conformance](@id http2-conformance)
 
 The HTTP/2 framing is [nghttp2](https://nghttp2.org), the library Julia ships
