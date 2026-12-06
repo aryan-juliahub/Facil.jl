@@ -114,7 +114,7 @@ function clean_eof(c::Client)
         # END_STREAM, and at most a RST_STREAM with NO_ERROR after it
         wait_closed(c.sock)
         read(c.sock.inbuf)
-        return c.sock.remote_end && something(c.sock.rst, 0) == 0
+        return ended_cleanly(c.sock)
     end
     try
         while !eof(c.sock)

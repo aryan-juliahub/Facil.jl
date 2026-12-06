@@ -234,7 +234,7 @@ function run_all()
             send_close(s, 1000)
             f = read_frame(s)
             @test f.opcode == 0x8 && close_code(f.payload) == 1000
-            @test wait_closed(s) && s.remote_end && something(s.rst, 0) == 0
+            @test ended_cleanly(s)
         end
         ev = with_timeout(() -> take!(EVENTS))
         @test ev[1] == :close && !isopen(ev[2]) && send(ev[2], "late") == false
@@ -319,7 +319,7 @@ end
             f = read_frame(s)
             @test f.opcode == 0x8 && close_code(f.payload) == 4001 && String(f.payload[3:end]) == "asked"
             send_close(s, 4001)
-            @test wait_closed(s) && s.remote_end && something(s.rst, 0) == 0
+            @test ended_cleanly(s)
             # a message over the limit, and text that is not UTF-8
             s = ws_connect(conn, "/small")
             send_bin(s, rand(UInt8, 900))
@@ -503,7 +503,7 @@ end
             # as over HTTP/1.1, a closing server does not wait for the client's Close
             f = read_frame(s)
             @test f.opcode == 0x8 && close_code(f.payload) == 1001
-            @test wait_closed(s) && s.remote_end && something(s.rst, 0) == 0
+            @test ended_cleanly(s)
         end
     end
     @test timedwait(() -> istaskdone(closer), 10) == :ok

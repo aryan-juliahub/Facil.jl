@@ -7,7 +7,8 @@ module H2Client
 using Sockets
 import Facil
 
-export H2Conn, H2Stream, h2_connect, h2_request, ws_connect, wait_head, wait_closed, reset!, end_stream!,
+export H2Conn, H2Stream, h2_connect, h2_request, ws_connect, wait_head, wait_closed, close_state, ended_cleanly,
+       reset!, end_stream!,
        hold_window!, release_window!, MALFORMED_ENDS_CONNECTION
 
 const LIB = Facil.nghttp2_jll.libnghttp2
@@ -284,6 +285,33 @@ end
 wait_head(s::H2Stream; timeout = 10) = wait_for(s.conn, () -> s.got_head || s.rst !== nothing || s.conn.closed; timeout)
 "Waits until the server ended or reset the stream, or the connection closed."
 wait_closed(s::H2Stream; timeout = 10) = wait_for(s.conn, () -> s.remote_end || s.rst !== nothing || s.conn.closed; timeout)
+
+"""
+Waits as `wait_closed` does, then tells what ended the stream: END_STREAM, the
+reset code, the end of the connection, the seconds waited and the frames the
+stream received as (type, flags, length).
+"""
+function close_state(s::H2Stream; timeout = 10)
+    t0 = time()
+    ended = wait_closed(s; timeout)
+    # Under the lock: the reset code is stored right behind END_STREAM, and an
+    # unlocked read of a Union field can see the new type with the old bits.
+    lock(s.conn.cond) do
+        (; ended, seconds = round(time() - t0; digits = 3), end_stream = s.remote_end, reset = s.rst,
+           conn_closed = s.conn.closed, frames = [(t, f, n) for (t, f, sid, n) in s.conn.frames if sid == s.id])
+    end
+end
+
+"""
+True when the server ended the stream with END_STREAM and reset it with
+NO_ERROR at most; otherwise prints `close_state` for the failed test.
+"""
+function ended_cleanly(s::H2Stream; timeout = 10)
+    st = close_state(s; timeout)
+    ok = st.ended && st.end_stream && something(st.reset, 0) == 0
+    ok || println(stderr, "stream $(s.id) did not end cleanly: ", st)
+    ok
+end
 
 # Sends DATA within both windows and the server's frame size.
 function Base.unsafe_write(s::H2Stream, p::Ptr{UInt8}, n::UInt)
