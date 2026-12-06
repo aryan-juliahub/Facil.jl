@@ -176,7 +176,7 @@ worker threads picks up. A body with a `Content-Length` is read straight into
 the memory of the chunk the handler gets, up to 512 KiB per socket read, so a
 1 MB upload arrives in a few pieces. On the benchmark that measures it (a
 1 MB upload streamed through a task, scoreboard row 25) Facil does 0.98× the
-requests per CPU-second of Node.js, one of the approved exceptions listed on
+requests per CPU-second of Node.js, one of the exceptions listed on
 the [benchmarks page](../reference/benchmarks.md). Buffered uploads of the
 same size are faster than Node (rows A12c, 24a, 24b), and `Stream(on_chunk)`
 has no hand-off at all.

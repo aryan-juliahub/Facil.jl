@@ -10,9 +10,9 @@ row the fastest Node option for that job: `node:http` (with `cluster` for severa
 cores), `node:https`, uWebSockets.js or `ws` for WebSockets. The target for every
 row is at least 1.0× Node.
 
-![Dumbbell chart of requests per second for Facil.jl and Node.js on 23 scoreboard rows, log scale. Facil is ahead on 21 rows, from 1.01× to 1.60×, and behind on 256 KB WebSocket echo with 10 connections (0.98×, approved exception) and 100 connections (0.98×).](../assets/bench-throughput-light.svg)
+![Dumbbell chart of requests per second for Facil.jl and Node.js on 23 scoreboard rows, log scale. Facil is ahead on all 23, from 1.01× to 1.60×.](../assets/bench-throughput-light.svg)
 
-![Facil ÷ Node ratio for all 100 scoreboard rows, sorted, log scale: 79 rows at or above 1.0×, 4 failing rows (2 within 5% of Node, the worst 0.55×), and 17 approved exceptions, the lowest being start-up (0.041×) and first request (0.0073×).](../assets/bench-ratio-light.svg)
+![Facil ÷ Node ratio for all 100 scoreboard rows, sorted, log scale: 82 rows at or above 1.0×, 2 failing rows (0.80× and 0.55×), and 16 exceptions, the lowest being start-up (0.041×) and first request (0.0073×).](../assets/bench-ratio-light.svg)
 
 The charts are drawn by `python3 bench/scoreboard/chart.py` from
 `bench/scoreboard/chart_data.csv` (light and dark variants in
@@ -59,7 +59,7 @@ on 30 November with facil.io patch 29 [13]; the three 256 KB echo rows pass.
 
 ## Scoreboard
 
-82 rows pass, 2 fail and 16 are approved exceptions.
+82 rows pass, 2 fail and 16 are exceptions.
 
 | Row | Name | Metric | Facil | Node | Node opponent | Ratio | Verdict | Flags | Run |
 |---|---|---|---|---|---|---|---|---|---|
@@ -210,14 +210,15 @@ Row 21b-p99 passed once the 100 KB rows ran with
 Four rows that pass are level with Node and measured under 1.0× in one run or
 one session: A6 (0.976× in [1], 1.00× in [2]), 29 (0.951×, 1.01×), A7 (1.02×,
 one run of three at 0.998×) and A15c (1.01×, two runs of three at 0.99×). Row
-26, an approved exception, passed on the median of [2] (1.05×) but its runs
+26, an exception, passed on the median of [2] (1.05×) but its runs
 were 0.87×, 0.72× and 1.46×, 0.70× in [1] and 0.82× in [6].
 
-### Approved exceptions
+### Exceptions
 
-These rows are approved exceptions to the "at least 1.0× Node" target
-(2026-11-25). `bench/scoreboard/rows.json` gives each an `exception` reason, and
-the scoreboard reports them as EXCEPTION, not FAIL, when they are under target.
+These rows are under the "at least 1.0× Node" target and are listed as
+exceptions, as on the [Limits](limits.md) page.
+`bench/scoreboard/rows.json` gives each an `exception` reason, and the
+scoreboard reports them as EXCEPTION, not FAIL, when they are under target.
 
 | Rows | What | Reason |
 |---|---|---|
@@ -225,7 +226,6 @@ the scoreboard reports them as EXCEPTION, not FAIL, when they are under target.
 | 12, 12-sysimg, 12-json, 13, 13-sysimg, 13-json | Start-up to first response, first request | Julia runtime start-up and first-request (compilation) cost |
 | 25 | 1 MB upload streamed through a task, per CPU-second | 0.98× since 30 November: each chunk is still handed from the reactor to a worker thread; `Stream(on_chunk)` beats Node |
 | 31-p99, 31-cpu | Task handler at a light 10k req/s: p99, CPU | Two cross-thread hand-offs per request; `inline = true` beats Node |
-| 7-c10 | WebSocket echo 256 KB, 10 connections | macOS kernel networking limit (bound by `writev`); recheck on Linux. Passes since 30 November (1.03×, facil.io patch 29) |
 | 26 | WebSocket broadcast to 10,000 subscribers | macOS socket-memory exhaustion and retransmits; recheck on Linux |
 | 21a-p99, 21a-p999, 32 | Tail latency and longest pause at 10k req/s | Julia GC pauses; still under target with `JULIA_NUM_GC_THREADS=4` |
 
@@ -252,7 +252,7 @@ The scoreboard starts every Facil server with `JULIA_NUM_GC_THREADS=4`
   deliveries/s the row offers; uWebSockets.js ranged from 257k to 656k, so the
   1.68× mostly reflects Node's variance.
 - Rows 19 and 19a (build a JSON response per request) were 0.19× and 0.53×
-  until 28 November, and approved exceptions. Then the Facil side built a
+  until 28 November, and exceptions. Then the Facil side built a
   `Dict{String,Any}` per record with `"user$i"` strings and serialised with
   JSON.jl; of the 377 µs per 50 KB response, 274 µs was building the
   dictionaries and 101 µs writing them. It now builds a named tuple per

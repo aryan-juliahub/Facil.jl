@@ -128,7 +128,7 @@ What to expect, with four collector threads, one reactor, inline handlers and
 | Same, with `--heap-target-increment=64M` | 203,408 req/s, p99 0.62 ms (127,534, 1.2) | 21b |
 
 Throughput is ahead of Node; the tail mostly is not. Rows 21a and 32 are
-approved exceptions on the scoreboard, 21c and 22 fail, and 21b-p99 passes
+exceptions on the scoreboard, 21c and 22 fail, and 21b-p99 passes
 only with the setting below. If your service has a strict p99.9 target and
 allocates per request, this is the limit to know about: every collection
 stops the reactor, and with 10 KB of garbage per request at 10,000 req/s the

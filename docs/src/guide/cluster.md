@@ -127,9 +127,10 @@ connections sent requests as fast as they could for 12 seconds. 1,628,391
 requests were answered and none failed; the restart took about 4.5 seconds,
 a little over one worker start-up per worker.
 
-On Julia 1.10 and 1.11 an old worker can drop the request it is answering
-when it is told to stop, as [Shutdown and signals](shutdown.md) explains for
-any server on those versions. A Linux CI run on Julia 1.10 lost one request
+On Julia 1.10 an old worker can drop the request it is answering when it is
+told to stop, and on 1.10 and 1.11 one whose handler is waiting on I/O does,
+as [Shutdown and signals](shutdown.md) explains for any server on those
+versions. A Linux CI run on Julia 1.10 lost one request
 of 589,597 this way during a rolling restart; the runs on Julia 1.13 lost
 none.
 

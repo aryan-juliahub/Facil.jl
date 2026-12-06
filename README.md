@@ -168,10 +168,10 @@ cell on a machine checked idle before each run, Facil servers with
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/src/assets/bench-ratio-dark.svg">
-  <img alt="Facil ÷ Node ratio for all 100 scoreboard rows, sorted, log scale: 82 rows at or above 1.0×, 2 failing rows (0.80× and 0.55×), and 16 approved exceptions, the lowest being start-up (0.041×) and first request (0.0073×)." src="docs/src/assets/bench-ratio-light.svg" width="830">
+  <img alt="Facil ÷ Node ratio for all 100 scoreboard rows, sorted, log scale: 82 rows at or above 1.0×, 2 failing rows (0.80× and 0.55×), and 16 exceptions, the lowest being start-up (0.041×) and first request (0.0073×)." src="docs/src/assets/bench-ratio-light.svg" width="830">
 </picture>
 
-**82 pass, 2 fail, 16 approved exceptions.** The two failing rows are latency
+**82 pass, 2 fail, 16 exceptions.** The two failing rows are latency
 tails (22 0.80×, 21c 0.55×), where Julia's GC pauses show; 21b-p99 passes
 (2.00×) with the server started with `--heap-target-increment=64M`.
 The 256 KB WebSocket echo rows (7-c10, 7-c100, 7-c1000) pass at 1.03×, 1.03×
@@ -267,10 +267,11 @@ prototype Facil server and `autocannon -c 100 -w 4`: empty reply 236,422 against
 - A garbage collection pauses request handling, the reactor included.
 - Ctrl-C stops `serve` cleanly only at the REPL; use SIGTERM for a running
   script.
-- Approved exceptions to the "faster than Node on every row" target (2026-11-25):
-  start-up, memory and first request (Julia runtime cost); task handlers at light load and streamed uploads through a task
-  (use `inline = true` or `Stream(on_chunk)`, which beat Node); two WebSocket
-  rows on macOS; GC tail latency.
+- Rows under the "faster than Node on every row" target that are listed as
+  exceptions: start-up, memory and first request (Julia runtime cost); task
+  handlers at light load and streamed uploads through a task (use
+  `inline = true` or `Stream(on_chunk)`, which beat Node); the WebSocket
+  broadcast to 10,000 subscribers on macOS; GC tail latency.
 
 The full list, with what happens at each limit, is on the
 [Limits](https://aryan-juliahub.github.io/Facil.jl/dev/reference/limits/) page.

@@ -169,7 +169,7 @@ The measured difference, from the [benchmarks](../reference/benchmarks.md)
 At full load the two modes are close, because the workers never go to sleep.
 At a light, steady load each hand-off wakes a sleeping thread, so a
 task-handler server uses about 20% more CPU than Node and has a slightly
-higher p99 (rows 31-p99 and 31-cpu are approved exceptions on the scoreboard).
+higher p99 (rows 31-p99 and 31-cpu are exceptions on the scoreboard).
 Inline handlers have no hand-off and are ahead of Node at every load measured.
 
 So:
