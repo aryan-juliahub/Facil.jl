@@ -1,7 +1,8 @@
 # HTTPS on several reactor threads: HTTP/1.1, HTTP/2 and WebSockets (on their
 # own connections and on HTTP/2 streams) over TLS under a mixed load that
 # checks every body, with connections dropped mid-transfer and, for task
-# handlers, collections forced throughout.
+# handlers, collections forced throughout; then clients that give up, which
+# the handler must notice (`cancel_token`, `isconnected`).
 # Client: test/tls/load.mjs. Ports 3810-3819.
 # `julia -t 4 tls_reactors.jl reactors <n> [ms] [passes] [clients]` runs one
 # thread count alone: `ms` per pass, passes from `i,t,ig,tg` (inline or task
@@ -32,10 +33,26 @@ const PATTERNS = Dict{Tuple{Int,Int},Vector{UInt8}}()
 const PLOCK = ReentrantLock()
 cached(n, seed) = lock(() -> get!(() -> pattern(n, seed), PATTERNS, (n, seed)), PLOCK)
 
+const GONE = Threads.Atomic{Int}(0)
+
+# Works until its client has left, for 6 s at most. An inline handler holds
+# its reactor thread, so it asks on each turn and does not yield.
+function until_gone(req)
+    tok = cancel_token(req)
+    t0 = time()
+    while !iscancelled(tok) && time() - t0 < 6
+        Facil.fjl_on_reactor() ? Libc.systemsleep(0.01) : wait(tok; timeout = 0.05)
+    end
+    iscancelled(tok) && !isconnected(req) && Threads.atomic_add!(GONE, 1)
+    "left"
+end
+
 function app(req)
     parts = split(path(uri(req)), '/')
     what = parts[2]
-    if what == "echo"
+    if what == "gone"
+        return until_gone(req)
+    elseif what == "echo"
         return Response(StatusCodes.OK, body(req))
     elseif what == "cert"
         return something(client_certificate(req), "none")
@@ -136,6 +153,14 @@ function scenario(n, ms; passes = ((true, false), (false, true)), procs = 2)
                 @test !collect || collections[] > 20
                 for k in DROPPED
                     @test get(aborts, k, 0) > 0
+                end
+                # a client that gives up is noticed by the handler it left, on either protocol
+                for flag in ("--http1.1", "--http2"), _ in 1:2
+                    gone = GONE[]
+                    t0 = time()
+                    run(ignorestatus(`curl -sk $flag --max-time 0.5 -o /dev/null "https://127.0.0.1:$p/gone"`))
+                    @test wait_until(() -> GONE[] == gone + 1; timeout = 5)
+                    @test time() - t0 < 5
                 end
                 @test wait_until(() -> Facil.connections(srv) == 0)
                 stop[] = true

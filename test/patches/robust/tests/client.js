@@ -5,6 +5,7 @@
 //   node client.js slowloris <port> <n> <secs>
 //   node client.js slowread  <port> <n> <secs> <pid> [pipelined requests per connection]
 const net = require('net');
+const fs = require('fs');
 const { execSync } = require('child_process');
 const { Worker, isMainThread, workerData, parentPort } = require('worker_threads');
 
@@ -160,7 +161,18 @@ async function hold(n, secs, pid) {
            rssMB: b.rssMB, cpuPct: +(100 * (b.cpu - a.cpu) / ((now() - t0) / 1000)).toFixed(2) };
 }
 
-// Request headers that never end, one byte every 10 ms per connection.
+// What a socket still holds for reading, taken straight from its descriptor.
+function drain(s) {
+  const buf = Buffer.alloc(512);
+  try {
+    for (let k; (k = fs.readSync(s._handle.fd, buf, 0, buf.length)) > 0;)
+      if (s.reply.length < 40) s.reply += buf.toString('latin1', 0, k);
+  } catch (e) { /* nothing left, or the reset itself */ }
+}
+
+// Request headers that never end, one byte every 10 ms per connection, written
+// through the descriptor: when a write fails on the server's reset, the reply
+// is read before the socket goes (Node's own write would drop it unread).
 async function slowloris(n, secs) {
   const HEAD = 'GET /json HTTP/1.1\r\nHost: x\r\n';
   const LINE = 'X-Pad: aaaaaaaa\r\n';
@@ -173,10 +185,16 @@ async function slowloris(n, secs) {
   const timeline = [];
   const tick = setInterval(() => {
     for (const s of socks) {
-      if (s.destroyed || s.closedAt) continue;
+      if (s.destroyed || s.closedAt || !s._handle) continue;
       const c = s.pos < HEAD.length ? HEAD[s.pos] : LINE[(s.pos - HEAD.length) % LINE.length];
-      s.pos++;
-      s.write(c);
+      try {
+        fs.writeSync(s._handle.fd, c);
+        s.pos++;
+      } catch (e) {
+        if (e.code === 'EAGAIN') continue;
+        drain(s);
+        s.destroy();
+      }
     }
   }, 10);
   const mark = setInterval(() => timeline.push([Math.round((now() - t0) / 1000), socks.filter((s) => !s.destroyed && !s.closedAt).length]), 10000);

@@ -355,17 +355,21 @@ end
         @test wait_closed(s) && s.remote_end
         # an idle socket is pinged inside the stream, and a pong keeps it open
         s = ws_connect(conn, "/ping1")
-        t0 = time()
-        pings = 0
+        last = time()
+        gaps = Float64[]
         with_timeout() do
-            while pings < 2
+            while length(gaps) < 2
                 f = read_frame(s)
                 f.opcode == 0x9 || continue
-                pings += 1
+                push!(gaps, time() - last)
+                last = time()
                 write(s, frame(0xA, f.payload))
             end
         end
-        @test 1.5 <= time() - t0 <= 4 * SLOW
+        # The idle check runs once a second on whole seconds, as for a socket
+        # of its own: a ping follows the last activity by more than 1 s and at
+        # most 3 s, so two pings take between 2 and 6 s.
+        @test all(g -> 0.95 <= g <= 3.5 * SLOW, gaps)
         send_text(s, "still open")
         @test with_timeout(() -> text_of(s)) == "still open"
         # without a pong the server gives up on the socket, not on the connection
